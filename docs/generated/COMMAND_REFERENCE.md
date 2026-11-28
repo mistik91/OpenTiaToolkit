@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **193**
+Commands: **195**
 
 ## Devices
 
@@ -2039,6 +2039,21 @@ Exports one PLC block into a VCI workspace and creates its mapping
 | `block-type` | String | no |  | Optional block type such as FC or DB |
 | `group-path` | String | no |  | Optional block group path |
 
+### export-vci-object
+
+Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | Object kind (unified-screen) |
+| `hmi-name` | String | yes |  | Exact Unified HMI software name |
+| `screen-path` | String | yes |  | Exact screen path including any screen groups |
+| `relative-directory` | String | yes |  | New or empty package subdirectory relative to the workspace root |
+| `file-name` | String | no |  | Optional base name for the exported package |
+| `file-format` | String | yes |  | Exact format returned by get-vci-object-capabilities |
+| `confirm` | Boolean | yes |  | Authorizes the export and creation of the VCI mapping |
+
 ### get-vci-block-formats
 
 Gets VCI-supported workspace file formats for one PLC block
@@ -2062,6 +2077,17 @@ Gets VCI comparison status for one mapped PLC block
 | `block-type` | String | no |  | Optional block type |
 | `group-path` | String | no |  | Optional block group path |
 | `confirm` | Boolean | no | False | Confirm workspace-to-project mutation after review |
+
+### get-vci-object-capabilities
+
+Checks formats and mapping for an exact VCI object in the active Portal release and workspace
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | Object kind (unified-screen) |
+| `hmi-name` | String | yes |  | Exact Unified HMI software name |
+| `screen-path` | String | yes |  | Exact screen path including any screen groups |
 
 ### get-vci-workspace
 

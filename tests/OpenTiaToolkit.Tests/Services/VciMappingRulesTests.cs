@@ -39,6 +39,30 @@ public class VciMappingRulesTests
     }
 
     [TestMethod]
+    public void ObjectExportPackage_RequiresAnEmptyDedicatedDirectoryWithoutCreatingIt()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ott-vci-package-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var relative = "Hmi/Screen";
+            var target = Path.Combine(root.FullName, "Hmi", "Screen");
+            Assert.AreEqual(target, VciService.RequireEmptyPackageDirectory(root.FullName, relative));
+            Assert.IsFalse(Directory.Exists(target));
+            Assert.ThrowsException<ArgumentException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, "."));
+            Assert.ThrowsException<ArgumentException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, "../outside"));
+            Assert.ThrowsException<ArgumentException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, target));
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "existing.hmi.js"), "keep");
+            Assert.ThrowsException<IOException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, relative));
+            Assert.AreEqual("keep", File.ReadAllText(Path.Combine(target, "existing.hmi.js")));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void SimaticSdComparison_DistinguishesMismatchFromMissingReadBack()
     {
         Assert.AreEqual(true, VciSimaticSdEvidence.Matches("same", "same"));

@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 193,
+  "commandCount": 195,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -2996,6 +2996,71 @@
       ]
     },
     {
+      "name": "export-vci-object",
+      "description": "Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases",
+      "category": "VCI",
+      "risk": "Mutating",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Object kind (unified-screen)"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact screen path including any screen groups"
+        },
+        {
+          "name": "relative-directory",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "New or empty package subdirectory relative to the workspace root"
+        },
+        {
+          "name": "file-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional base name for the exported package"
+        },
+        {
+          "name": "file-format",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact format returned by get-vci-object-capabilities"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": true,
+          "defaultValue": null,
+          "description": "Authorizes the export and creation of the VCI mapping"
+        }
+      ]
+    },
+    {
       "name": "find-hardware-catalog-items",
       "description": "Searches installed TIA Portal hardware catalog items by text",
       "category": "Hardware",
@@ -4252,6 +4317,43 @@
           "required": false,
           "defaultValue": false,
           "description": "Confirm workspace-to-project mutation after review"
+        }
+      ]
+    },
+    {
+      "name": "get-vci-object-capabilities",
+      "description": "Checks formats and mapping for an exact VCI object in the active Portal release and workspace",
+      "category": "VCI",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Object kind (unified-screen)"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact screen path including any screen groups"
         }
       ]
     },

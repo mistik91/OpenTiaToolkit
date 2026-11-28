@@ -16,7 +16,7 @@ namespace OpenTiaToolkit.Core.Services
     /// <summary>
     /// Implements project-level VCI workflows while resolving PLC objects from the selected PLC.
     /// </summary>
-    public sealed class VciService : IVciService
+    public sealed partial class VciService : IVciService
     {
         private readonly IPortalService _portalService;
         private readonly IPlcService _plcService;

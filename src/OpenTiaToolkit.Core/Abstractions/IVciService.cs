@@ -14,6 +14,8 @@ namespace OpenTiaToolkit.Core.Abstractions
         Task<VciWorkspaceInfo> CreateWorkspaceAsync(string workspaceName, string rootPath, string? workspaceLanguage = null);
         Task<bool> DeleteWorkspaceAsync(string workspaceName);
         Task<IReadOnlyList<VciMappingInfo>> ListMappingsAsync(string workspaceName);
+        Task<VciObjectCapabilities> GetObjectCapabilitiesAsync(string workspaceName, VciObjectTarget target);
+        Task<VciObjectExport> ExportObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string? fileName, string fileFormat);
         Task<IReadOnlyList<string>> GetSupportedBlockFormatsAsync(string plcName, string blockName, string? blockType = null, string? groupPath = null);
         Task<VciMappingInfo> ExportBlockAsync(string workspaceName, string plcName, string blockName, string relativeDirectory, string? fileName, string fileFormat, string? blockType = null, string? groupPath = null);
         Task<VciMappingInfo> ConnectBlockAsync(string workspaceName, string plcName, string blockName, string relativeDirectory, string fileName, string fileFormat, string? blockType = null, string? groupPath = null);

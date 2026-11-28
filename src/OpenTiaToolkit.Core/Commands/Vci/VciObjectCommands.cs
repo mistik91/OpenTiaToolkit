@@ -1,0 +1,82 @@
+using Microsoft.Extensions.Logging;
+using OpenTiaToolkit.Core.Abstractions;
+using OpenTiaToolkit.Core.Models;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace OpenTiaToolkit.Core.Commands.Vci;
+
+internal static class VciObjectCommandSupport
+{
+    internal static CommandSchema Schema(string description, params CommandParameter[] additionalParameters) =>
+        new CommandSchema(description, new[]
+        {
+            new CommandParameter("workspace-name", CommandParameterType.String, "Exact VCI workspace name", true),
+            new CommandParameter("object-kind", CommandParameterType.String, "Object kind (unified-screen)", true),
+            new CommandParameter("hmi-name", CommandParameterType.String, "Exact Unified HMI software name", true),
+            new CommandParameter("screen-path", CommandParameterType.String, "Exact screen path including any screen groups", true)
+        }.Concat(additionalParameters).ToArray());
+
+    internal static VciObjectTarget Target(CommandArgs args) => new VciObjectTarget
+    {
+        ObjectKind = VciCommandSupport.Required(args, "object-kind"),
+        HmiName = VciCommandSupport.Required(args, "hmi-name"),
+        ScreenPath = VciCommandSupport.Required(args, "screen-path")
+    };
+}
+
+public sealed class GetVciObjectCapabilitiesCommand : IContextualCommand
+{
+    private readonly IVciService _service;
+    public GetVciObjectCapabilitiesCommand(IVciService service) => _service = service;
+    public string Name => "get-vci-object-capabilities";
+    public string Description => "Checks formats and mapping for an exact VCI object in the active Portal release and workspace";
+    public CommandSchema Schema => VciObjectCommandSupport.Schema(Description);
+    public Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger) => ExecuteAsync(args, logger, CommandExecutionContext.None);
+
+    public async Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger, CommandExecutionContext context)
+    {
+        try
+        {
+            context.StartCommand(Name, "Checking VCI object capabilities.");
+            var result = await _service.GetObjectCapabilitiesAsync(VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args));
+            var message = result.UnavailableReason ?? $"Found {result.FileFormats.Count} VCI format(s).";
+            context.CompleteCommand(Name, message);
+            return CommandResult.CreateSuccess(result, message);
+        }
+        catch (Exception ex) { return VciCommandSupport.Failure("Checking VCI object capabilities", ex, logger); }
+    }
+}
+
+public sealed class ExportVciObjectCommand : IContextualCommand
+{
+    private readonly IVciService _service;
+    public ExportVciObjectCommand(IVciService service) => _service = service;
+    public string Name => "export-vci-object";
+    public string Description => "Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases";
+    public CommandSchema Schema => VciObjectCommandSupport.Schema(Description,
+        new CommandParameter("relative-directory", CommandParameterType.String, "New or empty package subdirectory relative to the workspace root", true),
+        new CommandParameter("file-name", CommandParameterType.String, "Optional base name for the exported package"),
+        new CommandParameter("file-format", CommandParameterType.String, "Exact format returned by get-vci-object-capabilities", true),
+        new CommandParameter("confirm", CommandParameterType.Boolean, "Authorizes the export and creation of the VCI mapping", true));
+    public Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger) => ExecuteAsync(args, logger, CommandExecutionContext.None);
+
+    public async Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger, CommandExecutionContext context)
+    {
+        try
+        {
+            context.StartCommand(Name, "Exporting a VCI object package.");
+            if (!args.GetBool("confirm"))
+                return CommandResult.CreateFailure("Export and mapping creation require confirm=true.");
+            var result = await _service.ExportObjectAsync(
+                VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args),
+                VciCommandSupport.Required(args, "relative-directory"), VciCommandSupport.Optional(args, "file-name"),
+                VciCommandSupport.Required(args, "file-format"));
+            var message = $"Exported and mapped '{result.Mapping.ObjectName}' with {result.Files.Count} package file(s).";
+            context.CompleteCommand(Name, message);
+            return CommandResult.CreateSuccess(result, message);
+        }
+        catch (Exception ex) { return VciCommandSupport.Failure("Exporting VCI object", ex, logger); }
+    }
+}

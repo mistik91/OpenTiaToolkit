@@ -17,7 +17,7 @@ internal static class CommandContractMapper
 
     private static readonly HashSet<string> ExplicitMutatingCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "run-plc-code-probe"
+        "run-plc-code-probe", "export-vci-object"
     };
 
     private static readonly HashSet<string> DestructiveCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

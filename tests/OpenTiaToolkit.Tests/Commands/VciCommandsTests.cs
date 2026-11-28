@@ -34,6 +34,41 @@ namespace OpenTiaToolkit.Tests.Commands
         }
 
         [TestMethod]
+        public async Task ObjectCapabilities_ReturnsReleaseSpecificAvailabilityForExactTarget()
+        {
+            var service = new Mock<IVciService>();
+            var unavailable = new VciObjectCapabilities { PortalRelease = "21.0", UnavailableReason = "Requires Portal V21.1." };
+            service.Setup(candidate => candidate.GetObjectCapabilitiesAsync("Git", It.Is<VciObjectTarget>(target =>
+                    target.ObjectKind == "unified-screen" && target.HmiName == "HMI_1" && target.ScreenPath == "Area/Main")))
+                .ReturnsAsync(unavailable);
+            var command = new GetVciObjectCapabilitiesCommand(service.Object);
+
+            var result = await command.ExecuteAsync(Args(
+                ("workspace-name", "Git"), ("object-kind", "unified-screen"),
+                ("hmi-name", "HMI_1"), ("screen-path", "Area/Main")), NullLogger.Instance);
+
+            Assert.IsTrue(result.Success);
+            Assert.AreSame(unavailable, result.Data);
+            service.VerifyAll();
+        }
+
+        [TestMethod]
+        public async Task ObjectExport_RequiresConfirmationBeforeCreatingAMapping()
+        {
+            var service = new Mock<IVciService>(MockBehavior.Strict);
+            var command = new ExportVciObjectCommand(service.Object);
+
+            var result = await command.ExecuteAsync(Args(
+                ("workspace-name", "Git"), ("object-kind", "unified-screen"), ("hmi-name", "HMI_1"),
+                ("screen-path", "Area/Main"), ("relative-directory", "Area/Main"), ("file-format", "SimaticSD")),
+                NullLogger.Instance);
+
+            Assert.IsFalse(result.Success);
+            StringAssert.Contains(result.Message, "confirm=true");
+            service.VerifyNoOtherCalls();
+        }
+
+        [TestMethod]
         public async Task DeleteWorkspace_RequiresExplicitConfirmation()
         {
             var service = new Mock<IVciService>();

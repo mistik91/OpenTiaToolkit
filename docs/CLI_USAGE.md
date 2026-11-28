@@ -1427,12 +1427,24 @@ OpenTiaToolkit.CLI.exe sync-vci-plc --workspace-name="PLC_Repo" --plc-name="PLC_
 - `sync-vci-blocks`, `sync-vci-plc`
 
 **Synchronization options**:
+
 - `direction`: `project-to-workspace` or `workspace-to-project`
 - `scope` for `sync-vci-plc`: `blocks`, `blocks-and-types`, or `all-supported`
 - `all-supported` covers blocks, PLC types, tag tables, and technological instance DBs exposed by the V21 API.
 - `create-mappings=true` is supported for project-to-workspace synchronization. Workspace-to-project synchronization requires an existing mapping created with `connect-vci-block`.
 - `include-skipped=true` adds per-object entries for skipped unmapped items. It defaults to `false`; counts and failures are always returned.
 - `output-path` writes large review results directly: `list-vci-mappings` writes CSV, while `sync-vci-blocks` and `sync-vci-plc` write JSON. Without `output-path`, results above the 32 KB inline response threshold automatically spill to a temporary artifact.
+
+### Unified screen VCI export
+
+TIA Portal V21.1 supports WinCC Unified screen VCI export through the V21 compatibility API. CLI and MCP expose the same commands across Portal releases. Query the active workspace and exact screen before exporting.
+
+```powershell
+OpenTiaToolkit.CLI.exe get-vci-object-capabilities --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview"
+OpenTiaToolkit.CLI.exe export-vci-object --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview" --relative-directory="Screens/Overview" --file-format="SimaticSD" --confirm=true
+```
+
+Export requires an unmapped screen and a new or empty package subdirectory. The result includes the mapping and the relative path, size, and SHA-256 of each emitted file. Keep the full package together. The project remains open with an unsaved mapping. If a mapped screen name occurs at multiple project locations, the capability check blocks export until the mapping is reviewed in Portal.
 
 **Repository notes**:
 - For a new repository, provide `workspace-language` when creating the workspace.

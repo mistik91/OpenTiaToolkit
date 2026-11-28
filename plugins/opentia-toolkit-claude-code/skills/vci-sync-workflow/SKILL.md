@@ -1,6 +1,6 @@
 ---
 name: vci-sync-workflow
-description: Use for Siemens TIA Portal Version Control Interface workflows through OpenTiaToolkit, including VCI workspace creation/deletion, mapping inspection, block format discovery, connecting existing files, exporting and mapping PLC blocks, checking VCI status, and synchronizing one block, selected blocks, or supported PLC objects.
+description: Use for Siemens TIA Portal Version Control Interface workflows through OpenTiaToolkit, including VCI workspace creation/deletion, mapping inspection, Unified screen package export, block format discovery, connecting existing files, exporting and mapping PLC blocks, checking VCI status, and synchronizing one block, selected blocks, or supported PLC objects.
 ---
 
 # VCI Sync Workflow
@@ -29,6 +29,16 @@ Use this skill for TIA Version Control Interface work. Read the shared [PLC code
    - `sync-vci-blocks` for a filtered block set.
    - `sync-vci-plc` for supported objects of a PLC.
 8. Verify with `get-vci-block-status` or `list-vci-mappings`.
+
+## Unified Screen Export
+
+1. Use `doctor` for the active Portal release. Unified screen VCI export requires Portal V21.1 or later in the V21 line. Portal V21.1 supports this export with the V21 compatibility API.
+2. Use `list-hmis` and `list-hmi-screens` to identify the exact Unified HMI software name and full screen path. Use an existing VCI workspace or create one at the intended repository root.
+3. Run `get-vci-object-capabilities` with `workspace-name`, `object-kind=unified-screen`, `hmi-name`, and `screen-path`. Continue when `CanExport` is true. MCP lists the same tools across releases, and capability discovery checks the active release and selected workspace.
+4. Run `export-vci-object` with the same target, the reported `file-format`, `confirm=true`, and a new or empty dedicated workspace subdirectory in `relative-directory`. For example, use `Screens/Overview`. The export creates a mapping in the open project. Review the package manifest and keep every file together, including any YAML libraries and JavaScript modules.
+5. Verify the mapping with `get-vci-object-capabilities` or `list-vci-mappings`. The export does not save the project. On a V21 project opened in V21.1, follow the project save and release guidance in `basic-tia-interaction` before persisting changes.
+
+If the workspace already contains a mapping with a screen name used in more than one HMI or screen group, review that mapping in Portal. Openness exposes the mapped screen name but cannot supply its full location.
 
 ## Direction Rules
 
