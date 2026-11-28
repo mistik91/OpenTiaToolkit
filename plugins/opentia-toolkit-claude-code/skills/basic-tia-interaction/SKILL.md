@@ -13,6 +13,8 @@ Do not conclude that no project is open from a connect response alone. Project d
 
 ## Standard Workflow
 
+In automatic mode the CLI and MCP select the highest installed V21-line release with the V21 compatibility API. Check `doctor` for the selected Portal and API builds. Use `open-tia-portal --portal-version V21` when the user requests a new V21 instance, or `connect-instance` with the requested PID for a running instance. When switching releases, disconnect the current attachment first and verify the project again after connecting. A host started with `OPEN_TIA_PORTAL_VERSION` set to an exact release is pinned.
+
 1. Identify any user-provided targets: TIA instance id, project name/path, PLC name, HMI name, and whether the user says the project is already open.
 2. Call `list-instances` first when a running TIA Portal instance is expected.
 3. If exactly one instance is running, connect to it with `connect-instance`, then call `list-projects` or `get-project-info` to verify the project.
@@ -28,6 +30,8 @@ Do not conclude that no project is open from a connect response alone. Project d
 
 - `close-project` closes the selected Siemens project even when it was discovered by attaching to an existing UI instance. Verify with `list-projects` after closing.
 - `open-project` fails closed when the attached instance already contains a different project. Close the current project first, or pass `--open-in-new-instance true` only when a dedicated hidden instance is explicitly intended.
+- Opening or retrieving a recognized pre-V21 project or archive selects the Siemens upgrade path automatically. V21-line projects open without migration by default. After an upgrade, use the returned project path. If Siemens Openness rejects the source release, report the error and the release the upgrade would target.
+- A save that would raise a project's minimum Portal release can be rejected while the project stays open. Check the save result and current project before proceeding. Save As may produce a newer-format copy. Report the returned `projectPath` and `fileExtension`.
 - Use `create-project --project-path` only when the user asks for a greenfield project or discovery proves no suitable project exists.
 - Use `archive-project` before broad mutation sessions or when the user asks for a disposable backup. Run `save-project` first; Siemens Openness rejects archive when the project has unsaved changes.
 - Use `retrieve-project --archive-path --target-directory` for rollback or disposable-copy workflows, then verify with `get-project-info` and `list-devices` or a narrower domain read.

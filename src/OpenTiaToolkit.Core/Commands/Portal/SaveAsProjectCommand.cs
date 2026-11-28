@@ -69,14 +69,19 @@ namespace OpenTiaToolkit.Core.Commands.Portal
 
                 if (success)
                 {
-                    context.CompleteCommand(Name, $"Project saved to: {destinationPath}");
+                    var project = await _portalService.GetProjectInfoAsync();
+                    var projectPath = project?.Path;
+                    context.CompleteCommand(Name, $"Project saved to: {projectPath ?? destinationPath}");
                     return CommandResult.CreateSuccess(
                         data: new
                         {
                             saved = true,
-                            destinationPath
+                            destinationPath,
+                            projectPath,
+                            fileExtension = System.IO.Path.GetExtension(projectPath),
+                            portalVersion = _portalService.Version
                         },
-                        message: $"Project saved to: {destinationPath}"
+                        message: $"Project saved to: {projectPath ?? destinationPath}"
                     );
                 }
                 else

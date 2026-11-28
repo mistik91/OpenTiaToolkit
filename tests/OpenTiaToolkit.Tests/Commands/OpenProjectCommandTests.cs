@@ -17,7 +17,7 @@ namespace OpenTiaToolkit.Tests.Commands
         public async Task ExecuteAsync_WhenOpenFails_IncludesPortalLastError()
         {
             var portalService = new Mock<IPortalService>();
-            portalService.Setup(service => service.OpenProjectAsync(@"C:\Projects\Locked.ap21", null, false))
+            portalService.Setup(service => service.OpenProjectAsync(@"C:\Projects\Locked.ap21", null, false, false))
                 .ReturnsAsync(false);
             portalService.SetupGet(service => service.LastError)
                 .Returns("Project is locked by another TIA Portal instance.");
@@ -40,7 +40,7 @@ namespace OpenTiaToolkit.Tests.Commands
         {
             var portalService = new Mock<IPortalService>();
             portalService
-                .Setup(service => service.OpenProjectAsync(@"C:\Projects\Line2.ap21", null, true))
+                .Setup(service => service.OpenProjectAsync(@"C:\Projects\Line2.ap21", null, true, false))
                 .ReturnsAsync(true);
             portalService
                 .Setup(service => service.GetProjectInfoAsync())
@@ -64,7 +64,7 @@ namespace OpenTiaToolkit.Tests.Commands
 
             Assert.IsTrue(result.Success);
             portalService.Verify(
-                service => service.OpenProjectAsync(@"C:\Projects\Line2.ap21", null, true),
+                service => service.OpenProjectAsync(@"C:\Projects\Line2.ap21", null, true, false),
                 Times.Once);
         }
     }

@@ -63,7 +63,7 @@ namespace OpenTiaToolkit.Core.Commands.Portal
                 else
                 {
                     return CommandResult.CreateFailure(
-                        "Failed to save project (no project open or save failed)"
+                        _portalService.LastError ?? "Failed to save project (no project open or save failed)"
                     );
                 }
             }

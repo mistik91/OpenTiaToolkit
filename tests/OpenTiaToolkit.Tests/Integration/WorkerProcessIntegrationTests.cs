@@ -66,6 +66,36 @@ namespace OpenTiaToolkit.Tests.Integration
         }
 
         [TestMethod]
+        public async Task Worker_DiagnosticsUseLegacyOverrideToReadV21CompatibilityApiFromV211()
+        {
+            string portalRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Siemens", "Automation", "Portal V21.1");
+            string apiDirectory = Path.Combine(portalRoot, "PublicAPI", "V21", "net48");
+            string baseAssembly = Path.Combine(apiDirectory, "Siemens.Engineering.Base.dll");
+            if (!File.Exists(baseAssembly))
+                Assert.Inconclusive("This check requires a standard V21.1 install with the V21 compatibility API.");
+
+            using var transport = await WorkerProcessTransport.StartAsync(
+                ResolveWorkerPath(), TimeSpan.FromSeconds(20), CancellationToken.None,
+                new Dictionary<string, string> { ["OPEN_TIA_PORTAL_ROOT"] = "", ["TiaPortalLocation"] = portalRoot });
+
+            var doctor = await transport.ExecuteAsync(new CommandInvocation { CommandName = "doctor" }, CancellationToken.None);
+            JsonElement diagnostics = doctor.Data!.Value;
+            Assert.AreEqual(portalRoot, diagnostics.GetProperty("portalRoot").GetString());
+            Assert.AreEqual(apiDirectory, diagnostics.GetProperty("opennessApiDirectory").GetString());
+            Assert.AreEqual("21.0.0.0", diagnostics.GetProperty("opennessAssemblyVersion").GetString());
+            Assert.AreEqual(File.Exists(Path.Combine(apiDirectory, "Siemens.Engineering.Startdrive.dll")),
+                diagnostics.GetProperty("startdrive").GetProperty("available").GetBoolean());
+
+            var describe = await transport.ExecuteAsync(new CommandInvocation { CommandName = "describe-api" }, CancellationToken.None);
+            Assert.IsTrue(describe.Success);
+            var api = describe.Data!.Value.GetProperty("Assemblies").EnumerateArray()
+                .Single(assembly => assembly.GetProperty("Name").GetString() == "Siemens.Engineering.Base.dll");
+            Assert.AreEqual(diagnostics.GetProperty("siemensAssemblies").GetProperty("Siemens.Engineering.Base.dll").GetString(),
+                api.GetProperty("Sha256").GetString());
+        }
+
+        [TestMethod]
         public async Task Worker_InjectedCrash_IsObservedAsUnavailableWithoutCrashingHost()
         {
             string workerPath = ResolveWorkerPath();

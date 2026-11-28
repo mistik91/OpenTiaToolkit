@@ -5900,7 +5900,7 @@
     },
     {
       "name": "open-project",
-      "description": "Opens a TIA Portal project file (.ap21/.als21 primary; legacy project formats also supported)",
+      "description": "Opens a TIA Portal project and upgrades older project formats when required",
       "category": "Portal",
       "risk": "ReadOnly",
       "supportsPreview": false,
@@ -5918,6 +5918,13 @@
           "required": false,
           "defaultValue": false,
           "description": "Open in a dedicated hidden TIA instance when another project is already open (default: false)"
+        },
+        {
+          "name": "upgrade",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": null,
+          "description": "Override migration selection. By default pre-V21 project files use the upgrade path"
         },
         {
           "name": "umac-user",
@@ -5962,6 +5969,13 @@
           "required": false,
           "defaultValue": false,
           "description": "Launch a visible V21 instance with an isolated WebView2 profile and local HMI capture enabled"
+        },
+        {
+          "name": "portal-version",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Select an installed V21-line release such as V21 or V21.1"
         }
       ]
     },
@@ -6370,8 +6384,8 @@
           "name": "upgrade",
           "type": "Boolean",
           "required": false,
-          "defaultValue": true,
-          "description": "Upgrade the retrieved project to the current TIA version"
+          "defaultValue": null,
+          "description": "Override migration selection. By default pre-V21 archives use the upgrade path"
         },
         {
           "name": "umac-user",

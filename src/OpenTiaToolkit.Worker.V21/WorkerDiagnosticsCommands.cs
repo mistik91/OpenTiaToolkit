@@ -13,6 +13,7 @@ using OpenTiaToolkit.Contracts.Protocol;
 using OpenTiaToolkit.Core.Abstractions;
 using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Application.Execution;
+using OpenTiaToolkit.Core;
 
 namespace OpenTiaToolkit.Worker.V21;
 
@@ -39,9 +40,8 @@ internal abstract class WorkerDiagnosticCommand : ICommand
     protected static IReadOnlyDictionary<string, string> SiemensHashes()
     {
         var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        string root = Environment.GetEnvironmentVariable("OPEN_TIA_PORTAL_ROOT") ??
-            @"C:\Program Files\Siemens\Automation\Portal V21";
-        string api = Path.Combine(root, "PublicAPI", "V21", "net48");
+        string? api = TiaPortalAssemblyResolver.GetPublicApiDirectory();
+        if (api == null) return hashes;
         foreach (string name in RequiredSiemensAssemblies)
         {
             string path = Path.Combine(api, name);
@@ -100,6 +100,12 @@ internal sealed class DoctorCommand : WorkerDiagnosticCommand
 
     public override Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger)
     {
+        const string startdriveAssembly = "Siemens.Engineering.Startdrive.dll";
+        string? portalRoot = TiaPortalAssemblyResolver.GetTiaPortalRoot();
+        string? apiDirectory = TiaPortalAssemblyResolver.GetPublicApiDirectory();
+        string? portalExe = portalRoot == null ? null : Path.Combine(portalRoot, "Bin", "Siemens.Automation.Portal.exe");
+        string? baseDll = apiDirectory == null ? null : Path.Combine(apiDirectory, "Siemens.Engineering.Base.dll");
+        string? startdriveDll = apiDirectory == null ? null : Path.Combine(apiDirectory, startdriveAssembly);
         IReadOnlyDictionary<string, string> hashes = SiemensHashes();
         object compatibility = CompatibilityStatus(hashes);
         var apiMigration = _api.Diff(ApiSelfDescriptionService.DefaultBaselinePath());
@@ -116,6 +122,16 @@ internal sealed class DoctorCommand : WorkerDiagnosticCommand
             process64Bit = Environment.Is64BitProcess,
             processId = Process.GetCurrentProcess().Id,
             workerPath = Assembly.GetExecutingAssembly().Location,
+            portalRoot,
+            portalRelease = TiaPortalAssemblyResolver.GetPortalRelease()?.ToString(2),
+            portalFileVersion = File.Exists(portalExe) ? FileVersionInfo.GetVersionInfo(portalExe!).FileVersion : null,
+            opennessApiDirectory = apiDirectory,
+            opennessAssemblyVersion = File.Exists(baseDll) ? AssemblyName.GetAssemblyName(baseDll!).Version?.ToString() : null,
+            startdrive = new
+            {
+                available = hashes.ContainsKey(startdriveAssembly),
+                fileVersion = File.Exists(startdriveDll) ? FileVersionInfo.GetVersionInfo(startdriveDll!).FileVersion : null
+            },
             siemensAssemblies = hashes,
             compatibility,
             apiMigration,

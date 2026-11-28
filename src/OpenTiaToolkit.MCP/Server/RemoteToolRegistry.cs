@@ -251,7 +251,7 @@ public sealed class ToolRegistry : IDisposable
 
     private void ReplaceWorker(bool force)
     {
-        IToolSession replacement = StartSession();
+        IToolSession replacement = _session is WorkerToolSession worker ? worker.Restart() : StartSession();
         Dictionary<string, CommandDescriptor> replacementCommands;
         try
         {

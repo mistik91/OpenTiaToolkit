@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using OpenTiaToolkit.Core;
 using OpenTiaToolkit.Contracts.Compatibility;
 using OpenTiaToolkit.Contracts.Protocol;
 using OpenTiaToolkit.Core.Abstractions;
@@ -43,13 +44,12 @@ internal sealed class ApiSelfDescriptionService
 
     public ApiSelfDescription Describe()
     {
-        string root = Environment.GetEnvironmentVariable("OPEN_TIA_PORTAL_ROOT") ?? @"C:\Program Files\Siemens\Automation\Portal V21";
-        string api = Path.Combine(root, "PublicAPI", "V21", "net48");
+        string? api = TiaPortalAssemblyResolver.GetPublicApiDirectory();
         var assemblies = new List<Assembly>();
         var surfaces = new List<ApiAssemblySurface>();
-        foreach (string name in AssemblyNames)
+        foreach (string name in api == null ? Array.Empty<string>() : AssemblyNames)
         {
-            string path = Path.Combine(api, name);
+            string path = Path.Combine(api!, name);
             if (!File.Exists(path)) continue;
             Assembly assembly = Assembly.LoadFrom(path);
             assemblies.Add(assembly);

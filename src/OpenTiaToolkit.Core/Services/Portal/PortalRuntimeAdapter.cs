@@ -42,7 +42,7 @@ namespace OpenTiaToolkit.Core.Services
         PortalOpenProject GetProjectIdentity(ProjectBase project);
         LocalSession? OpenLocalSession(TiaPortal portal, FileInfo file);
         ProjectBase? GetSessionProject(LocalSession session);
-        PortalOpenProject? OpenProjectWithUpgrade(TiaPortal portal, FileInfo file, UmacDelegate? authentication);
+        PortalOpenProject? OpenProject(TiaPortal portal, FileInfo file, UmacDelegate? authentication, bool upgrade);
         PortalOpenProject? CreateProject(TiaPortal portal, DirectoryInfo directory, string name);
         PortalOpenProject? RetrieveProject(TiaPortal portal, FileInfo archive, DirectoryInfo target, bool upgrade, UmacDelegate? authentication);
         Device CreateDevice(Project project, string typeIdentifier, string name);
@@ -80,9 +80,11 @@ namespace OpenTiaToolkit.Core.Services
 
         public LocalSession? OpenLocalSession(TiaPortal portal, FileInfo file) => portal.LocalSessions.Open(file);
         public ProjectBase? GetSessionProject(LocalSession session) => session.Project;
-        public PortalOpenProject? OpenProjectWithUpgrade(TiaPortal portal, FileInfo file, UmacDelegate? authentication)
+        public PortalOpenProject? OpenProject(TiaPortal portal, FileInfo file, UmacDelegate? authentication, bool upgrade)
         {
-            var project = authentication == null ? portal.Projects.OpenWithUpgrade(file) : portal.Projects.OpenWithUpgrade(file, authentication);
+            var project = upgrade
+                ? (authentication == null ? portal.Projects.OpenWithUpgrade(file) : portal.Projects.OpenWithUpgrade(file, authentication))
+                : (authentication == null ? portal.Projects.Open(file) : portal.Projects.Open(file, authentication));
             return project == null ? null : new PortalOpenProject(null, project);
         }
         public PortalOpenProject? CreateProject(TiaPortal portal, DirectoryInfo directory, string name)

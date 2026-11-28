@@ -34,7 +34,7 @@ namespace OpenTiaToolkit.Core.Services
         public Task<bool> DisconnectAsync() => _instances.DisconnectAsync();
         public Task<bool> OpenProjectAsync(string path) => _open.OpenProjectAsync(path);
         public Task<bool> OpenProjectAsync(string path, ProjectAuthenticationOptions? authentication) => _open.OpenProjectAsync(path, authentication);
-        public Task<bool> OpenProjectAsync(string path, ProjectAuthenticationOptions? authentication, bool newInstance) => _open.OpenProjectAsync(path, authentication, newInstance);
+        public Task<bool> OpenProjectAsync(string path, ProjectAuthenticationOptions? authentication, bool newInstance, bool? upgrade = null) => _open.OpenProjectAsync(path, authentication, newInstance, upgrade);
         public Task<ProjectLifecycleResult?> CreateProjectAsync(string path) => _lifecycle.CreateProjectAsync(path);
         public Task<DeviceInfo?> AddDeviceAsync(string orderNumber, string? version, string name) => _lifecycle.AddDeviceAsync(orderNumber, version, name);
         public Task<ProjectArchiveResult?> ArchiveProjectAsync(string path, string mode) => _lifecycle.ArchiveProjectAsync(path, mode);

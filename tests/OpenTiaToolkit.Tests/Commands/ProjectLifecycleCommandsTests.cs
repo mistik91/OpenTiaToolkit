@@ -152,7 +152,8 @@ namespace OpenTiaToolkit.Tests.Commands
                 service => service.OpenProjectAsync(
                     It.IsAny<string>(),
                     It.IsAny<ProjectAuthenticationOptions>(),
-                    It.IsAny<bool>()),
+                    It.IsAny<bool>(),
+                    It.IsAny<bool?>()),
                 Times.Never);
         }
     }

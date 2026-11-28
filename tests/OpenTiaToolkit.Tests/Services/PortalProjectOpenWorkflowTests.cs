@@ -83,6 +83,21 @@ namespace OpenTiaToolkit.Tests.Services
         }
 
         [TestMethod]
+        public async Task LegacyProject_DefaultOpenSelectsSiemensUpgradedSibling()
+        {
+            const string source = @"C:\Projects\Line1\Line1.ap19";
+            var runtime = new FakeRuntime();
+            runtime.OpenResult = Candidate(runtime.Project, "Line1_V21_1",
+                @"C:\Projects\Line1_V21_1\Line1_V21_1.ap21_1");
+            var state = new RecordingState();
+
+            Assert.IsTrue(await Create(ConnectedContext(runtime.CurrentPortal), runtime, state).OpenProjectAsync(source));
+            Assert.IsTrue(runtime.OpenedWithUpgrade);
+            Assert.AreSame(runtime.Project, state.Project);
+            Assert.IsFalse(runtime.ProjectClosed);
+        }
+
+        [TestMethod]
         public async Task MismatchedOpenedProject_IsClosedDisposedAndNeverCommitted()
         {
             var runtime = new FakeRuntime { OpenResult = null };
@@ -225,7 +240,13 @@ namespace OpenTiaToolkit.Tests.Services
             public TiaPortal Start(TiaPortalMode mode) { StartCalls++; return HiddenPortal; }
             public IReadOnlyList<PortalOpenProject> GetOpenProjects(TiaPortal portal) => ReferenceEquals(portal, AttachedPortal) ? AttachedProjects : CurrentProjects;
             public PortalOpenProject GetProjectIdentity(ProjectBase project) => SelectedIdentity ?? throw new InvalidOperationException("No identity configured");
-            public PortalOpenProject? OpenProjectWithUpgrade(TiaPortal portal, FileInfo file, UmacDelegate? authentication) { OpenCalls++; return OpenResult; }
+            public bool OpenedWithUpgrade { get; private set; }
+            public PortalOpenProject? OpenProject(TiaPortal portal, FileInfo file, UmacDelegate? authentication, bool upgrade)
+            {
+                OpenCalls++;
+                OpenedWithUpgrade = upgrade;
+                return OpenResult;
+            }
             public void CloseProject(Project project) => ProjectClosed = true;
             public void DisposePortal(TiaPortal portal) { if (ReferenceEquals(portal, HiddenPortal)) HiddenPortalDisposed = true; }
             public LocalSession? OpenLocalSession(TiaPortal portal, FileInfo file)
