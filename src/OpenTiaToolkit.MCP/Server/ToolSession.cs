@@ -53,6 +53,9 @@ internal sealed class WorkerToolSession : IToolSession
         _session.Dispose();
     }
 
+    public WorkerToolSession Restart() => new WorkerToolSession(
+        _session.RestartAsync(CancellationToken.None).GetAwaiter().GetResult());
+
     public void Terminate()
     {
         _session.Terminate();

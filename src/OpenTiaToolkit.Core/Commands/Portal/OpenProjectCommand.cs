@@ -1,6 +1,7 @@
 using OpenTiaToolkit.Core.Models;
 using Microsoft.Extensions.Logging;
 using OpenTiaToolkit.Core.Abstractions;
+using OpenTiaToolkit.Core.Services;
 using System.Threading.Tasks;
 
 namespace OpenTiaToolkit.Core.Commands.Portal
@@ -25,7 +26,7 @@ namespace OpenTiaToolkit.Core.Commands.Portal
         public string Name => "open-project";
 
         /// <inheritdoc/>
-        public string Description => "Opens a TIA Portal project file (.ap21/.als21 primary; legacy project formats also supported)";
+        public string Description => "Opens a TIA Portal project and upgrades older project formats when required";
 
         /// <inheritdoc/>
         public CommandSchema Schema => new CommandSchema(
@@ -45,7 +46,9 @@ namespace OpenTiaToolkit.Core.Commands.Portal
                         "Open in a dedicated hidden TIA instance when another project is already open (default: false)",
                         required: false,
                         defaultValue: false
-                    )
+                    ),
+                    new CommandParameter("upgrade", CommandParameterType.Boolean,
+                        "Override migration selection. By default pre-V21 project files use the upgrade path", required: false)
                 },
                 ProjectCommandSupport.UmacParameters()
             )
@@ -77,7 +80,8 @@ namespace OpenTiaToolkit.Core.Commands.Portal
                 var success = await _portalService.OpenProjectAsync(
                     projectPath,
                     ProjectCommandSupport.GetAuthenticationOptions(args),
-                    args.GetBool("open-in-new-instance", false));
+                    args.GetBool("open-in-new-instance", false),
+                    args.GetBool("upgrade", PortalSessionPolicy.NeedsProjectUpgrade(projectPath)));
 
                 if (success)
                 {

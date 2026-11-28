@@ -2,7 +2,7 @@
 
 ## Overview
 
-OpenTiaToolkit supports **TIA Portal V21 only**. No compatibility is claimed for another major version until a dedicated worker package, Siemens API baseline, binary compatibility profile, and live workflow suite have been implemented and validated for that version.
+OpenTiaToolkit targets the **TIA Portal V21 release line** with its V21 worker. No compatibility is claimed for another major version until a dedicated worker package, Siemens API baseline, binary compatibility profile, and live workflow suite have been implemented and validated for that version.
 
 That is the version assumed by:
 
@@ -16,6 +16,7 @@ That is the version assumed by:
 | Version | Status | Notes |
 |---------|--------|-------|
 | **V21** | Supported major version | Qualification is limited to the updates, targets and workflows in the [preview.8 matrix](PREVIEW8_ACCEPTANCE.md) |
+| **V21.1** | Scoped compatibility validation | Uses the V21 compatibility API. See the [V21.1 validation](#v211-compatibility-validation) for the covered build and workflows. |
 | **V22 and future versions** | Not supported | A dedicated worker and compatibility validation will be required after the Siemens release becomes available |
 | **V20 and earlier** | Not supported | Not a target for development or validation |
 
@@ -135,13 +136,20 @@ dotnet build OpenTiaToolkit.sln /p:TiaPortalPublicApiPath="D:\Siemens\Portal V21
 
 ## Assembly Loading
 
-`TiaPortalAssemblyResolver` resolves V21 assemblies in this order:
+The CLI and MCP choose the highest installed V21-line release that registers the V21 compatibility API. Set `OPEN_TIA_PORTAL_VERSION` to an exact release such as `V21` to pin the host, or use `auto` for automatic selection. The existing installation root overrides `OPEN_TIA_PORTAL_ROOT` and `TiaPortalLocation` also pin the installation. Each worker loads one installation's V21 API set for its lifetime.
 
-1. the TIA root named by `OPEN_TIA_PORTAL_ROOT` (or the legacy `TiaPortalLocation` variable)
-2. the standard V21 installation or registry location
-3. V21 `PublicAPI` and TIA `Bin` infrastructure folders below that root
+In automatic mode, `list-instances` can list instances from multiple releases. `connect-instance` routes by PID and `open-tia-portal --portal-version V21` selects an installed release for a new instance. Disconnect an active attachment before changing releases.
 
-This matches the repo's current V21 support stance.
+To pin the CLI or MCP host to V21 on a side-by-side installation:
+
+```powershell
+$env:OPEN_TIA_PORTAL_VERSION = 'V21'
+.\OpenTiaToolkit.CLI.exe doctor --format json
+```
+
+Check `portalRoot` and `portalFileVersion` to identify the selected Portal binaries, `opennessApiDirectory` and `opennessAssemblyVersion` to identify the worker's API, and `startdrive` for the installed Startdrive assembly and file version. The V21 worker uses assembly version `21.0.0.0` on both releases. A passing API comparison covers the V21 compatibility surface. V21.1 native API features and live workflows require their own validation.
+
+`open-project` and `retrieve-project` choose Siemens' upgrade API for recognized project and archive formats older than V21. V21-line inputs open without migration by default. The optional `upgrade` argument overrides the detected choice. Siemens Openness determines which source releases it can migrate directly. The compatibility API rejects saves that would raise the minimum Portal version. Save As can produce a newer-format copy and reports its actual path and file extension.
 
 ## Testing Guidance
 
@@ -162,3 +170,11 @@ The executable `doctor` command compares the installed API with [the committed V
 A V21 installation with different hashes may be a legitimate Siemens update. Compatible public API surfaces produce visible doctor warnings; they do not qualify live workflows. Keep the committed baseline intact while validating affected workflows and recording the exact measured hashes and limits. The [preview.8 matrix](PREVIEW8_ACCEPTANCE.md) records scoped installed acceptance with drift on Update 2 Hotfix 1 and Update 3, including a measured Startdrive V21 Update 1 binary. Those results do not qualify every feature on either update or remove the diagnostic warnings. Baseline replacement requires a separate reviewed compatibility change.
 
 The [Unified HMI WinCCML validation](HMI_TAG_WINCCML_VALIDATION.md) records a grouped symbolic-tag round trip and exports with native structure definitions on the V21 profile.
+
+## V21.1 compatibility validation
+
+On 27 November 2026, the V21 worker passed its public API comparison on Portal `2101.0.147.1` with Startdrive `2101.0.2400.1`. All six V21 compatibility assemblies matched the committed public API surfaces and differed in binary hash. Doctor reports that drift against the V21 baseline.
+
+With V21 and V21.1 running side by side, the worker started and independently attached to each release and inspected separate copies of the same V21 archive. Both copies exposed one PLC, two Unified HMIs, one VCI workspace with 164 mappings, and identical Startdrive telegram and I/O address data for the sampled G120C. Exporting the same PLC block produced SimaticML with `Engineering/@version` set to `V21` on Portal V21 and `V21.1` on Portal V21.1, while the worker used the V21 compatibility API on both.
+
+Follow-up CLI and MCP checks confirmed PID-based selection, direct opening and retrieval for V21 projects, and automatic migration of V19 projects and archives to both releases. V21.1 rejected an ordinary save when it would raise the minimum project version. Save As reported the new `.ap21_1` path, and V21 reopened the original. The native V21.1 VCI operations and Startdrive writes require separate qualification.

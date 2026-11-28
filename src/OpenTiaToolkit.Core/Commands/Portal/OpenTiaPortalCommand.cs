@@ -47,7 +47,9 @@ namespace OpenTiaToolkit.Core.Commands.Portal
                     defaultValue: true),
                 new CommandParameter("hmi-capture", CommandParameterType.Boolean,
                     "Launch a visible V21 instance with an isolated WebView2 profile and local HMI capture enabled",
-                    required: false, defaultValue: false)
+                        required: false, defaultValue: false),
+                    new CommandParameter("portal-version", CommandParameterType.String,
+                        "Select an installed V21-line release such as V21 or V21.1", required: false)
             }
         );
 
@@ -58,15 +60,26 @@ namespace OpenTiaToolkit.Core.Commands.Portal
 
             try
             {
+                string? requested = args.GetString("portal-version");
+                if (!string.IsNullOrWhiteSpace(requested))
+                {
+                    string normalized = requested!.Trim().TrimStart('V', 'v');
+                    if (normalized == "21") normalized = "21.0";
+                    if (!string.Equals(normalized, TiaPortalAssemblyResolver.GetPortalRelease()?.ToString(2),
+                        System.StringComparison.Ordinal))
+                        return CommandResult.CreateFailure("The requested Portal release differs from this worker's installation. Select the release before launching a worker.");
+                }
                 var withUi = args.GetBool("with-ui", true);
                 if (args.GetBool("hmi-capture"))
                 {
                     if (!withUi)
                         return CommandResult.CreateFailure("HMI editor capture requires a visible TIA Portal instance.");
 
+                    var release = TiaPortalAssemblyResolver.GetPortalRelease();
+                    string captureVersion = release != null && release.Minor != 0 ? $"V{release}" : "V21";
                     var instanceId = _captureSessions.Launch();
                     return CommandResult.CreateSuccess(
-                        new { opened = true, version = "V21", withUi, hmiCapture = true, instanceId },
+                        new { opened = true, version = captureVersion, withUi, hmiCapture = true, instanceId },
                         "Started capture-ready TIA Portal. Use connect-instance with the returned instance ID after TIA starts.");
                 }
 

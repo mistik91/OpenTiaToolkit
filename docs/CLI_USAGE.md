@@ -127,6 +127,7 @@ OpenTiaToolkit.CLI.exe open-project --project-path="C:\Projects\Protected.ap21" 
 **Parameters**:
 - `project-path` (required): Full path to the project file
 - `open-in-new-instance` (optional, default: `false`): Explicitly open a different project in a dedicated hidden TIA instance. Without this option, the command fails if the attached instance already contains another project.
+- `upgrade` (optional). The default follows the project file extension. For example, `.ap19` selects migration and `.ap21` opens directly. After migration, use the path returned by the command.
 - `umac-user` (optional): UMAC user name for protected projects
 - `umac-password-env` (optional, default: `OPENTIA_UMAC_PASSWORD`): Environment variable containing the UMAC password
 - `umac-user-type` (optional, default: `project`): UMAC user type (`project` or `global`)
@@ -200,7 +201,7 @@ OpenTiaToolkit.CLI.exe retrieve-project --archive-path="C:\Backups\Protected.zap
 **Parameters**:
 - `archive-path` (required): Source `.zap` archive path
 - `target-directory` (required): Directory where the project should be retrieved
-- `upgrade` (optional, default: true): Upgrade the retrieved project to the current TIA version
+- `upgrade` (optional). The default follows the archive extension. For example, `.zap19` selects migration and `.zap21` retrieves without upgrading.
 - `umac-user` (optional): UMAC user name for protected projects
 - `umac-password-env` (optional, default: `OPENTIA_UMAC_PASSWORD`): Environment variable containing the UMAC password
 - `umac-user-type` (optional, default: `project`): UMAC user type (`project` or `global`)

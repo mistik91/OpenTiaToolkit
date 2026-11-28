@@ -10,7 +10,32 @@ namespace OpenTiaToolkit.Core.Services
     /// <summary>Pure path, archive, authentication, result, and exception policies.</summary>
     internal static class PortalSessionPolicy
     {
-        public static bool IsLocalSessionFile(string path) => Regex.IsMatch(path, @"\.als\d+$", RegexOptions.IgnoreCase);
+        public static bool IsLocalSessionFile(string path) => Regex.IsMatch(path, @"\.als\d+(?:_\d+)?$", RegexOptions.IgnoreCase);
+
+        public static bool NeedsProjectUpgrade(string path)
+        {
+            var match = Regex.Match(Path.GetExtension(path), @"^\.(?:ap|zap)(\d+)(?:_\d+)?$", RegexOptions.IgnoreCase);
+            return match.Success && int.TryParse(match.Groups[1].Value, out int version) && version < 21;
+        }
+
+        public static bool IsUpgradedProjectPath(string sourcePath, string? actualPath)
+        {
+            if (string.IsNullOrWhiteSpace(actualPath) || !NeedsProjectUpgrade(sourcePath))
+                return false;
+
+            string extension = Path.GetExtension(actualPath!);
+            if (!Regex.IsMatch(extension, @"^\.ap21(?:_\d+)?$", RegexOptions.IgnoreCase))
+                return false;
+
+            // Siemens creates a sibling project folder and adds the destination
+            // version to both the folder and file name.
+            string? sourceDirectory = Path.GetDirectoryName(Path.GetFullPath(sourcePath));
+            string? parent = sourceDirectory == null ? null : Path.GetDirectoryName(sourceDirectory);
+            if (parent == null) return false;
+
+            string name = Path.GetFileNameWithoutExtension(sourcePath) + "_V" + extension.Substring(3);
+            return PortalProjectStateInspector.PathEquals(actualPath, Path.Combine(parent, name, name + extension));
+        }
 
         public static UmacDelegate? CreateUmacDelegate(ProjectAuthenticationOptions? authentication)
         {

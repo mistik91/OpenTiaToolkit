@@ -122,9 +122,9 @@ namespace OpenTiaToolkit.Core.Services
         public async Task<bool> OpenProjectAsync(
             string projectPath,
             ProjectAuthenticationOptions? authentication,
-            bool openInNewInstance)
+            bool openInNewInstance, bool? upgrade = null)
         {
-            return await _sessionService.OpenProjectAsync(projectPath, authentication, openInNewInstance);
+            return await _sessionService.OpenProjectAsync(projectPath, authentication, openInNewInstance, upgrade);
         }
 
         /// <inheritdoc/>

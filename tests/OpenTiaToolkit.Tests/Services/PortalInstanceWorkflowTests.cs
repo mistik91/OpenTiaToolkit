@@ -169,7 +169,7 @@ namespace OpenTiaToolkit.Tests.Services
             }
             public LocalSession? OpenLocalSession(TiaPortal portal, FileInfo file) => throw new NotSupportedException();
             public ProjectBase? GetSessionProject(LocalSession session) => throw new NotSupportedException();
-            public PortalOpenProject? OpenProjectWithUpgrade(TiaPortal portal, FileInfo file, UmacDelegate? authentication) => throw new NotSupportedException();
+            public PortalOpenProject? OpenProject(TiaPortal portal, FileInfo file, UmacDelegate? authentication, bool upgrade) => throw new NotSupportedException();
             public PortalOpenProject? CreateProject(TiaPortal portal, DirectoryInfo directory, string name) => throw new NotSupportedException();
             public PortalOpenProject? RetrieveProject(TiaPortal portal, FileInfo archive, DirectoryInfo target, bool upgrade, UmacDelegate? authentication) => throw new NotSupportedException();
             public Device CreateDevice(Project project, string typeIdentifier, string name) => throw new NotSupportedException();

@@ -1356,12 +1356,13 @@ Lists all open TIA Portal projects and sessions
 
 ### open-project
 
-Opens a TIA Portal project file (.ap21/.als21 primary; legacy project formats also supported)
+Opens a TIA Portal project and upgrades older project formats when required
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `project-path` | Path | yes |  | Full path to the project file |
 | `open-in-new-instance` | Boolean | no | False | Open in a dedicated hidden TIA instance when another project is already open (default: false) |
+| `upgrade` | Boolean | no |  | Override migration selection. By default pre-V21 project files use the upgrade path |
 | `umac-user` | String | no |  | Optional UMAC user name |
 | `umac-password-env` | String | no | OPENTIA_UMAC_PASSWORD | Environment variable containing the UMAC password (default: OPENTIA_UMAC_PASSWORD) |
 | `umac-user-type` | String | no | project | UMAC user type: project or global |
@@ -1374,6 +1375,7 @@ Opens a new TIA Portal instance (with UI by default)
 |---|---|---:|---|---|
 | `with-ui` | Boolean | no | True | Start TIA Portal with user interface |
 | `hmi-capture` | Boolean | no | False | Launch a visible V21 instance with an isolated WebView2 profile and local HMI capture enabled |
+| `portal-version` | String | no |  | Select an installed V21-line release such as V21 or V21.1 |
 
 ### portal-status
 
@@ -1389,7 +1391,7 @@ Retrieves an archived project and selects it as the current project
 |---|---|---:|---|---|
 | `archive-path` | Path | yes |  | Source .zap archive path |
 | `target-directory` | Path | yes |  | Directory where the project should be retrieved |
-| `upgrade` | Boolean | no | True | Upgrade the retrieved project to the current TIA version |
+| `upgrade` | Boolean | no |  | Override migration selection. By default pre-V21 archives use the upgrade path |
 | `umac-user` | String | no |  | Optional UMAC user name |
 | `umac-password-env` | String | no | OPENTIA_UMAC_PASSWORD | Environment variable containing the UMAC password (default: OPENTIA_UMAC_PASSWORD) |
 | `umac-user-type` | String | no | project | UMAC user type: project or global |

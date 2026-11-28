@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OpenTiaToolkit.Core.Abstractions;
 using OpenTiaToolkit.Core.Models;
+using OpenTiaToolkit.Core.Services;
 using System;
 using System.Security;
 using System.Threading.Tasks;
@@ -283,7 +284,7 @@ namespace OpenTiaToolkit.Core.Commands.Portal
             {
                 new CommandParameter("archive-path", CommandParameterType.Path, "Source .zap archive path", required: true),
                 new CommandParameter("target-directory", CommandParameterType.Path, "Directory where the project should be retrieved", required: true),
-                new CommandParameter("upgrade", CommandParameterType.Boolean, "Upgrade the retrieved project to the current TIA version", required: false, defaultValue: true)
+                new CommandParameter("upgrade", CommandParameterType.Boolean, "Override migration selection. By default pre-V21 archives use the upgrade path", required: false)
             },
             ProjectCommandSupport.UmacParameters()));
 
@@ -320,7 +321,7 @@ namespace OpenTiaToolkit.Core.Commands.Portal
                 var result = await _portalService.RetrieveProjectAsync(
                     archivePath,
                     targetDirectory,
-                    !args.Has("upgrade") || args.GetBool("upgrade", true),
+                    args.GetBool("upgrade", PortalSessionPolicy.NeedsProjectUpgrade(archivePath!)),
                     ProjectCommandSupport.GetAuthenticationOptions(args));
 
                 if (result != null)

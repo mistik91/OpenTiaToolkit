@@ -6,21 +6,14 @@ using Microsoft.Win32;
 
 namespace OpenTiaToolkit.Core
 {
-    /// <summary>
-    /// TIA Portal Openness assembly resolver.
-    /// MUST be loaded before any TIA Portal Openness types are used.
-    /// This class contains NO Openness type references to avoid circular dependencies.
-    /// </summary>
+    /// <summary>Resolves the Siemens API for one Portal installation per worker process.</summary>
     public static class TiaPortalAssemblyResolver
     {
-        private static string? _opennessFolder;
-        private static bool _isRegistered = false;
+        private const string BaseAssembly = "Siemens.Engineering.Base.dll";
+        private static readonly Lazy<string?> PortalRoot = new Lazy<string?>(FindTiaPortalRoot);
         private static readonly object SyncRoot = new object();
+        private static bool _isRegistered;
 
-        /// <summary>
-        /// Registers the TIA Portal assembly resolver with the current AppDomain.
-        /// This should be called once at application startup, before any Openness types are loaded.
-        /// </summary>
         public static void Register()
         {
             lock (SyncRoot)
@@ -33,175 +26,128 @@ namespace OpenTiaToolkit.Core
             }
         }
 
-        /// <summary>
-        /// Assembly resolver for TIA Portal Openness assemblies.
-        /// Looks up assemblies from the TIA Portal installation directory.
-        /// Searches both PublicAPI and Bin directories for infrastructure assemblies.
-        /// </summary>
+        internal static string? GetTiaPortalRoot() => PortalRoot.Value;
+
+        internal static Version? GetPortalRelease()
+        {
+            string? root = GetTiaPortalRoot();
+            if (root == null) return null;
+            string executable = Path.Combine(root, "Bin", "Siemens.Automation.Portal.exe");
+            if (!File.Exists(executable)) return null;
+            int buildFamily = FileVersionInfo.GetVersionInfo(executable).FileMajorPart;
+            return new Version(buildFamily / 100, buildFamily % 100);
+        }
+
+        internal static string? GetPublicApiDirectory()
+        {
+            string? root = GetTiaPortalRoot();
+            return root == null ? null : PublicApiDirectory(root);
+        }
+
+        private static string PublicApiDirectory(string root) => Path.Combine(root, "PublicAPI", "V21", "net48");
+
         private static Assembly? OnAssemblyResolve(object? sender, ResolveEventArgs args)
         {
+            var requested = new AssemblyName(args.Name);
+            if (!requested.Name.StartsWith("Siemens.Engineering.", StringComparison.OrdinalIgnoreCase) &&
+                !requested.Name.Equals("Siemens.Engineering", StringComparison.OrdinalIgnoreCase))
+                return null;
+
             try
             {
-                var requestedAssemblyName = new AssemblyName(args.Name);
-
-                // Only respond to requests for TIA Portal Openness assemblies
-                if (!requestedAssemblyName.Name.StartsWith("Siemens.Engineering.", StringComparison.OrdinalIgnoreCase) &&
-                    !requestedAssemblyName.Name.Equals("Siemens.Engineering", StringComparison.OrdinalIgnoreCase))
+                string? root = GetTiaPortalRoot();
+                if (root == null)
                     return null;
 
-                // Debug output
-                Trace.TraceInformation($"[TiaPortalAssemblyResolver] Resolving: {args.Name}");
-
-                // Get TIA Portal root directory (first time only)
-                if (_opennessFolder == null)
+                string bin = Path.Combine(root, "Bin");
+                string[] searchPaths =
                 {
-                    lock (SyncRoot)
-                    {
-                        _opennessFolder ??= GetTiaPortalRoot();
-                    }
-
-                    if (_opennessFolder == null)
-                    {
-                        Trace.TraceWarning("[TiaPortalAssemblyResolver] Siemens Openness root could not be located.");
-                        return null;
-                    }
-
-                    Trace.TraceInformation($"[TiaPortalAssemblyResolver] TIA Portal Root: {_opennessFolder}");
-                }
-
-                // Try multiple locations where assemblies might be
-                string[] searchPaths = new string[]
-                {
-                    // PublicAPI assemblies (main Openness API) - V21 is the current supported target.
-                    Path.Combine(_opennessFolder, "PublicAPI", "V21", "net48"),
-                    // Infrastructure assemblies in Bin\PublicAPI
-                    Path.Combine(_opennessFolder, "Bin", "PublicAPI"),
-                    Path.Combine(_opennessFolder, "Bin", "PublicAPI", "Client"),
-                    // Additional infrastructure assemblies in Bin
-                    _opennessFolder + "\\Bin",
+                    PublicApiDirectory(root),
+                    Path.Combine(bin, "PublicAPI"),
+                    Path.Combine(bin, "PublicAPI", "Client"),
+                    bin
                 };
 
-                foreach (string searchPath in searchPaths)
+                foreach (string directory in searchPaths)
                 {
-                    string filePath = Path.Combine(searchPath, requestedAssemblyName.Name + ".dll");
-                    Trace.TraceInformation($"[TiaPortalAssemblyResolver] Trying: {filePath}");
+                    string path = Path.Combine(directory, requested.Name + ".dll");
+                    if (!File.Exists(path))
+                        continue;
 
-                    if (File.Exists(filePath))
-                    {
-                        Trace.TraceInformation("[TiaPortalAssemblyResolver] File exists, loading.");
-                        Assembly loadedAssembly = Assembly.LoadFrom(filePath);
+                    if (requested.Version != null && AssemblyName.GetAssemblyName(path).Version != requested.Version)
+                        continue;
 
-                        // Check if version matches (important!)
-                        Version? requestedVersion = requestedAssemblyName.Version;
-                        Version? loadedVersion = loadedAssembly.GetName().Version;
-
-                        if (requestedVersion != null && loadedVersion != null && requestedVersion != loadedVersion)
-                        {
-                            // Version mismatch - try next location
-                            Trace.TraceWarning($"[TiaPortalAssemblyResolver] Version mismatch while resolving {requestedAssemblyName.Name}: requested {requestedVersion}, loaded {loadedVersion}.");
-                            continue;
-                        }
-
-                        Trace.TraceInformation($"[TiaPortalAssemblyResolver] Loaded {loadedAssembly.FullName}.");
-                        return loadedAssembly;
-                    }
+                    return Assembly.LoadFrom(path);
                 }
-
-                // Not found in any location
-                Trace.TraceWarning($"[TiaPortalAssemblyResolver] Assembly '{requestedAssemblyName.Name}' was not found in any Siemens Openness search path.");
-                return null;
             }
             catch (Exception ex)
             {
-                Trace.TraceWarning($"[TiaPortalAssemblyResolver] Failed to resolve Siemens Openness assembly '{args.Name}': {ex.Message}");
-                // If resolution fails, return null to let .NET continue searching
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// Gets the TIA Portal root directory from multiple sources.
-        /// Returns the path to the TIA Portal installation (e.g., "C:\Program Files\Siemens\Automation\Portal V21")
-        /// V21 is tried first as the primary target version.
-        /// </summary>
-        internal static string? GetTiaPortalRoot()
-        {
-            foreach (string variableName in new[] { "OPEN_TIA_PORTAL_ROOT", "TiaPortalLocation" })
-            {
-                string? configuredRoot = Environment.GetEnvironmentVariable(variableName);
-                if (!string.IsNullOrWhiteSpace(configuredRoot) && Directory.Exists(configuredRoot))
-                {
-                    Trace.TraceInformation($"[TiaPortalAssemblyResolver] Found configured TIA root from {variableName}: {configuredRoot}");
-                    return Path.GetFullPath(configuredRoot);
-                }
+                Trace.TraceWarning($"[TiaPortalAssemblyResolver] Failed to resolve '{args.Name}': {ex.Message}");
             }
 
-            // DIRECT PATH TO V21 (primary target)
-            // This ensures the resolver always works even if registry keys are missing
-            string v21Direct = @"C:\Program Files\Siemens\Automation\Portal V21";
-            if (Directory.Exists(v21Direct))
-            {
-                Trace.TraceInformation($"[TiaPortalAssemblyResolver] Found V21 at: {v21Direct}");
-                return v21Direct;
-            }
-
-            // Try V21 via registry first (primary target version)
-            string? path = TryGetTiaPortalRoot("V21");
-            if (path != null)
-            {
-                Trace.TraceInformation($"[TiaPortalAssemblyResolver] Found V21 in registry: {path}");
-                return path;
-            }
-
-            // Fallback: Try common installation paths for V21 (primary)
-            string[] commonPaths = new[]
-            {
-                @"C:\Program Files\Siemens\Automation\Portal V21",
-                @"C:\Program Files (x86)\Siemens\Automation\Portal V21",
-            };
-
-            foreach (string testPath in commonPaths)
-            {
-                if (Directory.Exists(testPath))
-                {
-                    Trace.TraceInformation($"[TiaPortalAssemblyResolver] Found via common path: {testPath}");
-                    return testPath;
-                }
-            }
-
-            Trace.TraceWarning("[TiaPortalAssemblyResolver] No TIA Portal installation found.");
             return null;
         }
 
-        /// <summary>
-        /// Attempts to get the TIA Portal root path for a specific version.
-        /// </summary>
-        private static string? TryGetTiaPortalRoot(string version)
+        private static string? FindTiaPortalRoot()
+        {
+            foreach (string variable in new[] { "OPEN_TIA_PORTAL_ROOT", "TiaPortalLocation" })
+            {
+                string? root = Environment.GetEnvironmentVariable(variable);
+                if (!string.IsNullOrWhiteSpace(root) && Directory.Exists(root))
+                    return Path.GetFullPath(root);
+            }
+
+            // Preserve V21 selection when both releases are installed. V21.1
+            // also ships the V21 API used by this worker.
+            foreach (string version in new[] { "21.0", "21.1" })
+            {
+                string? registeredRoot = GetRegisteredPortalRoot(version);
+                if (registeredRoot != null)
+                    return registeredRoot;
+
+                string folder = version == "21.0" ? "Portal V21" : "Portal V21.1";
+                foreach (Environment.SpecialFolder location in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
+                {
+                    string programFiles = Environment.GetFolderPath(location);
+                    if (string.IsNullOrEmpty(programFiles))
+                        continue;
+
+                    string root = Path.Combine(programFiles, "Siemens", "Automation", folder);
+                    if (File.Exists(Path.Combine(PublicApiDirectory(root), BaseAssembly)))
+                        return root;
+                }
+            }
+
+            return null;
+        }
+
+        private static string? GetRegisteredPortalRoot(string version)
         {
             try
             {
-                // Registry path: HKEY_LOCAL_MACHINE\SOFTWARE\Siemens\Automation\Shared Settings\General\(Version)
-                using (RegistryKey? key = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Siemens\Automation\Shared Settings\General\{version}"))
+                using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+                using var key = machine.OpenSubKey($@"SOFTWARE\Siemens\Automation\Openness\{version}\PublicAPI\21.0.0.0\net48");
+                string? basePath = key?.GetValue("Siemens.Engineering.Base") as string;
+                if (string.IsNullOrWhiteSpace(basePath) || !File.Exists(basePath))
                 {
-                    if (key != null)
-                    {
-                        object? pathValue = key.GetValue("Root");
-                        if (pathValue != null)
-                        {
-                            string rootPath = pathValue.ToString()!;
-                            if (Directory.Exists(rootPath))
-                                return rootPath;
-                        }
-                    }
+                    string displayVersion = version == "21.0" ? "V21" : "V21.1";
+                    using var legacyKey = machine.OpenSubKey($@"SOFTWARE\Siemens\Automation\Shared Settings\General\{displayVersion}");
+                    string? legacyRoot = legacyKey?.GetValue("Root") as string;
+                    return !string.IsNullOrWhiteSpace(legacyRoot) && File.Exists(Path.Combine(PublicApiDirectory(legacyRoot!), BaseAssembly))
+                        ? Path.GetFullPath(legacyRoot!)
+                        : null;
                 }
+
+                // Siemens registers the DLL inside <root>\PublicAPI\V21\net48.
+                DirectoryInfo? root = new FileInfo(basePath).Directory?.Parent?.Parent?.Parent;
+                return root != null && string.Equals(Path.Combine(PublicApiDirectory(root.FullName), BaseAssembly),
+                    Path.GetFullPath(basePath), StringComparison.OrdinalIgnoreCase) ? root.FullName : null;
             }
-            catch
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException)
             {
-                // Ignore registry access errors
+                Trace.TraceWarning($"[TiaPortalAssemblyResolver] Could not read Openness registration for {version}: {ex.Message}");
+                return null;
             }
-
-            return null;
         }
-
     }
 }

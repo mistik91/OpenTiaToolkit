@@ -46,7 +46,7 @@ namespace OpenTiaToolkit.Core.Services
         public async Task<bool> OpenProjectAsync(
             string projectPath,
             ProjectAuthenticationOptions? authentication,
-            bool openInNewInstance)
+            bool openInNewInstance, bool? upgrade = null)
         {
             return await Task.Run(() =>
             {
@@ -66,6 +66,7 @@ namespace OpenTiaToolkit.Core.Services
                     var fileInfo = new FileInfo(projectPath);
                     var normalizedProjectPath = NormalizeProjectPath(projectPath);
                     var projectName = Path.GetFileNameWithoutExtension(projectPath);
+                    bool migrate = upgrade ?? PortalSessionPolicy.NeedsProjectUpgrade(projectPath);
 
                     if (TrySelectCurrentProject(normalizedProjectPath, projectName))
                     {
@@ -131,7 +132,7 @@ namespace OpenTiaToolkit.Core.Services
                     PortalOpenProject? candidate;
                     try
                     {
-                        candidate = _runtime.OpenProjectWithUpgrade(targetPortal, fileInfo, umacDelegate);
+                        candidate = _runtime.OpenProject(targetPortal, fileInfo, umacDelegate, migrate);
                     }
                     catch
                     {
@@ -154,7 +155,8 @@ namespace OpenTiaToolkit.Core.Services
                         return false;
                     }
 
-                    if (!PathEquals(candidate.Path, normalizedProjectPath))
+                    if (!PathEquals(candidate.Path, normalizedProjectPath) &&
+                        !(migrate && PortalSessionPolicy.IsUpgradedProjectPath(normalizedProjectPath, candidate.Path)))
                     {
                         _status.LastError =
                             $"Siemens Openness opened project '{candidate.Path ?? candidate.Name}', " +

@@ -318,6 +318,7 @@ namespace OpenTiaToolkit.Core.Services
         {
             return await Task.Run(() =>
             {
+                _status.LastError = null;
                 if (_project == null)
                 {
                     _logger?.LogWarning("No project is currently open");
@@ -346,6 +347,7 @@ namespace OpenTiaToolkit.Core.Services
                 }
                 catch (Exception ex)
                 {
+                    _status.LastError = PortalSessionPolicy.FormatExceptionMessage(ex);
                     _logger?.LogError(ex, "Failed to save project");
                     return false;
                 }
