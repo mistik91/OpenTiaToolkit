@@ -2046,11 +2046,16 @@ Exports and maps an exact VCI object into a dedicated package directory on suppo
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `workspace-name` | String | yes |  | Exact VCI workspace name |
-| `object-kind` | String | yes |  | Object kind (unified-screen) |
-| `hmi-name` | String | yes |  | Exact Unified HMI software name |
-| `screen-path` | String | yes |  | Exact screen path including any screen groups |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
 | `relative-directory` | String | yes |  | New or empty package subdirectory relative to the workspace root |
-| `file-name` | String | no |  | Optional base name for the exported package |
+| `file-name` | String | no |  | Optional file name for the package, including .nvt for a Named Value Type |
 | `file-format` | String | yes |  | Exact format returned by get-vci-object-capabilities |
 | `confirm` | Boolean | yes |  | Authorizes the export and creation of the VCI mapping |
 
@@ -2085,9 +2090,14 @@ Checks formats and mapping for an exact VCI object in the active Portal release 
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `workspace-name` | String | yes |  | Exact VCI workspace name |
-| `object-kind` | String | yes |  | Object kind (unified-screen) |
-| `hmi-name` | String | yes |  | Exact Unified HMI software name |
-| `screen-path` | String | yes |  | Exact screen path including any screen groups |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
 
 ### get-vci-workspace
 

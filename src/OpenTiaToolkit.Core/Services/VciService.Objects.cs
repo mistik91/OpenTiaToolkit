@@ -2,6 +2,10 @@ using OpenTiaToolkit.Core.Models;
 using Siemens.Engineering;
 using Siemens.Engineering.HmiUnified;
 using Siemens.Engineering.HmiUnified.UI.Screens;
+using Siemens.Engineering.HmiUnified.HmiTags;
+using Siemens.Engineering.SW;
+using Siemens.Engineering.SW.Types;
+using Siemens.Engineering.SW.Units;
 using Siemens.Engineering.HW;
 using Siemens.Engineering.HW.Features;
 using Siemens.Engineering.VersionControl;
@@ -29,6 +33,8 @@ public sealed partial class VciService
             var format = capabilities.FileFormats.FirstOrDefault(candidate => string.Equals(candidate, fileFormat, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException($"VCI format '{fileFormat}' is unavailable for this object. Available formats: {string.Join(", ", capabilities.FileFormats)}.");
             var baseName = fileName ?? TiaReflectionHelper.GetName(engineeringObject) ?? string.Empty;
+            if (engineeringObject is PlcDocument && !baseName.EndsWith(".nvt", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The Named Value Type export file name must end in .nvt.");
             ValidatePackageSegment(baseName);
             var workspaceRoot = workspace.RootPath.ToString();
             var packageDirectory = RequireEmptyPackageDirectory(workspaceRoot, relativeDirectory);
@@ -43,7 +49,7 @@ public sealed partial class VciService
                 return new VciObjectExport
                 {
                     Target = capabilities.Target,
-                    Mapping = ToMappingInfo(workspace, mapping),
+                    Mapping = ToMappingInfo(workspace, mapping, engineeringObject),
                     PackageDirectory = packageDirectory,
                     Files = files
                 };
@@ -54,11 +60,9 @@ public sealed partial class VciService
             }
         });
 
-    private VciObjectCapabilities InspectObject(string workspaceName, VciObjectTarget target, out Workspace? workspace, out HmiScreen? engineeringObject)
+    private VciObjectCapabilities InspectObject(string workspaceName, VciObjectTarget target, out Workspace? workspace, out IEngineeringObject? engineeringObject)
     {
-        if (!string.Equals(target.ObjectKind, "unified-screen", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("object-kind must be unified-screen.");
-
+        var kind = ValidateTarget(target);
         var release = TiaPortalAssemblyResolver.GetPortalRelease();
         var result = new VciObjectCapabilities
         {
@@ -71,29 +75,42 @@ public sealed partial class VciService
         engineeringObject = null;
         if (release == null || release.Major != 21 || release.Minor < 1)
         {
-            result.UnavailableReason = "Unified screen VCI export requires TIA Portal V21.1 or a later V21-line release.";
+            result.UnavailableReason = "VCI object export requires TIA Portal V21.1 or a later V21-line release.";
             return result;
         }
 
         workspace = RequireWorkspace(workspaceName);
         result.WorkspaceName = workspace.Name;
         var project = _portalService.Project ?? throw new InvalidOperationException("No project is currently open.");
-        var hmis = ProjectDeviceEnumerator.EnumerateDevices(project)
-            .SelectMany(device => EnumerateHmiSoftware(device.DeviceItems)).Distinct().ToArray();
-        engineeringObject = RequireUnifiedScreen(target, hmis);
+        var software = ProjectDeviceEnumerator.EnumerateDevices(project)
+            .SelectMany(device => EnumerateSoftware(device.DeviceItems)).Distinct().ToArray();
+        engineeringObject = ResolveObject(target, kind, software);
         result.FileFormats = workspace.GetSupportedFileFormats(engineeringObject).ToList();
         if (result.FileFormats.Count == 0)
         {
             result.UnavailableReason = "Siemens reports no VCI formats for the target in this workspace.";
             return result;
         }
-        var screenName = engineeringObject.Name;
-        // V21.1 does not expose the parent or identifier of a mapped screen through Openness.
-        // The s7tl alarm mapping has an opaque engineering object in both V21.1 API profiles.
+
+        if (kind == "plc-user-alarm-text-list")
+        {
+            // Find and EngineeringObject cannot identify an s7tl target. Find can also
+            // fail for unrelated mappings in the same workspace.
+            result.MappingIdentityUnavailable = workspace.MappedObjects.Any(mapping => IsAlarmMapping(mapping.FileFormat));
+            result.CanExport = workspace.MappedObjects.Count == 0;
+            if (!result.CanExport)
+                result.UnavailableReason = result.MappingIdentityUnavailable
+                    ? "The workspace already contains an alarm mapping whose target identity Siemens does not expose."
+                    : "Export a PLC user alarm text list into an empty dedicated VCI workspace. An alarm mapping can prevent Siemens from looking up other mappings in that workspace.";
+            return result;
+        }
+
+        var objectName = TiaReflectionHelper.GetName(engineeringObject);
+        var type = engineeringObject.GetType();
         var candidates = workspace.MappedObjects
-            .Where(mapping => !string.Equals(mapping.FileFormat, "s7tl", StringComparison.OrdinalIgnoreCase))
-            .Where(mapping => mapping.EngineeringObject is HmiScreen screen &&
-                string.Equals(screen.Name, screenName, StringComparison.OrdinalIgnoreCase))
+            .Where(mapping => !IsAlarmMapping(mapping.FileFormat))
+            .Where(mapping => mapping.EngineeringObject is IEngineeringObject mapped &&
+                mapped.GetType() == type && SameName(TiaReflectionHelper.GetName(mapped), objectName))
             .Take(2).ToArray();
         if (candidates.Length == 0)
         {
@@ -101,48 +118,148 @@ public sealed partial class VciService
             return result;
         }
 
-        var screensWithThatName = hmis.SelectMany(V21HmiScreenInventory.ListScreenPaths)
-            .Where(path => string.Equals(path.Substring(path.LastIndexOf('/') + 1), screenName, StringComparison.OrdinalIgnoreCase))
-            .Take(2).Count();
-        if (candidates.Length == 1 && screensWithThatName == 1)
+        // Siemens may return an object with a different proxy identity and no usable owner.
+        var matchingTargets = NamesForKind(software, kind)
+            .Where(name => SameName(name, objectName)).Take(2).Count();
+        if (candidates.Length == 1 && matchingTargets == 1)
         {
             result.Mapping = ToMappingInfo(workspace, candidates[0]);
             result.UnavailableReason = "The target already has a mapping in this workspace.";
         }
         else
         {
-            result.UnavailableReason = $"An existing VCI mapping uses the screen name '{screenName}', which cannot be identified unambiguously through Openness. Review the workspace mapping in TIA Portal before retrying.";
+            result.MappingIdentityUnavailable = true;
+            result.UnavailableReason = $"An existing VCI mapping uses the object name '{objectName}', which cannot be identified unambiguously through Openness. Review the workspace mapping in TIA Portal before retrying.";
         }
         return result;
     }
 
-    private static HmiScreen RequireUnifiedScreen(VciObjectTarget target, IReadOnlyList<HmiSoftware> hmis)
+    internal static string ValidateTarget(VciObjectTarget target)
     {
-        var matched = hmis
-            .Where(software => string.Equals(software.Name, target.HmiName, StringComparison.OrdinalIgnoreCase))
-            .Take(2)
-            .ToArray();
-        if (matched.Length != 1)
-            throw new InvalidOperationException(matched.Length == 0
-                ? $"Unified HMI software '{target.HmiName}' was not found."
-                : $"Unified HMI software name '{target.HmiName}' is ambiguous.");
-        var path = V21HmiScreenInventory.NormalizeScreenPath(target.ScreenPath).Split('/');
-        var screen = path.Length == 1
-            ? matched[0].Screens.Find(path[0])
-            : V21HmiScreenInventory.FindGroup(matched[0], path.Take(path.Length - 1))?.Screens.Find(path[path.Length - 1]);
-        return screen ?? throw new InvalidOperationException($"Screen path '{target.ScreenPath}' was not found in Unified HMI '{target.HmiName}'.");
+        var kind = target.ObjectKind.ToLowerInvariant();
+        var hmi = kind == "unified-screen" || kind == "unified-tag-table";
+        if (hmi)
+        {
+            if (target.PlcName != null || target.UnitName != null || target.DocumentPath != null || target.TextListName != null)
+                throw new ArgumentException("Unified targets take HMI arguments only.");
+            Required(target.HmiName, "hmi-name");
+            if (kind == "unified-screen" && target.TablePath == null)
+                Required(target.ScreenPath, "screen-path");
+            else if (kind == "unified-tag-table" && target.ScreenPath == null)
+                Required(target.TablePath, "table-path");
+            else
+                throw new ArgumentException("Provide only the path for the specified Unified object kind.");
+        }
+        else if (kind == "named-value-type" || kind == "plc-user-alarm-text-list")
+        {
+            if (target.HmiName != null || target.ScreenPath != null || target.TablePath != null)
+                throw new ArgumentException("PLC targets take PLC arguments only.");
+            Required(target.PlcName, "plc-name");
+            if (kind == "named-value-type")
+            {
+                Required(target.UnitName, "unit-name");
+                var path = Required(target.DocumentPath, "document-path");
+                if (!HmiTagTablePath.IsValid(path) || !path.EndsWith(".nvt", StringComparison.OrdinalIgnoreCase) || target.TextListName != null)
+                    throw new ArgumentException("Specify a slash-delimited .nvt document-path for the Named Value Type.");
+            }
+            else
+            {
+                Required(target.TextListName, "text-list-name");
+                if (target.DocumentPath != null)
+                    throw new ArgumentException("Alarm text lists take text-list-name.");
+            }
+        }
+        else
+        {
+            throw new ArgumentException("object-kind must be unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list.");
+        }
+        return kind;
     }
 
-    private static IEnumerable<HmiSoftware> EnumerateHmiSoftware(IEnumerable<DeviceItem> items)
+    private static IEngineeringObject ResolveObject(VciObjectTarget target, string kind, IReadOnlyList<Software> software)
+    {
+        if (kind == "unified-screen" || kind == "unified-tag-table")
+        {
+            var hmi = RequireOne(software.OfType<HmiSoftware>().Where(item => SameName(item.Name, target.HmiName)), "Unified HMI software", target.HmiName!);
+            if (kind == "unified-tag-table")
+            {
+                var tables = HmiTagTablePath.Resolve(hmi, target.TablePath!, out var name);
+                return tables.Find(name) ?? throw new InvalidOperationException($"HMI tag table '{target.TablePath}' was not found.");
+            }
+            var path = V21HmiScreenInventory.NormalizeScreenPath(target.ScreenPath).Split('/');
+            var screen = path.Length == 1
+                ? hmi.Screens.Find(path[0])
+                : V21HmiScreenInventory.FindGroup(hmi, path.Take(path.Length - 1))?.Screens.Find(path[path.Length - 1]);
+            return screen ?? throw new InvalidOperationException($"Screen path '{target.ScreenPath}' was not found in Unified HMI '{target.HmiName}'.");
+        }
+
+        var plc = RequireOne(software.OfType<PlcSoftware>().Where(item => SameName(item.Name, target.PlcName)), "PLC software", target.PlcName!);
+        var unit = target.UnitName == null ? null : RequireOne(
+            Units(plc).Where(item => SameName(item.Name, target.UnitName)), "software unit", target.UnitName);
+        if (kind == "plc-user-alarm-text-list")
+        {
+            var alarms = unit == null ? plc.PlcAlarmTextlistGroup : unit.PlcAlarmTextlistGroup;
+            return RequireOne(alarms.PlcAlarmUserTextlists.Where(list => SameName(list.Name, target.TextListName)), "PLC user alarm text list", target.TextListName!);
+        }
+
+        var documentPath = target.DocumentPath!.Split('/');
+        PlcTypeGroup typeGroup = unit!.TypeGroup;
+        foreach (var segment in documentPath.Take(documentPath.Length - 1))
+            typeGroup = RequireOne(typeGroup.Groups.Where(group => SameName(group.Name, segment)), "PLC type group", segment);
+        var documentName = documentPath[documentPath.Length - 1];
+        return RequireOne(typeGroup.Documents.Where(document => SameName(document.Name, documentName)), "Named Value Type document", target.DocumentPath!);
+    }
+
+    private static IEnumerable<string> NamesForKind(IEnumerable<Software> software, string kind)
+    {
+        if (kind == "unified-screen")
+            return software.OfType<HmiSoftware>().SelectMany(V21HmiScreenInventory.ListScreenPaths)
+                .Select(path => path.Substring(path.LastIndexOf('/') + 1));
+        if (kind == "unified-tag-table")
+            return software.OfType<HmiSoftware>().SelectMany(hmi =>
+                hmi.TagTables.Concat(hmi.TagTableGroups.SelectMany(TagTables))).Select(table => table.Name);
+        return software.OfType<PlcSoftware>().SelectMany(plc =>
+            Documents(plc.TypeGroup).Concat(Units(plc).SelectMany(unit => Documents(unit.TypeGroup))))
+            .Select(document => document.Name);
+    }
+
+    private static IEnumerable<PlcUnit> Units(PlcSoftware plc) =>
+        plc.GetService<PlcUnitProvider>()?.UnitGroup.Units.AsEnumerable() ?? Enumerable.Empty<PlcUnit>();
+
+    private static IEnumerable<PlcDocument> Documents(PlcTypeGroup group) =>
+        group.Documents.Concat(group.Groups.SelectMany(Documents));
+
+    private static IEnumerable<HmiTagTable> TagTables(HmiTagTableGroup group) =>
+        group.TagTables.Concat(group.Groups.SelectMany(TagTables));
+
+    private static IEnumerable<Software> EnumerateSoftware(IEnumerable<DeviceItem> items)
     {
         foreach (var item in items)
         {
-            if (item.GetService<SoftwareContainer>()?.Software is HmiSoftware software)
+            var software = item.GetService<SoftwareContainer>()?.Software;
+            if (software is HmiSoftware || software is PlcSoftware)
                 yield return software;
-            foreach (var nested in EnumerateHmiSoftware(item.DeviceItems))
+            foreach (var nested in EnumerateSoftware(item.DeviceItems))
                 yield return nested;
         }
     }
+
+    private static T RequireOne<T>(IEnumerable<T> candidates, string kind, string target)
+    {
+        var matches = candidates.Take(2).ToArray();
+        if (matches.Length == 1)
+            return matches[0];
+        throw new InvalidOperationException(matches.Length == 0
+            ? $"The {kind} '{target}' was not found."
+            : $"The {kind} '{target}' is ambiguous.");
+    }
+
+    private static string Required(string? value, string parameterName) =>
+        string.IsNullOrWhiteSpace(value) ? throw new ArgumentException($"Missing required parameter: {parameterName}") : value!;
+
+    private static bool SameName(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsAlarmMapping(string? format) => SameName(format, "s7tl");
 
     internal static string RequireEmptyPackageDirectory(string workspaceRoot, string relativeDirectory)
     {

@@ -30,7 +30,7 @@ Use this skill for TIA Version Control Interface work. Read the shared [PLC code
    - `sync-vci-plc` for supported objects of a PLC.
 8. Verify with `get-vci-block-status` or `list-vci-mappings`.
 
-## Unified Screen Export
+## V21.1 VCI Object Export
 
 1. Use `doctor` for the active Portal release. Unified screen VCI export requires Portal V21.1 or later in the V21 line. Portal V21.1 supports this export with the V21 compatibility API.
 2. Use `list-hmis` and `list-hmi-screens` to identify the exact Unified HMI software name and full screen path. Use an existing VCI workspace or create one at the intended repository root.
@@ -39,6 +39,18 @@ Use this skill for TIA Version Control Interface work. Read the shared [PLC code
 5. Verify the mapping with `get-vci-object-capabilities` or `list-vci-mappings`. The export does not save the project. On a V21 project opened in V21.1, follow the project save and release guidance in `basic-tia-interaction` before persisting changes.
 
 If the workspace already contains a mapping with a screen name used in more than one HMI or screen group, review that mapping in Portal. Openness exposes the mapped screen name but cannot supply its full location.
+
+The same commands accept the following additional exact targets. Pass `workspace-name` and the listed selectors.
+
+| Object kind | Selectors | Siemens format |
+| --- | --- | --- |
+| `unified-tag-table` | `hmi-name`, `table-path` including the group path | `SimaticSD` |
+| `named-value-type` | `plc-name`, `unit-name`, `document-path` including any type groups and the `.nvt` suffix | `Document` |
+| `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a list inside a software unit | `s7tl` |
+
+Use the exact format returned by the capability check. An explicit `file-name` for a Named Value Type must include `.nvt`. Duplicate tag table and Named Value Type names can also make a mapping ambiguous.
+
+Use an empty dedicated workspace for each PLC user alarm text list. Siemens returns the mapping and status at export but cannot recover the alarm target from the mapping later. An alarm mapping can also interfere with Siemens lookup of other mappings in the same workspace. The next capability check reports `MappingIdentityUnavailable`. Use `list-vci-mappings` to inspect the file and status, and use Portal to identify the engineering target.
 
 ## Direction Rules
 

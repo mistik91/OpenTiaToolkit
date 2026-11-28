@@ -3014,21 +3014,56 @@
           "type": "String",
           "required": true,
           "defaultValue": null,
-          "description": "Object kind (unified-screen)"
+          "description": "unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list"
         },
         {
           "name": "hmi-name",
           "type": "String",
-          "required": true,
+          "required": false,
           "defaultValue": null,
-          "description": "Exact Unified HMI software name"
+          "description": "Exact Unified HMI software name for a Unified object"
         },
         {
           "name": "screen-path",
           "type": "String",
-          "required": true,
+          "required": false,
           "defaultValue": null,
-          "description": "Exact screen path including any screen groups"
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
         },
         {
           "name": "relative-directory",
@@ -3042,7 +3077,7 @@
           "type": "String",
           "required": false,
           "defaultValue": null,
-          "description": "Optional base name for the exported package"
+          "description": "Optional file name for the package, including .nvt for a Named Value Type"
         },
         {
           "name": "file-format",
@@ -4339,21 +4374,56 @@
           "type": "String",
           "required": true,
           "defaultValue": null,
-          "description": "Object kind (unified-screen)"
+          "description": "unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list"
         },
         {
           "name": "hmi-name",
           "type": "String",
-          "required": true,
+          "required": false,
           "defaultValue": null,
-          "description": "Exact Unified HMI software name"
+          "description": "Exact Unified HMI software name for a Unified object"
         },
         {
           "name": "screen-path",
           "type": "String",
-          "required": true,
+          "required": false,
           "defaultValue": null,
-          "description": "Exact screen path including any screen groups"
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
         }
       ]
     },

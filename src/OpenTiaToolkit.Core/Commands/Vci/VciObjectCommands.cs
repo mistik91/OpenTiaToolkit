@@ -13,16 +13,26 @@ internal static class VciObjectCommandSupport
         new CommandSchema(description, new[]
         {
             new CommandParameter("workspace-name", CommandParameterType.String, "Exact VCI workspace name", true),
-            new CommandParameter("object-kind", CommandParameterType.String, "Object kind (unified-screen)", true),
-            new CommandParameter("hmi-name", CommandParameterType.String, "Exact Unified HMI software name", true),
-            new CommandParameter("screen-path", CommandParameterType.String, "Exact screen path including any screen groups", true)
+            new CommandParameter("object-kind", CommandParameterType.String, "unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list", true),
+            new CommandParameter("hmi-name", CommandParameterType.String, "Exact Unified HMI software name for a Unified object"),
+            new CommandParameter("screen-path", CommandParameterType.String, "Exact Unified screen path including any screen groups"),
+            new CommandParameter("table-path", CommandParameterType.String, "Exact Unified tag table path including any table groups"),
+            new CommandParameter("plc-name", CommandParameterType.String, "Exact PLC software name for a PLC object"),
+            new CommandParameter("unit-name", CommandParameterType.String, "Exact software unit, required for Named Value Types and optional for alarm text lists"),
+            new CommandParameter("document-path", CommandParameterType.String, "Exact Named Value Type document path with its .nvt extension and any PLC type groups"),
+            new CommandParameter("text-list-name", CommandParameterType.String, "Exact PLC user alarm text list name")
         }.Concat(additionalParameters).ToArray());
 
     internal static VciObjectTarget Target(CommandArgs args) => new VciObjectTarget
     {
         ObjectKind = VciCommandSupport.Required(args, "object-kind"),
-        HmiName = VciCommandSupport.Required(args, "hmi-name"),
-        ScreenPath = VciCommandSupport.Required(args, "screen-path")
+        HmiName = VciCommandSupport.Optional(args, "hmi-name"),
+        ScreenPath = VciCommandSupport.Optional(args, "screen-path"),
+        TablePath = VciCommandSupport.Optional(args, "table-path"),
+        PlcName = VciCommandSupport.Optional(args, "plc-name"),
+        UnitName = VciCommandSupport.Optional(args, "unit-name"),
+        DocumentPath = VciCommandSupport.Optional(args, "document-path"),
+        TextListName = VciCommandSupport.Optional(args, "text-list-name")
     };
 }
 
@@ -57,7 +67,7 @@ public sealed class ExportVciObjectCommand : IContextualCommand
     public string Description => "Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases";
     public CommandSchema Schema => VciObjectCommandSupport.Schema(Description,
         new CommandParameter("relative-directory", CommandParameterType.String, "New or empty package subdirectory relative to the workspace root", true),
-        new CommandParameter("file-name", CommandParameterType.String, "Optional base name for the exported package"),
+        new CommandParameter("file-name", CommandParameterType.String, "Optional file name for the package, including .nvt for a Named Value Type"),
         new CommandParameter("file-format", CommandParameterType.String, "Exact format returned by get-vci-object-capabilities", true),
         new CommandParameter("confirm", CommandParameterType.Boolean, "Authorizes the export and creation of the VCI mapping", true));
     public Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger) => ExecuteAsync(args, logger, CommandExecutionContext.None);

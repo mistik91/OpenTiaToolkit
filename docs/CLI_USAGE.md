@@ -1435,7 +1435,7 @@ OpenTiaToolkit.CLI.exe sync-vci-plc --workspace-name="PLC_Repo" --plc-name="PLC_
 - `include-skipped=true` adds per-object entries for skipped unmapped items. It defaults to `false`; counts and failures are always returned.
 - `output-path` writes large review results directly: `list-vci-mappings` writes CSV, while `sync-vci-blocks` and `sync-vci-plc` write JSON. Without `output-path`, results above the 32 KB inline response threshold automatically spill to a temporary artifact.
 
-### Unified screen VCI export
+### V21.1 VCI object export
 
 TIA Portal V21.1 supports WinCC Unified screen VCI export through the V21 compatibility API. CLI and MCP expose the same commands across Portal releases. Query the active workspace and exact screen before exporting.
 
@@ -1445,6 +1445,18 @@ OpenTiaToolkit.CLI.exe export-vci-object --workspace-name="HMI_Repo" --object-ki
 ```
 
 Export requires an unmapped screen and a new or empty package subdirectory. The result includes the mapping and the relative path, size, and SHA-256 of each emitted file. Keep the full package together. The project remains open with an unsaved mapping. If a mapped screen name occurs at multiple project locations, the capability check blocks export until the mapping is reviewed in Portal.
+
+The same commands support the following exact targets on V21.1. Pass the target fields with `workspace-name` to both commands. Use the format returned by capability discovery for export.
+
+| `object-kind` | Target fields | Observed format |
+| --- | --- | --- |
+| `unified-tag-table` | `hmi-name`, `table-path` including any tag table groups | `SimaticSD` |
+| `named-value-type` | `plc-name`, `unit-name`, `document-path` including any type groups and the `.nvt` suffix | `Document` |
+| `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a software-unit list | `s7tl` |
+
+Use the exact PLC or HMI software name. An explicit `file-name` for a Named Value Type must end in `.nvt`. An ambiguous mapped name blocks export for tag tables and Named Value Types as well as screens.
+
+Export each PLC user alarm text list to an empty dedicated workspace. Siemens exposes the returned mapping and status but cannot read the alarm target back through the workspace inventory. Subsequent capability reads report `MappingIdentityUnavailable`. The workspace inventory reports alarm file metadata and status with an empty object name. This keeps alarm mappings separate from existing Siemens block-mapping lookups.
 
 **Repository notes**:
 - For a new repository, provide `workspace-language` when creating the workspace.

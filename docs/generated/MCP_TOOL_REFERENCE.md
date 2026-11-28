@@ -78,7 +78,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `export-type` | PLC | `plc-name`, `type-name`, `export-path` | Exports a single type (UDT) to XML |
 | `export-types` | PLC | `plc-name`, `export-path`, `filter-regex` | Exports multiple types (UDT) to XML |
 | `export-vci-block` | VCI | `workspace-name`, `plc-name`, `block-name`, `relative-directory`, `file-name`, `file-format`, `block-type`, `group-path` | Exports one PLC block into a VCI workspace and creates its mapping |
-| `export-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `relative-directory`, `file-name`, `file-format`, `confirm` | Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases |
+| `export-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `relative-directory`, `file-name`, `file-format`, `confirm` | Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases |
 | `find-hardware-catalog-items` | Hardware | `search-text`, `type-identifier`, `culture` | Searches installed TIA Portal hardware catalog items by text |
 | `find-hardware-module-types` | Hardware | `partial-type-identifier` | Finds module type identifiers using the project-level TIA module information provider |
 | `find-replace-db-members` | PLC | `plc-name`, `rename-map`, `case-insensitive`, `dry-run`, `target-blocks`, `output-path`, `confirm` | Finds and replaces GlobalDB member names with nested struct support |
@@ -119,7 +119,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `get-unified-runtime-settings` | Insights | `max-results` | Reads scalar Unified HMI runtime settings through the official V21 API. |
 | `get-vci-block-formats` | VCI | `plc-name`, `block-name`, `block-type`, `group-path` | Gets VCI-supported workspace file formats for one PLC block |
 | `get-vci-block-status` | VCI | `workspace-name`, `plc-name`, `block-name`, `block-type`, `group-path`, `confirm` | Gets VCI comparison status for one mapped PLC block |
-| `get-vci-object-capabilities` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path` | Checks formats and mapping for an exact VCI object in the active Portal release and workspace |
+| `get-vci-object-capabilities` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name` | Checks formats and mapping for an exact VCI object in the active Portal release and workspace |
 | `get-vci-workspace` | VCI | `workspace-name` | Gets details for a Version Control Interface workspace |
 | `get-watch-table-details` | Insights | `max-results` | Reads PLC watch/force tables and their entry metadata through the official V21 API. |
 | `hmi-status` | Unified HMI | `hmi-name`, `screen-path`, `open-if-needed` | Gets Unified HMI session status and optionally probes a screen |
