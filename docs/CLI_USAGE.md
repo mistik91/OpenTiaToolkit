@@ -1435,73 +1435,23 @@ OpenTiaToolkit.CLI.exe sync-vci-plc --workspace-name="PLC_Repo" --plc-name="PLC_
 - `include-skipped=true` adds per-object entries for skipped unmapped items. It defaults to `false`; counts and failures are always returned.
 - `output-path` writes large review results directly: `list-vci-mappings` writes CSV, while `sync-vci-blocks` and `sync-vci-plc` write JSON. Without `output-path`, results above the 32 KB inline response threshold automatically spill to a temporary artifact.
 
-### V21.1 VCI object export
-
-TIA Portal V21.1 supports WinCC Unified screen VCI export through the V21 compatibility API. CLI and MCP expose the same commands across Portal releases. Query the active workspace and exact screen before exporting.
-
-```powershell
-OpenTiaToolkit.CLI.exe get-vci-object-capabilities --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview"
-OpenTiaToolkit.CLI.exe export-vci-object --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview" --relative-directory="Screens/Overview" --file-format="SimaticSD" --confirm=true
-```
-
-Export requires an unmapped screen and a new or empty package subdirectory. The result includes the mapping and the relative path, size, and SHA-256 of each emitted file. Keep the full package together. The project remains open with an unsaved mapping. If a mapped screen name occurs at multiple project locations, the capability check blocks export until the mapping is reviewed in Portal.
-
-The same commands support the following exact targets on V21.1. Pass the target fields with `workspace-name` to both commands. Use the format returned by capability discovery for export.
-
-| `object-kind` | Target fields | Observed format |
-| --- | --- | --- |
-| `unified-tag-table` | `hmi-name`, `table-path` including any tag table groups | `SimaticSD` |
-| `unified-library-udt` | `library-type-path` relative to the project library Types folder | `SimaticSD` |
-| `named-value-type` | `plc-name`, `unit-name`, `document-path` including any type groups and the `.nvt` suffix | `Document` |
-| `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a software-unit list | `s7tl` |
-
-Use the exact PLC or HMI software name. An explicit `file-name` for a Named Value Type must end in `.nvt`. An ambiguous mapped name blocks export for tag tables and Named Value Types as well as screens.
-
-Export each PLC user alarm text list to an empty dedicated workspace. Siemens exposes the returned mapping and status but cannot read the alarm target back through the workspace inventory. Subsequent capability reads report `MappingIdentityUnavailable`. The workspace inventory reports alarm file metadata and status with an empty object name. This keeps alarm mappings separate from existing Siemens block-mapping lookups.
-
-#### Connect an existing Unified package
-
-Use `connect-vci-object` for an existing `unified-screen` or `unified-library-udt` package. Check `CanConnect` for the exact target and workspace first. Provide the package base name and keep its companion files in the same workspace directory. For a Unified HMI library UDT, keep the `.def.hmi.yml`, `.def.hmi.libinfo`, and `.def.hmi.libint` files together.
-
-```powershell
-OpenTiaToolkit.CLI.exe list-library-types --library-scope=project
-OpenTiaToolkit.CLI.exe get-vci-object-capabilities --workspace-name="HMI_Repo" --object-kind=unified-library-udt --library-type-path="Drives/Motor"
-OpenTiaToolkit.CLI.exe connect-vci-object --workspace-name="HMI_Repo" --object-kind=unified-library-udt --library-type-path="Drives/Motor" --relative-directory="Types" --file-name="Motor" --file-format="SimaticSD" --confirm=true
-```
-
-The toolkit checks the required UDT files and any JavaScript files declared in the screen YAML before asking Siemens to connect. The connection requires Siemens to report `Equal`. If verification fails after Siemens returns a new mapping, the toolkit removes that mapping. Check the workspace inventory before retrying a failed connection. A successful connection leaves an unsaved project mapping and returns a manifest of its package files.
-
-#### Named Value Type inbound sync
-
-Use `sync-vci-object` with an existing Named Value Type `Document` mapping. This workflow changes decimal integer values of existing members in a single, unpublished type in a UTF-8 `.nvt` file. Keep all declarations and the default member unchanged.
-
-```powershell
-OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="PLC_Repo" --object-kind=named-value-type --plc-name="PLC_1" --unit-name="Unit_1" --document-path="Types/Mode.nvt" --direction=workspace-to-project --dry-run=true
-```
-
-Review the member changes and rerun with `--dry-run=false --confirm=true --preview-sha256=<PreviewSha256>` to apply them. The toolkit checks the project and workspace snapshots again, verifies the imported values through an independent document export, and compiles the exact software unit. The project stays open for a separate save action.
-
-#### Unified packages and PLC alarm text list inbound sync
-
-On Portal V21.1 or a later V21-line release, `sync-vci-object` also accepts existing `unified-screen`, `unified-tag-table`, `plc-user-alarm-text-list`, and `unified-library-udt` mappings. Use the same exact selectors as for export. For a PLC alarm text list, provide `mapping-path` from `list-vci-mappings` as a workspace-relative path to the exact `.s7tl` file. Edit text in the existing alarm entry languages and preserve the list identity, ranges, and metadata.
-
-```powershell
-OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview" --direction=workspace-to-project --dry-run=true
-OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="Alarm_Repo" --object-kind=plc-user-alarm-text-list --plc-name="PLC_1" --text-list-name="Messages" --mapping-path="Alarms/Messages.s7tl" --direction=workspace-to-project --dry-run=true
-```
-
-Compare the listed files to your reviewed changes. Apply with `--dry-run=false --confirm=true --preview-sha256=<PreviewSha256>`. The preview transiently exports the exact project target into a separate workspace under an uncommitted transaction. Apply rechecks the fingerprint of the mapped package and independently exports the resulting engineering object before committing. Screens, tag tables, and alarm text lists must read back at `Equal`. Use a version-controlled copy of the original package to preview a reversal.
-
-Use the complete exported representation when editing a tag table. Siemens can add default properties to abbreviated tag definitions during import. Removing a tag from the file may also leave different content in the project. If the independent export differs from the reviewed input, the toolkit rolls the import back and checks the restored engineering content.
-
-For a Unified library UDT, edit the `.def.hmi.yml` only and preserve its metadata and integrity companions. The toolkit independently verifies both the new `InWork` revision in `DraftVersion` and the unchanged committed default. Siemens may continue to report `Unequal` while the draft is open. Review the draft in Portal before taking any library release action.
-
 **Repository notes**:
 - For a new repository, provide `workspace-language` when creating the workspace.
 - To reconnect a repository that already contains `.vci` metadata, omit `workspace-language`; Siemens reports an error if the repository language is configured again.
 - Pass `--relative-directory="."` for the workspace root or a directory relative to the workspace root for a nested mapping. `DirectoryPath` in mapping results is the resolved filesystem path.
 - VCI accepts `DB` and `GlobalDB` for global DBs. SIMATIC SD PLC block status and sync results expose `SiemensStatus` and independent document evidence in `Verified`. A reported `Equal` requires a fresh target comparison for these blocks. Other formats retain the Siemens comparison state.
 - A mapping with compare state `Equal` is already synchronized; the toolkit treats it as a successful no-op because Siemens rejects invoking synchronization on equal content.
+
+### V21.1 VCI object packages
+
+Use the [V21.1 VCI object workflow](VCI_OBJECT_WORKFLOW.md) for the full capability matrix, exact selectors, package requirements, verified sync, and MCP file policy.
+
+In a connected CLI session, discover the exact object and workspace before export.
+
+```text
+get-vci-object-capabilities --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview"
+export-vci-object --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview" --relative-directory="Screens/Overview" --file-format=SimaticSD --confirm=true
+```
 
 ### Type Export (UDT)
 

@@ -93,6 +93,6 @@ After a mutation, verify through the narrowest available read:
 - HMI screen changes: fresh screen snapshot, item properties, `VerifiedScreen`, or `hmi-status`.
 - Unified discrete-alarm changes: fresh `get-unified-discrete-alarm` or `list-unified-discrete-alarms` canonical snapshots and hashes.
 - Hardware changes: `get-hardware-tree`, `get-hardware-io-addresses`, `get-hardware-networks`, `audit-hardware-tag-mappings`, or parameter reads.
-- VCI changes: `get-vci-block-status` or `list-vci-mappings`.
+- VCI changes: use `get-vci-block-status` for PLC blocks. For VCI object sync, check `Verified` and mapping status, or inspect `DraftVersion` for a Unified library UDT. Use `list-vci-mappings` for mapping inventory.
 
 Report any safety block exactly enough for the user to act, especially online-mode blocks, stale hashes, ambiguous targets, active references, or destructive-operation confirmation requirements.

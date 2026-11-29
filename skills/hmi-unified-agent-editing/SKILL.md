@@ -1,17 +1,23 @@
 ---
 name: hmi-unified-agent-editing
-description: Edit Siemens TIA Portal Unified HMI screens and tag tables with OpenTiaToolkit. Covers screen JSON snapshots and patches, item lifecycle, events, dynamizations, tag table creation, simple tag batches, and WinCCML .hmi.yml export and verified import.
+description: Edit Siemens TIA Portal Unified HMI screens and tag tables with OpenTiaToolkit. Covers targeted screen JSON patches, item lifecycle, events, dynamizations, V21.1 WinCCML screen packages in VCI, and verified tag batches and imports.
 ---
 
 # HMI Unified Agent Editing
 
 ## Overview
 
-This skill guides safe, agent-oriented editing of TIA Portal Unified HMI screens through OpenTiaToolkit. Prefer compact screen JSON patch workflows over manual live edits when the target is a single screen or a bounded set of items.
+Choose the route based on where the user wants to maintain the change.
 
-Use this skill when a task mentions Unified HMI screen edits, screen items, `get-hmi-screen-json`, `get-hmi-screen-summary`, `apply-hmi-screen-json-edit`, `apply-hmi-screen-json-patch`, `inspect-hmi-screen-json-capabilities`, `probe-hmi-faceplate-interface`, `hmi-status`, `audit-hmi-label-proximity`, or agent-safe import/export editing.
+| User intent | Workflow |
+| --- | --- |
+| Inspect a screen or make a targeted edit in the open project | Use a scoped JSON snapshot and the JSON patch workflow below. Inspect supported properties, handlers, or bindings as needed. |
+| Change a screen through its version-controlled Siemens files | Use the WinCCML package and VCI on V21.1 or a later supported V21-line release. Read [WinCCML screen editing](references/winccml-screens.md) before changing the package. |
+| Bring a mapped package up to date after a TIA edit | Use the reviewed VCI refresh in the same reference. Inspect any pending workspace edits before choosing a direction. |
 
-## Standard Workflow
+Tag tables have their own [WinCCML workflow](#tag-tables-and-winccml).
+
+## Targeted screen JSON workflow
 
 1. Establish the exact target: project, HMI name, screen path, item names, and whether TIA Portal is already open. If the correct TIA instance/project context is not already proven in this turn, use `basic-tia-interaction` first.
 2. Use `get-hmi-screen-summary` first for large or unfamiliar screens, then use `inspect-hmi-screen-json-capabilities` when the item type, writable properties, event types, faceplate interface, or dynamization shape is unfamiliar.
@@ -231,4 +237,4 @@ If an event-handler failure does not reveal whether the handler is screen-level 
 
 ## Validation Expectations
 
-For repo changes, run the relevant unit tests and build first. Before live TIA validation, refresh the Siemens Openness registry for new CLI/MCP binaries, then run the HMI Unified integration tests against the requested project/HMI when available.
+For repository changes, use `opentia-dev-workflow` to select the validation required for the change. If the V21 worker was rebuilt, refresh its Siemens Openness allow-list registration before live testing. Run live mutation tests on a disposable project.

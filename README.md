@@ -104,7 +104,7 @@ This table describes the exposed command surface. Independent preview.8 acceptan
 | PLC | Blocks, native SCL and S7DCL authoring, tags, cross-references, compilation, persistent code transactions, guarded PLCSIM Advanced probes |
 | WinCC Unified | Screen JSON read/diff/patch, Next Gen editor PNG capture, verified tag tables and WinCCML exchange, discrete alarms, trends and logging, texts and faceplate inspection |
 | Hardware | Catalog discovery, modules, PROFINET identity and wiring, IO addresses, Startdrive telegrams, GSD/GSDML parameters, AutomationML comparison and supported additions |
-| VCI and libraries | Workspace mappings and synchronization, library inspection and master copies, project-language import/export |
+| VCI and libraries | Workspace mappings and synchronization, [V21.1 object package workflows](docs/VCI_OBJECT_WORKFLOW.md), library inspection and master copies, project-language import/export |
 | Collaboration | Identity-bound Multiuser inspection and local-session workflows; check-in is handed to the owning TIA UI |
 
 Use the [CLI reference](docs/generated/COMMAND_REFERENCE.md), [MCP reference](docs/generated/MCP_TOOL_REFERENCE.md), and [machine-readable catalog](docs/generated/command-catalog.json) for exact commands and arguments.

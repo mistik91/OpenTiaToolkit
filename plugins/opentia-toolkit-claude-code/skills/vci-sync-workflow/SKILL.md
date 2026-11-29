@@ -1,13 +1,13 @@
 ---
 name: vci-sync-workflow
-description: Use for Siemens TIA Portal Version Control Interface workflows through OpenTiaToolkit, including workspace and mapping inspection, Unified screen and library UDT packages, PLC block export and connection, and supported VCI synchronization.
+description: Use for OpenTiaToolkit VCI workspace and mapping inspection, PLC block synchronization, and V21.1 object package workflows for Unified screens, HMI tag tables, library UDTs, Named Value Types, and PLC alarm text lists.
 ---
 
 # VCI Sync Workflow
 
 ## Overview
 
-Use this skill for TIA Version Control Interface work. Read the shared [PLC code format contract](../plc-code-engineering/references/format-contract.md) before syncing authored code. Treat sync direction as the central safety decision: `project-to-workspace` exports from TIA, while `workspace-to-project` imports file contents back into TIA.
+Establish the intended project with `basic-tia-interaction`. Choose `project-to-workspace` when TIA supplies the content and `workspace-to-project` when the user wants file changes imported into TIA. Resolve ambiguous sync direction before applying changes. Keep the connected project, mapping, and baseline package available for verification.
 
 ## Standard Workflow
 
@@ -30,60 +30,44 @@ Use this skill for TIA Version Control Interface work. Read the shared [PLC code
    - `sync-vci-plc` for supported objects of a PLC.
 8. Verify with `get-vci-block-status` or `list-vci-mappings`.
 
-## V21.1 VCI Object Export
+## V21.1 VCI Object Packages
 
-1. Use `doctor` for the active Portal release. Unified screen VCI export requires Portal V21.1 or later in the V21 line. Portal V21.1 supports this export with the V21 compatibility API.
-2. Use `list-hmis` and `list-hmi-screens` to identify the exact Unified HMI software name and full screen path. Use an existing VCI workspace or create one at the intended repository root.
-3. Run `get-vci-object-capabilities` with `workspace-name`, `object-kind=unified-screen`, `hmi-name`, and `screen-path`. Continue when `CanExport` is true. MCP lists the same tools across releases, and capability discovery checks the active release and selected workspace.
-4. Run `export-vci-object` with the same target, the reported `file-format`, `confirm=true`, and a new or empty dedicated workspace subdirectory in `relative-directory`. For example, use `Screens/Overview`. The export creates a mapping in the open project. Review the package manifest and keep every file together, including any YAML libraries and JavaScript modules.
-5. Verify the mapping with `get-vci-object-capabilities` or `list-vci-mappings`. The export does not save the project. On a V21 project opened in V21.1, follow the project save and release guidance in `basic-tia-interaction` before persisting changes.
+Check `doctor` for `portalRelease`. The object commands require V21.1 or a later V21-line release. The V21 compatibility worker supports the verified workflows on V21.1. Workspace and PLC block commands have their own routing. The shared MCP catalog lists the object tools on V21, where their runtime checks reject the operation.
 
-If the workspace already contains a mapping with a screen name used in more than one HMI or screen group, review that mapping in Portal. Openness exposes the mapped screen name but cannot supply its full location.
+Pass `workspace-name` and the exact selectors to `get-vci-object-capabilities`. Use `CanExport` or `CanConnect`, the returned `FileFormats`, and `UnavailableReason` for export and connect. Use the mapping inventory and the supported directions below for sync. If the mapped name is ambiguous, identify the target in Portal before proceeding.
 
-The same commands accept the following additional exact targets. Pass `workspace-name` and the listed selectors.
+| Object kind | Selectors | Format | Connect | Sync through an existing mapping |
+| --- | --- | --- | --- | --- |
+| `unified-screen` | `hmi-name`, full `screen-path` | `SimaticSD` | Matching package | Both directions. Refresh requires the same package file names on both sides. |
+| `unified-tag-table` | `hmi-name`, full `table-path` | `SimaticSD` | Unsupported | Workspace to project |
+| `unified-library-udt` | `library-type-path` relative to the project library Types folder | `SimaticSD` | Matching package | Workspace to project into a new draft |
+| `named-value-type` | `plc-name`, `unit-name`, `document-path` including groups and `.nvt` | `Document` | Unsupported | Workspace to project for existing decimal member values in one unpublished type |
+| `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a software-unit list | `s7tl` | Unsupported | Workspace to project for existing translations using a same-session export mapping |
 
-| Object kind | Selectors | Siemens format |
-| --- | --- | --- |
-| `unified-tag-table` | `hmi-name`, `table-path` including the group path | `SimaticSD` |
-| `unified-library-udt` | `library-type-path` relative to the project library Types folder | `SimaticSD` |
-| `named-value-type` | `plc-name`, `unit-name`, `document-path` including any type groups and the `.nvt` suffix | `Document` |
-| `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a list inside a software unit | `s7tl` |
+Use `list-hmis` and `list-hmi-screens` for a screen and `list-library-types` with `library-scope=project` for a library UDT.
 
-Use the exact format returned by the capability check. An explicit `file-name` for a Named Value Type must include `.nvt`. Duplicate tag table and Named Value Type names can also make a mapping ambiguous.
+### Export and connect
 
-Use an empty dedicated workspace for each PLC user alarm text list. Siemens returns the mapping and status at export but cannot recover the alarm target from the mapping later. An alarm mapping can also interfere with Siemens lookup of other mappings in the same workspace. The next capability check reports `MappingIdentityUnavailable`. Use `list-vci-mappings` to inspect the file and status, and use Portal to identify the engineering target.
+- Export any of the five kinds with `export-vci-object`, the exact target, returned format, `confirm=true`, and a new or empty workspace subdirectory. An explicit Named Value Type `file-name` includes `.nvt`. For each PLC alarm list, export into a dedicated empty workspace.
+- Connect only a complete screen or library UDT package that matches the project. Use `connect-vci-object` with `file-format=SimaticSD`, the existing `relative-directory` or `.` for the workspace root, the base `file-name`, and `confirm=true`.
+- Verify `Mapping.Status=Equal` and keep the manifest and every companion file. Screen packages can include script, text, and font files. Library UDT packages contain `.def.hmi.yml`, `.def.hmi.libinfo`, and `.def.hmi.libint`. After a failed export or connection, inspect the mapping inventory and package directory before retrying.
 
-## Connect Existing Unified Packages
+### Preview and apply
 
-1. For a screen, use the exact HMI software name and screen path. For a Unified HMI library UDT, use `list-library-types` with `library-scope=project` to find `library-type-path`.
-2. Run `get-vci-object-capabilities` and use `connect-vci-object` when `CanConnect` is true. Pass the same target, `file-format=SimaticSD`, the existing `relative-directory` (or `.` for the root), the package base name in `file-name`, and `confirm=true`.
-3. Keep the full screen package together, including JavaScript files declared in the screen YAML. For a library UDT, keep `.def.hmi.yml`, `.def.hmi.libinfo`, and `.def.hmi.libint` in the same directory.
-4. Verify the new mapping reports `Equal`. A missing or changed companion can cause Siemens to create an incomplete mapping. The command removes a returned mapping if status verification fails. Check the workspace inventory before retrying a failed connection. Save the project separately.
+Review the diff and run `sync-vci-object` with the exact target, direction, and `dry-run=true`. Review `Changes` and `PreviewSha256`. Apply with the same arguments, `dry-run=false`, `confirm=true`, and the reviewed `preview-sha256`. A source, target, mapping or session change requires a new preview.
 
-## Named Value Type Inbound Sync
+- For a **tag table**, preserve the complete exported representation, including defaults. Siemens may retain a tag omitted from the source. A mismatch during independent readback triggers rollback.
+- For a **Named Value Type**, preserve the declarations, member names and order, and default in the UTF-8 document. The toolkit compiles the selected unit and verifies restoration if it rolls back after a compile failure.
+- For a **PLC alarm text list**, keep the same toolkit session from export through apply. Pass the exact workspace-relative `mapping-path` from `list-vci-mappings`. Change existing translations and preserve identity, languages, metadata and ranges. `MappingIdentityUnavailable` describes Siemens inventory. The toolkit uses the same-session binding from export to authorize import.
+- For a **library UDT**, edit the definition YAML and retain both companions. Resolve any existing `InWork` revision first. Review `DraftVersion` and the committed default with `get-library-type-versions`. Siemens can report `Unequal` while the verified draft is open. Release the draft separately in Portal if the user wants to publish it.
 
-1. Create an exact `Document` mapping with `export-vci-object` and retain the original file. Use the same workspace, PLC, unit and `.nvt` document path for `sync-vci-object`.
-2. Edit decimal integer values of existing members in a UTF-8 document containing one unpublished Named Value Type. Preserve the namespace, type name, base type, member names and order, attributes, and default.
-3. Use `sync-vci-object` with `direction=workspace-to-project` and `dry-run=true`. Review the exact member changes and `PreviewSha256`.
-4. Apply with `dry-run=false`, `confirm=true`, and `preview-sha256` from the reviewed dry run. Review a fresh preview if any source, project or mapping state changed.
-5. Verify `Applied`, `Verified`, and the `Equal` mapping status. The toolkit independently reads the document back and compiles the software unit. Save the project as a separate lifecycle action.
+For other completed object syncs require `Applied=true`, `Verified=true`, and `Mapping.Status=Equal`. A verified no-op reports `Applied=false`. If rollback is verified, check comparison status in Portal before retrying. If rollback cannot be verified, retain and inspect the recovery path from the error. Save the project separately and check the save rules in `basic-tia-interaction`.
 
-## Unified Package and PLC Alarm Inbound Sync
+MCP checks the resolved package path against `OPEN_TIA_MCP_ALLOWED_ROOTS` and input sizes against `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`. Screen refresh apply also requires `OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE=true` in the selected MCP client, alongside explicit confirmation.
 
-1. On Portal V21.1 or later in the V21 line, use an existing mapping and the exact object selectors. For a PLC alarm list, supply `mapping-path` from `list-vci-mappings` as a workspace-relative `.s7tl` file. Change translations of existing entries and preserve the list identity, metadata, and ranges.
-2. Review the package diff. Keep the complete exported representation for tag tables, including default properties. Run `sync-vci-object` with `direction=workspace-to-project` and `dry-run=true` and review the changed package files and `PreviewSha256`.
-3. Apply with `dry-run=false`, `confirm=true`, and `preview-sha256` from the reviewed dry run. Require `Applied` and `Verified`. For a screen, tag table, or alarm list, also require an `Equal` mapping.
-4. For a Unified library UDT, edit its definition YAML and preserve the two companion files. A verified import returns `DraftVersion` for the new `InWork` revision. The committed default keeps its original definition. Review the draft in Portal, where release is a separate action. Siemens can report `Unequal` while the draft is open.
+## PLC Block and Bulk Mapping Rules
 
-## Direction Rules
-
-Use `project-to-workspace` when the user's intent is backup, export, refresh files from TIA, or create source-controlled files.
-
-Use `workspace-to-project` only when the user clearly wants to import file changes into TIA. Before doing so, inspect mappings/status, validate every changed artifact, prefer an exact block or narrow filter, and pass `confirm=true`. The commands reject implicit mapping creation in this direction; connect the exact file first.
-
-Do not guess direction from vague words like "sync this" if both directions are plausible. Ask for direction or state the chosen direction when the user's wording is clear.
-
-## Mapping Rules
+Read the shared [PLC code format contract](../plc-code-engineering/references/format-contract.md) before syncing authored PLC code. For inbound PLC changes, validate each artifact, inspect mapping status, use an exact block or narrow filter, and pass `confirm=true`.
 
 Use `create-mapping` or `create-mappings` only when the user wants unmapped objects exported from TIA into the workspace. For workspace-to-project, unmapped file imports should be explicit through `connect-vci-block` or a user-confirmed mapping step.
 
@@ -99,7 +83,7 @@ For broad sync review, pass `output-path` to `sync-vci-blocks` or `sync-vci-plc`
 
 Deleting a VCI workspace definition requires explicit confirmation with `confirm=true`. Confirm that the operation deletes the workspace definition in the project; do not imply it deletes or preserves filesystem contents unless the command result proves it.
 
-## Verification
+## PLC Block and Bulk Verification
 
 After project-to-workspace sync, verify that mapped objects report clean or expected status and that skipped unmapped items are intentional.
 
