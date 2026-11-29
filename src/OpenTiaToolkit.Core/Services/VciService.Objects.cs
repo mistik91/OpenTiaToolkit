@@ -22,14 +22,19 @@ namespace OpenTiaToolkit.Core.Services;
 public sealed partial class VciService
 {
     private const string UnifiedLibraryUdt = "unified-library-udt";
-    private const string ObjectPortalRequirement = "VCI object capabilities require TIA Portal V21.1 or a later V21-line release.";
+    internal const string ObjectPortalRequirement = "VCI object capabilities require TIA Portal V21.1 or a later V21-line release.";
 
     public Task<VciNamedValueSyncResult> SyncNamedValueAsync(string workspaceName, VciObjectTarget target, bool dryRun, string? previewSha256) =>
-        new VciNamedValueSyncWorkflow(_sessionContext, (name, selected) =>
-        {
-            var capability = InspectObject(name, selected, out var workspace, out var engineeringObject, out var mapping);
-            return (capability, workspace, engineeringObject, mapping);
-        }).SyncAsync(workspaceName, target, dryRun, previewSha256);
+        new VciNamedValueSyncWorkflow(_sessionContext, ResolveSynchronizationTarget).SyncAsync(workspaceName, target, dryRun, previewSha256);
+
+    public Task<VciPackageSyncResult> SyncPackageAsync(string workspaceName, VciObjectTarget target, string? mappingPath, bool dryRun, string? previewSha256) =>
+        new VciPackageSyncWorkflow(_sessionContext, ResolveSynchronizationTarget).SyncAsync(workspaceName, target, mappingPath, dryRun, previewSha256);
+
+    private (VciObjectCapabilities, Workspace?, IEngineeringObject?, MappedObject?) ResolveSynchronizationTarget(string name, VciObjectTarget target)
+    {
+        var capabilities = InspectObject(name, target, out var workspace, out var engineeringObject, out var mapping);
+        return (capabilities, workspace, engineeringObject, mapping);
+    }
 
     public Task<VciObjectCapabilities> GetObjectCapabilitiesAsync(string workspaceName, VciObjectTarget target) =>
         Task.Run(() => InspectObject(workspaceName, target, out _, out _, out _));
@@ -272,7 +277,7 @@ public sealed partial class VciService
 
     private static bool SupportsObjectConnect(string kind) => kind == "unified-screen" || kind == UnifiedLibraryUdt;
 
-    private static bool SupportsVciObjects(Version? release) => release != null && release.Major == 21 && release.Minor >= 1;
+    internal static bool SupportsVciObjects(Version? release) => release != null && release.Major == 21 && release.Minor >= 1;
 
     private static IEngineeringObject ResolveObject(VciObjectTarget target, string kind, IReadOnlyList<Software> software)
     {

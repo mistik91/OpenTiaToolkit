@@ -7266,7 +7266,7 @@
     },
     {
       "name": "sync-vci-object",
-      "description": "Previews and applies workspace-to-project changes to existing decimal Named Value Type members",
+      "description": "Previews and verifies workspace-to-project changes to supported V21.1 VCI objects",
       "category": "VCI",
       "risk": "Mutating",
       "supportsPreview": true,
@@ -7347,6 +7347,13 @@
           "required": true,
           "defaultValue": null,
           "description": "Synchronization direction (workspace-to-project)"
+        },
+        {
+          "name": "mapping-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list"
         },
         {
           "name": "dry-run",

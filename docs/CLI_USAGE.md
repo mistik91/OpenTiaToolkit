@@ -1481,6 +1481,21 @@ OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="PLC_Repo" --object-kind
 
 Review the member changes and rerun with `--dry-run=false --confirm=true --preview-sha256=<PreviewSha256>` to apply them. The toolkit checks the project and workspace snapshots again, verifies the imported values through an independent document export, and compiles the exact software unit. The project stays open for a separate save action.
 
+#### Unified packages and PLC alarm text list inbound sync
+
+On Portal V21.1 or a later V21-line release, `sync-vci-object` also accepts existing `unified-screen`, `unified-tag-table`, `plc-user-alarm-text-list`, and `unified-library-udt` mappings. Use the same exact selectors as for export. For a PLC alarm text list, provide `mapping-path` from `list-vci-mappings` as a workspace-relative path to the exact `.s7tl` file. Edit text in the existing alarm entry languages and preserve the list identity, ranges, and metadata.
+
+```powershell
+OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview" --direction=workspace-to-project --dry-run=true
+OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="Alarm_Repo" --object-kind=plc-user-alarm-text-list --plc-name="PLC_1" --text-list-name="Messages" --mapping-path="Alarms/Messages.s7tl" --direction=workspace-to-project --dry-run=true
+```
+
+Compare the listed files to your reviewed changes. Apply with `--dry-run=false --confirm=true --preview-sha256=<PreviewSha256>`. The preview transiently exports the exact project target into a separate workspace under an uncommitted transaction. Apply rechecks the fingerprint of the mapped package and independently exports the resulting engineering object before committing. Screens, tag tables, and alarm text lists must read back at `Equal`. Use a version-controlled copy of the original package to preview a reversal.
+
+Use the complete exported representation when editing a tag table. Siemens can add default properties to abbreviated tag definitions during import. Removing a tag from the file may also leave different content in the project. If the independent export differs from the reviewed input, the toolkit rolls the import back and checks the restored engineering content.
+
+For a Unified library UDT, edit the `.def.hmi.yml` only and preserve its metadata and integrity companions. The toolkit independently verifies both the new `InWork` revision in `DraftVersion` and the unchanged committed default. Siemens may continue to report `Unequal` while the draft is open. Review the draft in Portal before taking any library release action.
+
 **Repository notes**:
 - For a new repository, provide `workspace-language` when creating the workspace.
 - To reconnect a repository that already contains `.vci` metadata, omit `workspace-language`; Siemens reports an error if the repository language is configured again.

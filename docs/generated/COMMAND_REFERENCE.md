@@ -2188,7 +2188,7 @@ Synchronizes selected PLC blocks with a VCI workspace
 
 ### sync-vci-object
 
-Previews and applies workspace-to-project changes to existing decimal Named Value Type members
+Previews and verifies workspace-to-project changes to supported V21.1 VCI objects
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
@@ -2203,6 +2203,7 @@ Previews and applies workspace-to-project changes to existing decimal Named Valu
 | `text-list-name` | String | no |  | Exact PLC user alarm text list name |
 | `library-type-path` | String | no |  | Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders |
 | `direction` | String | yes |  | Synchronization direction (workspace-to-project) |
+| `mapping-path` | String | no |  | Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list |
 | `dry-run` | Boolean | no | True | Preview changes and report a state-bound hash |
 | `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
 | `confirm` | Boolean | no | False | Authorize importing the reviewed changes |

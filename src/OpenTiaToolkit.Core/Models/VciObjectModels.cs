@@ -65,3 +65,21 @@ public sealed class VciNamedValueChange
     public string Before { get; set; } = string.Empty;
     public string After { get; set; } = string.Empty;
 }
+
+public sealed class VciPackageSyncResult
+{
+    public VciObjectTarget Target { get; set; } = new VciObjectTarget();
+    public VciMappingInfo Mapping { get; set; } = new VciMappingInfo();
+    public string PreviewSha256 { get; set; } = string.Empty;
+    public IReadOnlyList<VciPackageFileChange> Changes { get; set; } = Array.Empty<VciPackageFileChange>();
+    public bool Applied { get; set; }
+    public bool Verified { get; set; }
+    public string? DraftVersion { get; set; }
+}
+
+public sealed class VciPackageFileChange
+{
+    public string RelativePath { get; set; } = string.Empty;
+    public string? ProjectSha256 { get; set; }
+    public string? WorkspaceSha256 { get; set; }
+}

@@ -68,6 +68,13 @@ Use an empty dedicated workspace for each PLC user alarm text list. Siemens retu
 4. Apply with `dry-run=false`, `confirm=true`, and `preview-sha256` from the reviewed dry run. Review a fresh preview if any source, project or mapping state changed.
 5. Verify `Applied`, `Verified`, and the `Equal` mapping status. The toolkit independently reads the document back and compiles the software unit. Save the project as a separate lifecycle action.
 
+## Unified Package and PLC Alarm Inbound Sync
+
+1. On Portal V21.1 or later in the V21 line, use an existing mapping and the exact object selectors. For a PLC alarm list, supply `mapping-path` from `list-vci-mappings` as a workspace-relative `.s7tl` file. Change translations of existing entries and preserve the list identity, metadata, and ranges.
+2. Review the package diff. Keep the complete exported representation for tag tables, including default properties. Run `sync-vci-object` with `direction=workspace-to-project` and `dry-run=true` and review the changed package files and `PreviewSha256`.
+3. Apply with `dry-run=false`, `confirm=true`, and `preview-sha256` from the reviewed dry run. Require `Applied` and `Verified`. For a screen, tag table, or alarm list, also require an `Equal` mapping.
+4. For a Unified library UDT, edit its definition YAML and preserve the two companion files. A verified import returns `DraftVersion` for the new `InWork` revision. The committed default keeps its original definition. Review the draft in Portal, where release is a separate action. Siemens can report `Unequal` while the draft is open.
+
 ## Direction Rules
 
 Use `project-to-workspace` when the user's intent is backup, export, refresh files from TIA, or create source-controlled files.

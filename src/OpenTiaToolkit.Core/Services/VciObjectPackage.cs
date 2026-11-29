@@ -81,14 +81,17 @@ internal static class VciObjectPackage
             using var source = entryPoint.OpenText();
             var yaml = new YamlStream();
             yaml.Load(source);
-            foreach (var pair in yaml.Documents.SelectMany(document => document.AllNodes).OfType<YamlMappingNode>().SelectMany(mapping => mapping.Children))
-            {
-                if (pair.Key is YamlScalarNode { Value: "ScriptFile" } && pair.Value is YamlScalarNode { Value: string script })
-                    RequireFile(script);
-            }
+            foreach (var script in yaml.Documents.SelectMany(RequiredScripts))
+                RequireFile(script);
         }
         return PackageManifest(directory, files);
     }
+
+    internal static IEnumerable<string> RequiredScripts(YamlDocument document) => document.AllNodes
+        .OfType<YamlMappingNode>().SelectMany(mapping => mapping.Children)
+        .Where(pair => pair.Key is YamlScalarNode { Value: "ScriptFile" })
+        .Select(pair => (pair.Value as YamlScalarNode)?.Value
+            ?? throw new InvalidOperationException("A Unified screen ScriptFile reference must be a file name."));
 
     private static IReadOnlyList<VciPackageFile> PackageManifest(DirectoryInfo root, IEnumerable<FileInfo> files)
     {

@@ -130,9 +130,10 @@ public sealed class SyncVciObjectCommand : IContextualCommand
     private readonly IVciService _service;
     public SyncVciObjectCommand(IVciService service) => _service = service;
     public string Name => "sync-vci-object";
-    public string Description => "Previews and applies workspace-to-project changes to existing decimal Named Value Type members";
+    public string Description => "Previews and verifies workspace-to-project changes to supported V21.1 VCI objects";
     public CommandSchema Schema => VciObjectCommandSupport.Schema(Description,
         new CommandParameter("direction", CommandParameterType.String, "Synchronization direction (workspace-to-project)", true),
+        new CommandParameter("mapping-path", CommandParameterType.String, "Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list"),
         new CommandParameter("dry-run", CommandParameterType.Boolean, "Preview changes and report a state-bound hash", defaultValue: true),
         new CommandParameter("preview-sha256", CommandParameterType.String, "Hash returned by the reviewed dry run"),
         new CommandParameter("confirm", CommandParameterType.Boolean, "Authorize importing the reviewed changes", defaultValue: false));
@@ -142,21 +143,34 @@ public sealed class SyncVciObjectCommand : IContextualCommand
     {
         try
         {
-            context.StartCommand(Name, "Checking Named Value Type VCI synchronization.");
+            context.StartCommand(Name, "Checking VCI object synchronization.");
             var direction = VciCommandSupport.Direction(args);
             if (direction != VciSyncDirection.WorkspaceToProject)
-                throw new ArgumentException("direction must be workspace-to-project for Named Value Type sync.");
+                throw new ArgumentException("direction must be workspace-to-project for VCI object sync.");
             var dryRun = args.GetBool("dry-run", true);
             var previewHash = VciCommandSupport.Optional(args, "preview-sha256");
             if (!dryRun && (!args.GetBool("confirm") || previewHash == null))
                 throw new ArgumentException("Apply requires confirm=true and preview-sha256 from a reviewed dry run.");
-            var result = await _service.SyncNamedValueAsync(
-                VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args), dryRun, previewHash);
-            var message = result.Applied ? "Synchronized and independently verified the Named Value Type."
-                : result.Verified ? "The source and project Named Value Type already match."
-                : $"Previewed {result.Changes.Count} Named Value Type change(s).";
-            context.CompleteCommand(Name, message);
-            return CommandResult.CreateSuccess(result, message);
+            var name = VciCommandSupport.Required(args, "workspace-name");
+            var target = VciObjectCommandSupport.Target(args);
+            var mappingPath = VciCommandSupport.Optional(args, "mapping-path");
+            if (string.Equals(target.ObjectKind, "named-value-type", StringComparison.OrdinalIgnoreCase))
+            {
+                if (mappingPath != null) throw new ArgumentException("mapping-path is only valid for a PLC user alarm text list.");
+                var document = await _service.SyncNamedValueAsync(name, target, dryRun, previewHash);
+                var message = document.Applied ? "Synchronized and independently verified the Named Value Type."
+                    : document.Verified ? "The source and project Named Value Type already match."
+                    : $"Previewed {document.Changes.Count} Named Value Type change(s).";
+                context.CompleteCommand(Name, message);
+                return CommandResult.CreateSuccess(document, message);
+            }
+            var result = await _service.SyncPackageAsync(name, target, mappingPath, dryRun, previewHash);
+            var summary = result.DraftVersion != null ? $"Created and verified library draft {result.DraftVersion}."
+                : result.Applied ? "Synchronized and independently verified the VCI package."
+                : result.Verified ? "The workspace package already matches the project."
+                : $"Previewed {result.Changes.Count} changed VCI package file(s).";
+            context.CompleteCommand(Name, summary);
+            return CommandResult.CreateSuccess(result, summary);
         }
         catch (Exception ex) { return VciCommandSupport.Failure("Synchronizing VCI object", ex, logger); }
     }
