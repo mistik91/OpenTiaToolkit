@@ -23,12 +23,13 @@ public sealed partial class VciService
 {
     private const string UnifiedLibraryUdt = "unified-library-udt";
     internal const string ObjectPortalRequirement = "VCI object capabilities require TIA Portal V21.1 or a later V21-line release.";
+    private readonly VciAlarmMappingBindings _alarmBindings = new();
 
-    public Task<VciNamedValueSyncResult> SyncNamedValueAsync(string workspaceName, VciObjectTarget target, bool dryRun, string? previewSha256) =>
-        new VciNamedValueSyncWorkflow(_sessionContext, ResolveSynchronizationTarget).SyncAsync(workspaceName, target, dryRun, previewSha256);
+    public Task<VciNamedValueSyncResult> SyncNamedValueAsync(string workspaceName, VciObjectTarget target, bool dryRun, string? previewSha256, Action<string, bool>? requireFileAccess = null) =>
+        new VciNamedValueSyncWorkflow(_sessionContext, ResolveSynchronizationTarget, requireFileAccess).SyncAsync(workspaceName, target, dryRun, previewSha256);
 
-    public Task<VciPackageSyncResult> SyncPackageAsync(string workspaceName, VciObjectTarget target, string? mappingPath, bool dryRun, string? previewSha256) =>
-        new VciPackageSyncWorkflow(_sessionContext, ResolveSynchronizationTarget).SyncAsync(workspaceName, target, mappingPath, dryRun, previewSha256);
+    public Task<VciPackageSyncResult> SyncPackageAsync(string workspaceName, VciObjectTarget target, string? mappingPath, bool dryRun, string? previewSha256, VciSyncDirection direction, Action<string, bool>? requireFileAccess = null) =>
+        new VciPackageSyncWorkflow(_sessionContext, ResolveSynchronizationTarget, _alarmBindings, requireFileAccess).SyncAsync(workspaceName, target, mappingPath, dryRun, previewSha256, direction);
 
     private (VciObjectCapabilities, Workspace?, IEngineeringObject?, MappedObject?) ResolveSynchronizationTarget(string name, VciObjectTarget target)
     {
@@ -39,9 +40,13 @@ public sealed partial class VciService
     public Task<VciObjectCapabilities> GetObjectCapabilitiesAsync(string workspaceName, VciObjectTarget target) =>
         Task.Run(() => InspectObject(workspaceName, target, out _, out _, out _));
 
-    public Task<VciObjectExport> ExportObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string? fileName, string fileFormat) =>
+    public Task<VciObjectExport> ExportObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string? fileName, string fileFormat, Action<string, bool>? requireFileAccess = null) =>
         Task.Run(() =>
         {
+            if (!SupportsVciObjects(TiaPortalAssemblyResolver.GetPortalRelease()))
+                throw new InvalidOperationException(ObjectPortalRequirement);
+            var portal = _sessionContext.Portal ?? throw new InvalidOperationException("No TIA Portal is currently connected.");
+            using var access = portal.ExclusiveAccess("Export and verify a VCI object package");
             var capabilities = InspectObject(workspaceName, target, out var workspace, out var engineeringObject, out _);
             if (!capabilities.CanExport || workspace == null || engineeringObject == null)
                 throw new InvalidOperationException(capabilities.UnavailableReason);
@@ -51,33 +56,13 @@ public sealed partial class VciService
             var baseName = fileName ?? TiaReflectionHelper.GetName(engineeringObject) ?? string.Empty;
             if (engineeringObject is PlcDocument && !baseName.EndsWith(".nvt", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("The Named Value Type export file name must end in .nvt.");
-            ValidatePackageSegment(baseName);
-            var workspaceRoot = workspace.RootPath.ToString();
-            var packageDirectory = RequireEmptyPackageDirectory(workspaceRoot, relativeDirectory);
-            var relative = WorkspaceDirectory(workspaceRoot, relativeDirectory);
-            try
-            {
-                var mapping = workspace.ExportObject(engineeringObject, relative, baseName, format)
-                    ?? throw new InvalidOperationException("Siemens did not return a mapping for the exported object.");
-                var files = target.LibraryTypePath == null ? ReadPackageFiles(packageDirectory)
-                    : ReadConnectPackage(packageDirectory, baseName, isLibraryUdt: true);
-                if (files.Count == 0)
-                    throw new InvalidOperationException("Siemens produced an empty export package.");
-                return new VciObjectExport
-                {
-                    Target = capabilities.Target,
-                    Mapping = ToMappingInfo(workspace, mapping, engineeringObject),
-                    PackageDirectory = packageDirectory,
-                    Files = files
-                };
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException($"VCI export did not complete. Inspect the target mapping and package directory '{packageDirectory}' before retrying. {ex.Message}", ex);
-            }
+            var (result, mapping) = VciObjectExportWorkflow.Export(workspace, engineeringObject, target, relativeDirectory, baseName, format, requireFileAccess);
+            if (IsAlarmMapping(format))
+                _alarmBindings.Remember(_sessionContext, mapping, target, result.Mapping.WorkspaceName);
+            return result;
         });
 
-    public Task<VciObjectExport> ConnectObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string fileName, string fileFormat) =>
+    public Task<VciObjectExport> ConnectObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string fileName, string fileFormat, Action<string, bool>? requireFileAccess = null) =>
         Task.Run(() =>
         {
             var kind = ValidateTarget(target);
@@ -94,7 +79,7 @@ public sealed partial class VciService
 
             var workspaceRoot = workspace.RootPath.ToString();
             var directory = ResolvePackageDirectory(workspaceRoot, relativeDirectory, allowRoot: true);
-            var files = ReadConnectPackage(directory.FullName, fileName, kind == UnifiedLibraryUdt);
+            var files = ReadConnectPackage(directory.FullName, fileName, kind == UnifiedLibraryUdt, requireFileAccess);
             if (workspace.MappedObjects.Any(existing => SameName(existing.DirectoryPath?.FullName, directory.FullName) &&
                 SameName(existing.FileNameWithoutExtension, fileName)))
                 throw new InvalidOperationException("The package path is already used by a mapping in this workspace.");

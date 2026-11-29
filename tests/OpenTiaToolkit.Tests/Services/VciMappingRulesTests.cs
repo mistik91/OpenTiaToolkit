@@ -42,18 +42,25 @@ public class VciMappingRulesTests
     {
         Assert.AreEqual("unified-tag-table", VciService.ValidateTarget(new VciObjectTarget
         {
-            ObjectKind = "unified-tag-table", HmiName = "HMI_1", TablePath = "Area/Tags"
+            ObjectKind = "unified-tag-table",
+            HmiName = "HMI_1",
+            TablePath = "Area/Tags"
         }));
         var document = new VciObjectTarget
         {
-            ObjectKind = "named-value-type", PlcName = "PLC_1", UnitName = "Unit", DocumentPath = "Types/Mode.nvt"
+            ObjectKind = "named-value-type",
+            PlcName = "PLC_1",
+            UnitName = "Unit",
+            DocumentPath = "Types/Mode.nvt"
         };
         Assert.AreEqual("named-value-type", VciService.ValidateTarget(document));
         document.DocumentPath = "Types/Mode";
         Assert.ThrowsException<ArgumentException>(() => VciService.ValidateTarget(document));
         var alarm = new VciObjectTarget
         {
-            ObjectKind = "plc-user-alarm-text-list", PlcName = "PLC_1", TextListName = "Messages"
+            ObjectKind = "plc-user-alarm-text-list",
+            PlcName = "PLC_1",
+            TextListName = "Messages"
         };
         Assert.AreEqual("plc-user-alarm-text-list", VciService.ValidateTarget(alarm));
         alarm.HmiName = "HMI_1";

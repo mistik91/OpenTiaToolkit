@@ -74,7 +74,7 @@ namespace OpenTiaToolkit.Tests.Commands
             var service = new Mock<IVciService>(MockBehavior.Strict);
             var package = new VciObjectExport { Mapping = new VciMappingInfo { ObjectName = "Motor", Status = "Equal" } };
             service.Setup(candidate => candidate.ConnectObjectAsync("Git", It.Is<VciObjectTarget>(target =>
-                target.ObjectKind == "unified-library-udt" && target.LibraryTypePath == "Drives/Motor"), ".", "Motor", "SimaticSD"))
+                target.ObjectKind == "unified-library-udt" && target.LibraryTypePath == "Drives/Motor"), ".", "Motor", "SimaticSD", null))
                 .ReturnsAsync(package);
             var command = new ConnectVciObjectCommand(service.Object);
             var parameters = new (string, object)[]

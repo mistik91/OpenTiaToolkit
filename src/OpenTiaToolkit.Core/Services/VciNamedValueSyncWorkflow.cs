@@ -21,13 +21,16 @@ internal sealed class VciNamedValueSyncWorkflow
     private const int MaximumNamedValueDocumentSize = 1024 * 1024;
 
     private readonly EngineeringSessionContext _sessionContext;
+    private readonly Action<string, bool>? _requireFileAccess;
     private readonly Func<string, VciObjectTarget, (VciObjectCapabilities Capabilities, Workspace? Workspace, IEngineeringObject? Object, MappedObject? Mapping)> _resolve;
 
     internal VciNamedValueSyncWorkflow(EngineeringSessionContext sessionContext,
-        Func<string, VciObjectTarget, (VciObjectCapabilities Capabilities, Workspace? Workspace, IEngineeringObject? Object, MappedObject? Mapping)> resolve)
+        Func<string, VciObjectTarget, (VciObjectCapabilities Capabilities, Workspace? Workspace, IEngineeringObject? Object, MappedObject? Mapping)> resolve,
+        Action<string, bool>? requireFileAccess)
     {
         _sessionContext = sessionContext;
         _resolve = resolve;
+        _requireFileAccess = requireFileAccess;
     }
 
     internal Task<VciNamedValueSyncResult> SyncAsync(string workspaceName, VciObjectTarget target, bool dryRun, string? previewSha256) =>
@@ -54,6 +57,7 @@ internal sealed class VciNamedValueSyncWorkflow
         var project = _sessionContext.Project ?? throw new InvalidOperationException("No project is currently open.");
         var fileName = mapping.FileNameWithoutExtension;
         var path = RequireNamedValueFile(workspace, mapping, fileName);
+        _requireFileAccess?.Invoke(path, false);
         using var input = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var workspaceBytes = ReadNamedValueBytes(input);
         var baselineName = Path.GetFileNameWithoutExtension(document.Name);
@@ -69,15 +73,25 @@ internal sealed class VciNamedValueSyncWorkflow
                 throw new InvalidOperationException($"Siemens must report Unequal before sync. The current comparison state is '{status}'.");
             var result = new VciNamedValueSyncResult
             {
-                Target = target, Mapping = capabilities.Mapping, WorkspaceFile = path, Changes = changes,
+                Target = target,
+                Mapping = capabilities.Mapping,
+                WorkspaceFile = path,
+                Changes = changes,
                 ProjectSha256 = PlcWorkflowPrimitives.Hash(baselineBytes),
                 WorkspaceSha256 = PlcWorkflowPrimitives.Hash(workspaceBytes)
             };
             result.PreviewSha256 = PlcWorkflowPrimitives.Hash(JsonSerializer.SerializeToUtf8Bytes(new
             {
-                Project = project.Path.ToString(), _sessionContext.AttachedPortalProcessId, capabilities.PortalRelease,
-                Target = target, Workspace = workspace.Name, Path = path, mapping.FileFormat, Status = status,
-                result.ProjectSha256, result.WorkspaceSha256
+                Project = project.Path.ToString(),
+                Portal = _sessionContext.Portal?.GetCurrentProcess().Id,
+                capabilities.PortalRelease,
+                Target = target,
+                Workspace = workspace.Name,
+                Path = path,
+                mapping.FileFormat,
+                Status = status,
+                result.ProjectSha256,
+                result.WorkspaceSha256
             }));
             if (access != null && !PlcWorkflowPrimitives.FixedEquals(previewSha256, result.PreviewSha256))
                 throw new InvalidOperationException("The VCI preview is stale. Run a fresh dry run and review the current changes.");
@@ -160,11 +174,10 @@ internal sealed class VciNamedValueSyncWorkflow
                     recovery.Delete();
                     var workspace = vci.WorkspaceGroup.Workspaces.Find(result.Mapping.WorkspaceName)
                         ?? throw new InvalidOperationException("The original workspace could not be found after recovery.");
-                    var original = workspace.MappedObjects.Single(candidate => SameName(candidate.FileFormat, result.Mapping.FileFormat)
+                    _ = workspace.MappedObjects.Single(candidate => SameName(candidate.FileFormat, result.Mapping.FileFormat)
                         && SameName(candidate.FileNameWithoutExtension, result.Mapping.FileNameWithoutExtension)
-                        && SameName(candidate.DirectoryPath.ToString(), result.Mapping.DirectoryPath));
-                    if (!SameName(original.GetStatus().CompareState.ToString(), "Unequal"))
-                        throw new InvalidOperationException("The original workspace mapping could not be verified after recovery.");
+                        && SameName(candidate.DirectoryPath.ToString(), result.Mapping.DirectoryPath)
+                        && SameName(TiaReflectionHelper.GetName(candidate.EngineeringObject), exactName));
                     rollback.CommitOnDispose();
                 }
                 var restoredCompile = ResolveCompiler().Compile();
@@ -176,7 +189,8 @@ internal sealed class VciNamedValueSyncWorkflow
                 throw new NamedValueRecoveryException($"Compilation failed after sync and recovery could not be verified. The original document is in '{baseline.FullName}'. {rollbackError.Message}",
                     new AggregateException(compileError, rollbackError));
             }
-            throw new InvalidOperationException($"Compilation failed after sync. The original document was restored and hash-verified. {compileError.Message}", compileError);
+            // A stale comparison must never undo verified restoration of the original program.
+            throw new InvalidOperationException($"Compilation failed after sync. The original document was restored and hash-verified. Refresh the original mapping comparison in Portal. {compileError.Message}", compileError);
         }
 
         result.Applied = true;

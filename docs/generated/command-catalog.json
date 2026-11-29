@@ -7266,7 +7266,7 @@
     },
     {
       "name": "sync-vci-object",
-      "description": "Previews and verifies workspace-to-project changes to supported V21.1 VCI objects",
+      "description": "Previews and verifies V21.1 VCI object imports and refreshes existing Unified screen packages",
       "category": "VCI",
       "risk": "Mutating",
       "supportsPreview": true,
@@ -7346,7 +7346,7 @@
           "type": "String",
           "required": true,
           "defaultValue": null,
-          "description": "Synchronization direction (workspace-to-project)"
+          "description": "workspace-to-project, or project-to-workspace for an existing Unified screen package"
         },
         {
           "name": "mapping-path",
@@ -7374,7 +7374,7 @@
           "type": "Boolean",
           "required": false,
           "defaultValue": false,
-          "description": "Authorize importing the reviewed changes"
+          "description": "Authorize applying the reviewed changes"
         }
       ]
     },

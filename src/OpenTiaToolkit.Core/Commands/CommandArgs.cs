@@ -14,6 +14,7 @@ public class CommandArgs
     private readonly Dictionary<string, object?> _values;
 
     public Action<bool>? ReportAlarmTransactionCompleted { get; set; }
+    public Action<string, bool>? RequireResolvedFileAccess { get; set; }
 
     /// <summary>
     /// Initializes a new instance of the CommandArgs class.

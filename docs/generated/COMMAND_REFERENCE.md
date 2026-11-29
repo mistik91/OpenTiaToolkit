@@ -2188,7 +2188,7 @@ Synchronizes selected PLC blocks with a VCI workspace
 
 ### sync-vci-object
 
-Previews and verifies workspace-to-project changes to supported V21.1 VCI objects
+Previews and verifies V21.1 VCI object imports and refreshes existing Unified screen packages
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
@@ -2202,11 +2202,11 @@ Previews and verifies workspace-to-project changes to supported V21.1 VCI object
 | `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
 | `text-list-name` | String | no |  | Exact PLC user alarm text list name |
 | `library-type-path` | String | no |  | Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders |
-| `direction` | String | yes |  | Synchronization direction (workspace-to-project) |
+| `direction` | String | yes |  | workspace-to-project, or project-to-workspace for an existing Unified screen package |
 | `mapping-path` | String | no |  | Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list |
 | `dry-run` | Boolean | no | True | Preview changes and report a state-bound hash |
 | `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
-| `confirm` | Boolean | no | False | Authorize importing the reviewed changes |
+| `confirm` | Boolean | no | False | Authorize applying the reviewed changes |
 
 ### sync-vci-plc
 

@@ -101,6 +101,9 @@ public sealed class ToolRegistry : IDisposable
         if (!_commands.TryGetValue(toolName!, out CommandDescriptor descriptor))
             throw new McpProtocolException($"Tool '{toolName}' not found.", McpErrorCode.InvalidParams);
 
+        if (CommandFilePolicy.RequiresWorkerEnforcement(descriptor.Name) && !descriptor.EnforcesResolvedFilePolicy)
+            return Result(Failure("This operation requires a V21 worker that enforces the MCP file policy on resolved paths.", ErrorCode.PolicyDenied));
+
         string? fileError = _filePolicy.Validate(descriptor, arguments);
         if (fileError != null) return Result(Failure(fileError, ErrorCode.PolicyDenied));
         if (!await _gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
@@ -125,7 +128,8 @@ public sealed class ToolRegistry : IDisposable
             {
                 CorrelationId = operation.Id,
                 CommandName = toolName!,
-                Arguments = arguments ?? new Dictionary<string, JsonElement>()
+                Arguments = arguments ?? new Dictionary<string, JsonElement>(),
+                FilePolicy = _filePolicy.Settings
             };
             Action<WorkerMilestone>? reportMilestone = null;
             if (string.Equals(toolName, ApplyAlarmTool, StringComparison.OrdinalIgnoreCase))

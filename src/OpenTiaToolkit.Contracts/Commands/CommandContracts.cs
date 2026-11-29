@@ -39,6 +39,8 @@ public sealed class CommandDescriptor
     public string Category { get; set; } = string.Empty;
     public CommandRisk Risk { get; set; }
     public bool SupportsPreview { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EnforcesResolvedFilePolicy { get; set; }
     public IReadOnlyList<CommandParameterContract> Parameters { get; set; } = Array.Empty<CommandParameterContract>();
 }
 
@@ -48,5 +50,20 @@ public sealed class CommandInvocation
     public string CorrelationId { get; set; } = Guid.NewGuid().ToString("N");
     public string CommandName { get; set; } = string.Empty;
     public IReadOnlyDictionary<string, JsonElement> Arguments { get; set; } = new Dictionary<string, JsonElement>();
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CommandFilePolicy? FilePolicy { get; set; }
     public DateTimeOffset RequestedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class CommandFilePolicy
+{
+    public IReadOnlyList<string> AllowedRoots { get; set; } = Array.Empty<string>();
+    public long MaxInputFileBytes { get; set; }
+    public bool AllowOverwrite { get; set; }
+
+    public static bool RequiresWorkerEnforcement(string command) =>
+        string.Equals(command, "export-vci-object", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "connect-vci-object", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "sync-vci-object", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "apply-blueprint", StringComparison.OrdinalIgnoreCase);
 }

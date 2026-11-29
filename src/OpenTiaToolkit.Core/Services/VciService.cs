@@ -464,7 +464,7 @@ namespace OpenTiaToolkit.Core.Services
             };
         }
 
-        private static VciMappingInfo ToMappingInfo(Workspace workspace, MappedObject mappedObject, IEngineeringObject? knownTarget = null)
+        internal static VciMappingInfo ToMappingInfo(Workspace workspace, MappedObject mappedObject, IEngineeringObject? knownTarget = null)
         {
             var format = mappedObject.FileFormat;
             // Siemens exposes alarm mapping metadata but may reject its EngineeringObject projection.

@@ -84,7 +84,7 @@ public sealed class ExportVciObjectCommand : IContextualCommand
             var result = await _service.ExportObjectAsync(
                 VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args),
                 VciCommandSupport.Required(args, "relative-directory"), VciCommandSupport.Optional(args, "file-name"),
-                VciCommandSupport.Required(args, "file-format"));
+                VciCommandSupport.Required(args, "file-format"), args.RequireResolvedFileAccess);
             var message = $"Exported and mapped '{result.Mapping.ObjectName}' with {result.Files.Count} package file(s).";
             context.CompleteCommand(Name, message);
             return CommandResult.CreateSuccess(result, message);
@@ -116,7 +116,7 @@ public sealed class ConnectVciObjectCommand : IContextualCommand
             var result = await _service.ConnectObjectAsync(
                 VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args),
                 VciCommandSupport.Required(args, "relative-directory"), VciCommandSupport.Required(args, "file-name"),
-                VciCommandSupport.Required(args, "file-format"));
+                VciCommandSupport.Required(args, "file-format"), args.RequireResolvedFileAccess);
             var message = $"Connected '{result.Mapping.ObjectName}' with an Equal VCI mapping.";
             context.CompleteCommand(Name, message);
             return CommandResult.CreateSuccess(result, message);
@@ -130,13 +130,13 @@ public sealed class SyncVciObjectCommand : IContextualCommand
     private readonly IVciService _service;
     public SyncVciObjectCommand(IVciService service) => _service = service;
     public string Name => "sync-vci-object";
-    public string Description => "Previews and verifies workspace-to-project changes to supported V21.1 VCI objects";
+    public string Description => "Previews and verifies V21.1 VCI object imports and refreshes existing Unified screen packages";
     public CommandSchema Schema => VciObjectCommandSupport.Schema(Description,
-        new CommandParameter("direction", CommandParameterType.String, "Synchronization direction (workspace-to-project)", true),
+        new CommandParameter("direction", CommandParameterType.String, "workspace-to-project, or project-to-workspace for an existing Unified screen package", true),
         new CommandParameter("mapping-path", CommandParameterType.String, "Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list"),
         new CommandParameter("dry-run", CommandParameterType.Boolean, "Preview changes and report a state-bound hash", defaultValue: true),
         new CommandParameter("preview-sha256", CommandParameterType.String, "Hash returned by the reviewed dry run"),
-        new CommandParameter("confirm", CommandParameterType.Boolean, "Authorize importing the reviewed changes", defaultValue: false));
+        new CommandParameter("confirm", CommandParameterType.Boolean, "Authorize applying the reviewed changes", defaultValue: false));
     public Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger) => ExecuteAsync(args, logger, CommandExecutionContext.None);
 
     public async Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger, CommandExecutionContext context)
@@ -145,8 +145,6 @@ public sealed class SyncVciObjectCommand : IContextualCommand
         {
             context.StartCommand(Name, "Checking VCI object synchronization.");
             var direction = VciCommandSupport.Direction(args);
-            if (direction != VciSyncDirection.WorkspaceToProject)
-                throw new ArgumentException("direction must be workspace-to-project for VCI object sync.");
             var dryRun = args.GetBool("dry-run", true);
             var previewHash = VciCommandSupport.Optional(args, "preview-sha256");
             if (!dryRun && (!args.GetBool("confirm") || previewHash == null))
@@ -156,15 +154,17 @@ public sealed class SyncVciObjectCommand : IContextualCommand
             var mappingPath = VciCommandSupport.Optional(args, "mapping-path");
             if (string.Equals(target.ObjectKind, "named-value-type", StringComparison.OrdinalIgnoreCase))
             {
+                if (direction != VciSyncDirection.WorkspaceToProject)
+                    throw new ArgumentException("Named Value Types support workspace-to-project sync.");
                 if (mappingPath != null) throw new ArgumentException("mapping-path is only valid for a PLC user alarm text list.");
-                var document = await _service.SyncNamedValueAsync(name, target, dryRun, previewHash);
+                var document = await _service.SyncNamedValueAsync(name, target, dryRun, previewHash, args.RequireResolvedFileAccess);
                 var message = document.Applied ? "Synchronized and independently verified the Named Value Type."
                     : document.Verified ? "The source and project Named Value Type already match."
                     : $"Previewed {document.Changes.Count} Named Value Type change(s).";
                 context.CompleteCommand(Name, message);
                 return CommandResult.CreateSuccess(document, message);
             }
-            var result = await _service.SyncPackageAsync(name, target, mappingPath, dryRun, previewHash);
+            var result = await _service.SyncPackageAsync(name, target, mappingPath, dryRun, previewHash, direction, args.RequireResolvedFileAccess);
             var summary = result.DraftVersion != null ? $"Created and verified library draft {result.DraftVersion}."
                 : result.Applied ? "Synchronized and independently verified the VCI package."
                 : result.Verified ? "The workspace package already matches the project."

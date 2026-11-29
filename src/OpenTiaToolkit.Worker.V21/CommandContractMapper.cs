@@ -73,6 +73,7 @@ internal static class CommandContractMapper
             Description = command.Description,
             Category = ResolveCategory(command.GetType().Namespace),
             Risk = risk,
+            EnforcesResolvedFilePolicy = CommandFilePolicy.RequiresWorkerEnforcement(command.Name),
             SupportsPreview = command.Schema.Parameters.Any(parameter =>
                 string.Equals(parameter.Name, "dry-run", StringComparison.OrdinalIgnoreCase)),
             Parameters = parameters.ToArray()

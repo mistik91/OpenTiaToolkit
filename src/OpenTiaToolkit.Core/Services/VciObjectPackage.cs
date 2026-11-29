@@ -10,9 +10,10 @@ namespace OpenTiaToolkit.Core.Services;
 
 internal static class VciObjectPackage
 {
-    internal static string RequireEmptyPackageDirectory(string workspaceRoot, string relativeDirectory)
+    internal static string RequireEmptyPackageDirectory(string workspaceRoot, string relativeDirectory, Action<string, bool>? requireFileAccess = null)
     {
         var directory = ResolvePackageDirectory(workspaceRoot, relativeDirectory, allowRoot: false);
+        requireFileAccess?.Invoke(directory.FullName, true);
         if (directory.Exists && directory.EnumerateFileSystemInfos().Any())
             throw new IOException($"The VCI package directory must be empty: {directory.FullName}");
         return directory.FullName;
@@ -59,21 +60,42 @@ internal static class VciObjectPackage
         return PackageManifest(root, EnumeratePackageFiles(root));
     }
 
-    internal static IReadOnlyList<VciPackageFile> ReadConnectPackage(string packageDirectory, string fileName, bool isLibraryUdt)
+    internal static IReadOnlyList<VciPackageFile> ReadExportPackage(string directory, string stem, string kind)
+    {
+        ValidatePackageSegment(stem);
+        if (kind == "unified-screen" || kind == "unified-library-udt")
+            ReadConnectPackage(directory, stem, kind == "unified-library-udt");
+
+        var suffix = kind == "named-value-type" ? ".nvt" : VciPackageSnapshot.DefinitionSuffix(kind);
+        var name = kind == "named-value-type" && stem.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? stem : stem + suffix;
+        var files = ReadPackageFiles(directory);
+        if (!files.Any(file => file.Bytes > 0 && string.Equals(file.RelativePath, name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"The export must contain a nonempty '{name}' in the package directory.");
+        return files;
+    }
+
+    internal static IReadOnlyList<VciPackageFile> ReadConnectPackage(string packageDirectory, string fileName, bool isLibraryUdt,
+        Action<string, bool>? requireFileAccess = null)
     {
         ValidatePackageSegment(fileName);
+        requireFileAccess?.Invoke(packageDirectory, false);
         var directory = new DirectoryInfo(packageDirectory);
         var suffix = isLibraryUdt ? ".def." : ".screen.";
         var prefix = fileName + suffix;
         var files = directory.EnumerateFiles().Where(file => file.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (var file in files)
+            requireFileAccess?.Invoke(file.FullName, false);
         FileInfo RequireFile(string name) => files.FirstOrDefault(file => string.Equals(file.Name, name, StringComparison.OrdinalIgnoreCase))
             ?? throw new FileNotFoundException($"Required VCI package file '{name}' was not found in '{directory.FullName}'.");
 
         var entryPoint = RequireFile(prefix + "hmi.yml");
+        if (entryPoint.Length == 0)
+            throw new InvalidOperationException($"The VCI package definition '{entryPoint.Name}' must be nonempty.");
         if (isLibraryUdt)
         {
-            RequireFile(prefix + "hmi.libinfo");
-            RequireFile(prefix + "hmi.libint");
+            foreach (var suffixName in new[] { "hmi.libinfo", "hmi.libint" })
+                if (RequireFile(prefix + suffixName).Length == 0)
+                    throw new InvalidOperationException($"The VCI package companion '{prefix + suffixName}' must be nonempty.");
         }
         else
         {
@@ -81,17 +103,25 @@ internal static class VciObjectPackage
             using var source = entryPoint.OpenText();
             var yaml = new YamlStream();
             yaml.Load(source);
-            foreach (var script in yaml.Documents.SelectMany(RequiredScripts))
-                RequireFile(script);
+            foreach (var companion in yaml.Documents.SelectMany(document => RequiredScreenCompanions(document, fileName)))
+                RequireFile(companion);
         }
         return PackageManifest(directory, files);
     }
 
-    internal static IEnumerable<string> RequiredScripts(YamlDocument document) => document.AllNodes
-        .OfType<YamlMappingNode>().SelectMany(mapping => mapping.Children)
-        .Where(pair => pair.Key is YamlScalarNode { Value: "ScriptFile" })
-        .Select(pair => (pair.Value as YamlScalarNode)?.Value
-            ?? throw new InvalidOperationException("A Unified screen ScriptFile reference must be a file name."));
+    internal static IEnumerable<string> RequiredScreenCompanions(YamlDocument document, string stem)
+    {
+        var nodes = document.AllNodes.ToArray();
+        foreach (var pair in nodes.OfType<YamlMappingNode>().SelectMany(mapping => mapping.Children))
+        {
+            if (pair.Key is YamlScalarNode { Value: "ScriptFile" })
+                yield return (pair.Value as YamlScalarNode)?.Value
+                    ?? throw new InvalidOperationException("A Unified screen ScriptFile reference must be a file name.");
+        }
+        foreach (var library in new[] { "TextLibrary", "FontLibrary" })
+            if (nodes.OfType<YamlScalarNode>().Any(scalar => scalar.Value?.StartsWith(library + ".", StringComparison.Ordinal) == true))
+                yield return $"{stem}.screen.{library}.hmi.yml";
+    }
 
     private static IReadOnlyList<VciPackageFile> PackageManifest(DirectoryInfo root, IEnumerable<FileInfo> files)
     {

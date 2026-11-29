@@ -20,19 +20,27 @@ internal sealed class VciPackageSyncWorkflow
     private const string Udt = "unified-library-udt";
     private const string Description = "OpenTiaToolkit verified VCI package sync";
     private readonly EngineeringSessionContext _context;
+    private readonly VciAlarmMappingBindings _alarmBindings;
+    private readonly Action<string, bool>? _requireFileAccess;
     private readonly Func<string, VciObjectTarget, (VciObjectCapabilities, Workspace?, IEngineeringObject?, MappedObject?)> _resolve;
 
     internal VciPackageSyncWorkflow(EngineeringSessionContext context,
-        Func<string, VciObjectTarget, (VciObjectCapabilities, Workspace?, IEngineeringObject?, MappedObject?)> resolve)
+        Func<string, VciObjectTarget, (VciObjectCapabilities, Workspace?, IEngineeringObject?, MappedObject?)> resolve,
+        VciAlarmMappingBindings alarmBindings, Action<string, bool>? requireFileAccess)
     {
         _context = context;
         _resolve = resolve;
+        _alarmBindings = alarmBindings;
+        _requireFileAccess = requireFileAccess;
     }
 
-    internal Task<VciPackageSyncResult> SyncAsync(string workspaceName, VciObjectTarget target, string? mappingPath, bool dryRun, string? preview) =>
+    internal Task<VciPackageSyncResult> SyncAsync(string workspaceName, VciObjectTarget target, string? mappingPath, bool dryRun, string? preview,
+        VciSyncDirection direction) =>
         Task.Run(() =>
         {
             var kind = ValidateTarget(target);
+            if (direction == VciSyncDirection.ProjectToWorkspace && kind != "unified-screen")
+                throw new ArgumentException("Project-to-workspace refresh supports existing Unified screen packages.");
             if (kind != "unified-screen" && kind != "unified-tag-table" && kind != Alarm && kind != Udt)
                 throw new ArgumentException("This target does not support VCI package sync.");
             if ((kind == Alarm) != (mappingPath != null))
@@ -44,11 +52,11 @@ internal sealed class VciPackageSyncWorkflow
             var portal = _context.Portal ?? throw new InvalidOperationException("No Portal session is connected.");
             var project = _context.Project ?? throw new InvalidOperationException("No project is currently open.");
             using var access = portal.ExclusiveAccess(Description);
-            return Sync(access, portal, project, workspaceName, target, kind, mappingPath, dryRun, preview);
+            return Sync(access, portal, project, workspaceName, target, kind, mappingPath, dryRun, preview, direction);
         });
 
     private VciPackageSyncResult Sync(ExclusiveAccess access, TiaPortal portal, ProjectBase project, string workspaceName, VciObjectTarget target,
-        string kind, string? mappingPath, bool dryRun, string? preview)
+        string kind, string? mappingPath, bool dryRun, string? preview, VciSyncDirection direction)
     {
         var (capabilities, workspace, engineeringObject, mapping) = _resolve(workspaceName, target);
         if (workspace == null || engineeringObject == null)
@@ -56,11 +64,15 @@ internal sealed class VciPackageSyncWorkflow
         var info = capabilities.Mapping;
         if (kind == Alarm)
         {
-            mapping = FindAlarmMapping(workspace, mappingPath!);
+            mapping = _alarmBindings.Require(_context, workspace.Name, FindAlarmMapping(workspace, mappingPath!), target);
             info = new VciMappingInfo
             {
-                WorkspaceName = workspace.Name, ObjectName = target.TextListName!, ObjectType = "PlcAlarmUserTextlist",
-                DirectoryPath = mapping.DirectoryPath.FullName, FileNameWithoutExtension = mapping.FileNameWithoutExtension, FileFormat = mapping.FileFormat
+                WorkspaceName = workspace.Name,
+                ObjectName = target.TextListName!,
+                ObjectType = "PlcAlarmUserTextlist",
+                DirectoryPath = mapping.DirectoryPath.FullName,
+                FileNameWithoutExtension = mapping.FileNameWithoutExtension,
+                FileFormat = mapping.FileFormat
             };
         }
         var format = kind == Alarm ? "s7tl" : "SimaticSD";
@@ -78,22 +90,35 @@ internal sealed class VciPackageSyncWorkflow
             var versions = library == null ? null : CaptureVersions(library);
             if (versions?.Any(version => version.State == "InWork") == true)
                 throw new InvalidOperationException("Resolve the existing InWork library version in Portal before synchronizing another draft.");
-            var source = VciPackageSnapshot.Read(directory, stem, kind, inputs);
+            var source = VciPackageSnapshot.Read(directory, stem, kind, inputs, _requireFileAccess);
             var baselineDirectory = copies.CreateSubdirectory("before");
             var baseline = CaptureReadOnly(access, project, vci, engineeringObject, baselineDirectory, stem, kind, format);
             if (kind == Alarm)
                 VciPackageSnapshot.CheckAlarmEdits(baseline.Alarm!, source.Alarm!);
             var status = mapping.GetStatus().CompareState.ToString();
             info.Status = status;
-            var changes = baseline.Compare(source);
+            var refresh = direction == VciSyncDirection.ProjectToWorkspace;
+            if (refresh && !new HashSet<string>(source.FileNames, StringComparer.OrdinalIgnoreCase).SetEquals(baseline.FileNames))
+                throw new InvalidOperationException("The project and workspace must have the same screen package file names for refresh.");
+            var changes = baseline.Compare(source, compareBytes: refresh);
             if (kind == Udt && changes.Any(change => !SameName(change.RelativePath, stem + VciPackageSnapshot.DefinitionSuffix(kind))))
                 throw new InvalidOperationException("Edit the library UDT definition only. Keep the version metadata and integrity companion unchanged.");
             var result = new VciPackageSyncResult { Target = target, Mapping = info, Changes = changes };
             result.PreviewSha256 = PlcWorkflowPrimitives.Hash(JsonSerializer.SerializeToUtf8Bytes(new
             {
-                Project = project.Path.ToString(), Portal = portal.GetCurrentProcess().Id, capabilities.PortalRelease, Target = target,
-                Workspace = workspace.Name, Directory = directory.FullName, Stem = stem, Format = format, Status = status,
-                Baseline = baseline.Fingerprint, Source = source.Fingerprint, Versions = versions
+                Project = project.Path.ToString(),
+                Portal = portal.GetCurrentProcess().Id,
+                capabilities.PortalRelease,
+                Target = target,
+                Workspace = workspace.Name,
+                Directory = directory.FullName,
+                Stem = stem,
+                Format = format,
+                Status = status,
+                Direction = direction,
+                Baseline = baseline.Fingerprint,
+                Source = source.Fingerprint,
+                Versions = versions
             }));
             if (!dryRun && !PlcWorkflowPrimitives.FixedEquals(preview, result.PreviewSha256))
                 throw new InvalidOperationException("The VCI preview is stale. Run and review a fresh dry run.");
@@ -106,6 +131,12 @@ internal sealed class VciPackageSyncWorkflow
                 throw new InvalidOperationException($"Siemens must report Unequal for a changed package. The current state is {status}.");
             if (dryRun)
                 return result;
+
+            if (refresh)
+            {
+                VciScreenRefresh.Apply(mapping, directory, stem, copies, baseline, source, inputs, result, _requireFileAccess);
+                return result;
+            }
 
             IEngineeringObject Current() => _resolve(workspaceName, target).Item3
                 ?? throw new InvalidOperationException("The exact project object could not be read back.");
@@ -132,7 +163,9 @@ internal sealed class VciPackageSyncWorkflow
                 try
                 {
                     var restored = CaptureReadOnly(access, project, vci, Current(), copies.CreateSubdirectory("restored"), stem, kind, format);
-                    var original = kind == Alarm ? FindAlarmMapping(workspace, mappingPath!) : _resolve(workspaceName, target).Item4;
+                    var original = kind == Alarm
+                        ? _alarmBindings.Require(_context, workspace.Name, FindAlarmMapping(workspace, mappingPath!), target)
+                        : _resolve(workspaceName, target).Item4;
                     if (restored.Compare(baseline).Count != 0 ||
                         versions != null && !SameVersions(versions, CaptureVersions((LibraryType)Current())) ||
                         original == null || !SameName(original.FileFormat, format) || !SameName(original.FileNameWithoutExtension, stem) ||
@@ -154,6 +187,11 @@ internal sealed class VciPackageSyncWorkflow
             result.Applied = true;
             result.Verified = true;
             return result;
+        }
+        catch (VciScreenRefresh.RecoveryException)
+        {
+            retain = true;
+            throw;
         }
         finally
         {

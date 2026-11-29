@@ -6,6 +6,8 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 using static OpenTiaToolkit.Core.Services.VciObjectPackage;
 
@@ -14,14 +16,25 @@ namespace OpenTiaToolkit.Core.Services;
 internal sealed class VciPackageSnapshot
 {
     private const long MaximumPackageBytes = 32 * 1024 * 1024;
+    // An implicit plain scalar can resolve to a different type from its quoted spelling.
+    // Keep quoting insignificant for unambiguous strings and for explicitly tagged values.
+    private static readonly Regex ImplicitScalar = new(
+        @"\A(?:~|null|true|false|yes|no|on|off|[+-]?\.(?:inf|nan)|[+-]?(?:0[xX][0-9a-f_]+|0[oO][0-7_]+|0[bB][01_]+|(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:e[+-]?[0-9]+)?)|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt ].*)?)\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex EmptyScriptLines = new(
+        @"(?:\r\n){2,}", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private readonly Dictionary<string, (string Bytes, string Content)> _files = new(StringComparer.OrdinalIgnoreCase);
     internal string Fingerprint => Digest(_files.Keys.OrderBy(name => name, StringComparer.Ordinal)
         .Select(name => new { Name = name, Sha256 = _files[name].Bytes }));
     internal YamlMappingNode? Alarm { get; private set; }
+    internal IEnumerable<string> FileNames => _files.Keys;
 
-    internal static VciPackageSnapshot Read(DirectoryInfo directory, string stem, string kind, ICollection<FileStream>? heldFiles = null)
+    internal static VciPackageSnapshot Read(DirectoryInfo directory, string stem, string kind, ICollection<FileStream>? heldFiles = null,
+        Action<string, bool>? requireFileAccess = null)
     {
         ValidatePackageSegment(stem);
+        requireFileAccess?.Invoke(directory.FullName, false);
         var required = stem + DefinitionSuffix(kind);
         var result = new VciPackageSnapshot();
         var companions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -33,6 +46,7 @@ internal sealed class VciPackageSnapshot
         long bytes = 0;
         foreach (var file in directory.EnumerateFiles().Where(file => IsPackageFile(file.Name, stem, kind)))
         {
+            requireFileAccess?.Invoke(file.FullName, false);
             RejectReparsePoint(file);
             var input = file.Open(FileMode.Open, FileAccess.Read, FileShare.Read);
             try
@@ -52,7 +66,11 @@ internal sealed class VciPackageSnapshot
                     if (kind == "plc-user-alarm-text-list")
                         result.Alarm = yaml as YamlMappingNode ?? throw new InvalidOperationException("The alarm package must contain a YAML mapping.");
                     if (kind == "unified-screen" && string.Equals(file.Name, required, StringComparison.OrdinalIgnoreCase))
-                        companions.UnionWith(RequiredScripts(new YamlDocument(yaml)));
+                        companions.UnionWith(RequiredScreenCompanions(new YamlDocument(yaml), stem));
+                }
+                else if (kind == "unified-screen" && file.Name.EndsWith(".hmi.js", StringComparison.OrdinalIgnoreCase))
+                {
+                    content = ScreenScriptContentHash(data, hash);
                 }
                 result._files.Add(file.Name, (hash, content));
                 heldFiles?.Add(input);
@@ -73,13 +91,16 @@ internal sealed class VciPackageSnapshot
 
     internal string DefinitionHash(string stem, string kind) => _files[stem + DefinitionSuffix(kind)].Content;
 
-    internal IReadOnlyList<VciPackageFileChange> Compare(VciPackageSnapshot source) =>
+    internal IReadOnlyList<VciPackageFileChange> Compare(VciPackageSnapshot source, bool compareBytes = false) =>
         _files.Keys.Union(source._files.Keys, StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.Ordinal)
-            .Where(name => FileHash(name).Content != source.FileHash(name).Content)
+            .Where(name => compareBytes ? FileHash(name).Bytes != source.FileHash(name).Bytes
+                : FileHash(name).Content != source.FileHash(name).Content)
             .Select(name => new VciPackageFileChange
             {
-                RelativePath = name, ProjectSha256 = FileHash(name).Bytes, WorkspaceSha256 = source.FileHash(name).Bytes
+                RelativePath = name,
+                ProjectSha256 = FileHash(name).Bytes,
+                WorkspaceSha256 = source.FileHash(name).Bytes
             }).ToArray();
 
     private (string? Bytes, string? Content) FileHash(string name) => _files.TryGetValue(name, out var file) ? file : (null, null);
@@ -131,9 +152,28 @@ internal sealed class VciPackageSnapshot
     private static YamlNode Parse(byte[] bytes)
     {
         var parser = new YamlStream();
-        using var input = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
+        using var input = new StreamReader(new MemoryStream(bytes), StrictUtf8, detectEncodingFromByteOrderMarks: true);
         parser.Load(input);
         return parser.Documents.Single().RootNode;
+    }
+
+    private static string ScreenScriptContentHash(byte[] bytes, string byteHash)
+    {
+        // Siemens can add empty CRLF lines on import. Preserve every nonempty line and
+        // at least one line terminator. Keep exact comparison for scripts that may contain
+        // template literals or escaped line continuations.
+        if (Array.IndexOf(bytes, (byte)'`') >= 0 || Array.IndexOf(bytes, (byte)'\\') >= 0)
+            return byteHash;
+        try
+        {
+            var script = StrictUtf8.GetString(bytes);
+            var normalized = EmptyScriptLines.Replace(script, "\r\n");
+            return PlcWorkflowPrimitives.Hash(StrictUtf8.GetBytes(normalized));
+        }
+        catch (DecoderFallbackException)
+        {
+            return byteHash;
+        }
     }
 
     private static string Digest(object value) => PlcWorkflowPrimitives.Hash(JsonSerializer.SerializeToUtf8Bytes(value));
@@ -153,6 +193,8 @@ internal sealed class VciPackageSnapshot
             {
                 case YamlScalarNode scalar:
                     writer.Write((byte)0);
+                    writer.Write(scalar.Tag.IsEmpty && scalar.Style == ScalarStyle.Plain &&
+                        (string.IsNullOrEmpty(scalar.Value) || ImplicitScalar.IsMatch(scalar.Value!)));
                     writer.Write(scalar.Value != null);
                     if (scalar.Value != null)
                         writer.Write(scalar.Value);
