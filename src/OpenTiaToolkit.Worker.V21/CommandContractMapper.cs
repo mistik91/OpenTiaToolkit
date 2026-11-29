@@ -17,7 +17,7 @@ internal static class CommandContractMapper
 
     private static readonly HashSet<string> ExplicitMutatingCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "run-plc-code-probe"
+        "run-plc-code-probe", "export-vci-object"
     };
 
     private static readonly HashSet<string> DestructiveCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -73,6 +73,7 @@ internal static class CommandContractMapper
             Description = command.Description,
             Category = ResolveCategory(command.GetType().Namespace),
             Risk = risk,
+            EnforcesResolvedFilePolicy = CommandFilePolicy.RequiresWorkerEnforcement(command.Name),
             SupportsPreview = command.Schema.Parameters.Any(parameter =>
                 string.Equals(parameter.Name, "dry-run", StringComparison.OrdinalIgnoreCase)),
             Parameters = parameters.ToArray()

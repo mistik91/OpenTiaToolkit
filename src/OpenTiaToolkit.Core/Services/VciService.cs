@@ -16,7 +16,7 @@ namespace OpenTiaToolkit.Core.Services
     /// <summary>
     /// Implements project-level VCI workflows while resolving PLC objects from the selected PLC.
     /// </summary>
-    public sealed class VciService : IVciService
+    public sealed partial class VciService : IVciService
     {
         private readonly IPortalService _portalService;
         private readonly IPlcService _plcService;
@@ -464,16 +464,21 @@ namespace OpenTiaToolkit.Core.Services
             };
         }
 
-        private static VciMappingInfo ToMappingInfo(Workspace workspace, MappedObject mappedObject)
+        internal static VciMappingInfo ToMappingInfo(Workspace workspace, MappedObject mappedObject, IEngineeringObject? knownTarget = null)
         {
+            var format = mappedObject.FileFormat;
+            // Siemens exposes alarm mapping metadata but may reject its EngineeringObject projection.
+            var target = knownTarget;
+            if (target == null && !IsAlarmMapping(format))
+                target = mappedObject.EngineeringObject;
             return new VciMappingInfo
             {
                 WorkspaceName = workspace.Name,
-                ObjectName = TiaReflectionHelper.GetName(mappedObject.EngineeringObject) ?? string.Empty,
-                ObjectType = mappedObject.EngineeringObject?.GetType().Name ?? string.Empty,
+                ObjectName = TiaReflectionHelper.GetName(target) ?? string.Empty,
+                ObjectType = target?.GetType().Name ?? (IsAlarmMapping(format) ? "PlcAlarmUserTextlist" : string.Empty),
                 DirectoryPath = mappedObject.DirectoryPath?.ToString(),
                 FileNameWithoutExtension = mappedObject.FileNameWithoutExtension,
-                FileFormat = mappedObject.FileFormat,
+                FileFormat = format,
                 Status = mappedObject.Status?.CompareState.ToString()
             };
         }

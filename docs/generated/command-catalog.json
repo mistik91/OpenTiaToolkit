@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 193,
+  "commandCount": 197,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -1436,6 +1436,113 @@
           "required": false,
           "defaultValue": false,
           "description": "Explicitly authorizes this state-changing command after review of its target and impact."
+        }
+      ]
+    },
+    {
+      "name": "connect-vci-object",
+      "description": "Maps an existing SimaticSD Unified screen or project-library HMI UDT package that matches the project",
+      "category": "VCI",
+      "risk": "Mutating",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name for a Unified object"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
+        },
+        {
+          "name": "library-type-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders"
+        },
+        {
+          "name": "relative-directory",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Existing package directory relative to the VCI workspace root, or . for the root"
+        },
+        {
+          "name": "file-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Package base name without .screen.hmi.yml or .def.hmi.yml"
+        },
+        {
+          "name": "file-format",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact format returned by get-vci-object-capabilities (SimaticSD)"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": true,
+          "defaultValue": null,
+          "description": "Authorizes creation of the VCI mapping"
         }
       ]
     },
@@ -2996,6 +3103,113 @@
       ]
     },
     {
+      "name": "export-vci-object",
+      "description": "Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases",
+      "category": "VCI",
+      "risk": "Mutating",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name for a Unified object"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
+        },
+        {
+          "name": "library-type-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders"
+        },
+        {
+          "name": "relative-directory",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "New or empty package subdirectory relative to the workspace root"
+        },
+        {
+          "name": "file-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional file name for the package, including .nvt for a Named Value Type"
+        },
+        {
+          "name": "file-format",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact format returned by get-vci-object-capabilities"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": true,
+          "defaultValue": null,
+          "description": "Authorizes the export and creation of the VCI mapping"
+        }
+      ]
+    },
+    {
       "name": "find-hardware-catalog-items",
       "description": "Searches installed TIA Portal hardware catalog items by text",
       "category": "Hardware",
@@ -4252,6 +4466,85 @@
           "required": false,
           "defaultValue": false,
           "description": "Confirm workspace-to-project mutation after review"
+        }
+      ]
+    },
+    {
+      "name": "get-vci-object-capabilities",
+      "description": "Checks formats and mapping for an exact VCI object in the active Portal release and workspace",
+      "category": "VCI",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name for a Unified object"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
+        },
+        {
+          "name": "library-type-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders"
         }
       ]
     },
@@ -6968,6 +7261,120 @@
           "required": false,
           "defaultValue": false,
           "description": "Confirm workspace-to-project mutation after review"
+        }
+      ]
+    },
+    {
+      "name": "sync-vci-object",
+      "description": "Previews and verifies V21.1 VCI object imports and refreshes existing Unified screen packages",
+      "category": "VCI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name for a Unified object"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
+        },
+        {
+          "name": "library-type-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders"
+        },
+        {
+          "name": "direction",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "workspace-to-project, or project-to-workspace for an existing Unified screen package"
+        },
+        {
+          "name": "mapping-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Preview changes and report a state-bound hash"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize applying the reviewed changes"
         }
       ]
     },

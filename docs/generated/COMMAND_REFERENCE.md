@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **193**
+Commands: **197**
 
 ## Devices
 
@@ -2004,6 +2004,27 @@ Connects one PLC block to existing VCI workspace files
 | `group-path` | String | no |  | Optional block group path |
 | `confirm` | Boolean | no | False | Explicitly authorizes this state-changing command after review of its target and impact. |
 
+### connect-vci-object
+
+Maps an existing SimaticSD Unified screen or project-library HMI UDT package that matches the project
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
+| `library-type-path` | String | no |  | Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders |
+| `relative-directory` | String | yes |  | Existing package directory relative to the VCI workspace root, or . for the root |
+| `file-name` | String | yes |  | Package base name without .screen.hmi.yml or .def.hmi.yml |
+| `file-format` | String | yes |  | Exact format returned by get-vci-object-capabilities (SimaticSD) |
+| `confirm` | Boolean | yes |  | Authorizes creation of the VCI mapping |
+
 ### create-vci-workspace
 
 Creates a Version Control Interface workspace in the open project
@@ -2039,6 +2060,27 @@ Exports one PLC block into a VCI workspace and creates its mapping
 | `block-type` | String | no |  | Optional block type such as FC or DB |
 | `group-path` | String | no |  | Optional block group path |
 
+### export-vci-object
+
+Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
+| `library-type-path` | String | no |  | Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders |
+| `relative-directory` | String | yes |  | New or empty package subdirectory relative to the workspace root |
+| `file-name` | String | no |  | Optional file name for the package, including .nvt for a Named Value Type |
+| `file-format` | String | yes |  | Exact format returned by get-vci-object-capabilities |
+| `confirm` | Boolean | yes |  | Authorizes the export and creation of the VCI mapping |
+
 ### get-vci-block-formats
 
 Gets VCI-supported workspace file formats for one PLC block
@@ -2062,6 +2104,23 @@ Gets VCI comparison status for one mapped PLC block
 | `block-type` | String | no |  | Optional block type |
 | `group-path` | String | no |  | Optional block group path |
 | `confirm` | Boolean | no | False | Confirm workspace-to-project mutation after review |
+
+### get-vci-object-capabilities
+
+Checks formats and mapping for an exact VCI object in the active Portal release and workspace
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
+| `library-type-path` | String | no |  | Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders |
 
 ### get-vci-workspace
 
@@ -2126,6 +2185,28 @@ Synchronizes selected PLC blocks with a VCI workspace
 | `include-skipped` | Boolean | no | False | Include per-item results for skipped unmapped objects |
 | `output-path` | Path | no |  | Optional JSON file or folder path for the bulk sync result |
 | `confirm` | Boolean | no | False | Confirm workspace-to-project mutation after review |
+
+### sync-vci-object
+
+Previews and verifies V21.1 VCI object imports and refreshes existing Unified screen packages
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
+| `library-type-path` | String | no |  | Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders |
+| `direction` | String | yes |  | workspace-to-project, or project-to-workspace for an existing Unified screen package |
+| `mapping-path` | String | no |  | Exact workspace-relative .s7tl mapping file for an existing PLC user alarm text list |
+| `dry-run` | Boolean | no | True | Preview changes and report a state-bound hash |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize applying the reviewed changes |
 
 ### sync-vci-plc
 

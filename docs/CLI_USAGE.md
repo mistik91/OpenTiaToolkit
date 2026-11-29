@@ -1427,6 +1427,7 @@ OpenTiaToolkit.CLI.exe sync-vci-plc --workspace-name="PLC_Repo" --plc-name="PLC_
 - `sync-vci-blocks`, `sync-vci-plc`
 
 **Synchronization options**:
+
 - `direction`: `project-to-workspace` or `workspace-to-project`
 - `scope` for `sync-vci-plc`: `blocks`, `blocks-and-types`, or `all-supported`
 - `all-supported` covers blocks, PLC types, tag tables, and technological instance DBs exposed by the V21 API.
@@ -1440,6 +1441,17 @@ OpenTiaToolkit.CLI.exe sync-vci-plc --workspace-name="PLC_Repo" --plc-name="PLC_
 - Pass `--relative-directory="."` for the workspace root or a directory relative to the workspace root for a nested mapping. `DirectoryPath` in mapping results is the resolved filesystem path.
 - VCI accepts `DB` and `GlobalDB` for global DBs. SIMATIC SD PLC block status and sync results expose `SiemensStatus` and independent document evidence in `Verified`. A reported `Equal` requires a fresh target comparison for these blocks. Other formats retain the Siemens comparison state.
 - A mapping with compare state `Equal` is already synchronized; the toolkit treats it as a successful no-op because Siemens rejects invoking synchronization on equal content.
+
+### V21.1 VCI object packages
+
+Use the [V21.1 VCI object workflow](VCI_OBJECT_WORKFLOW.md) for the full capability matrix, exact selectors, package requirements, verified sync, and MCP file policy.
+
+In a connected CLI session, discover the exact object and workspace before export.
+
+```text
+get-vci-object-capabilities --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview"
+export-vci-object --workspace-name="HMI_Repo" --object-kind=unified-screen --hmi-name="HMI_RT_1" --screen-path="Main/Overview" --relative-directory="Screens/Overview" --file-format=SimaticSD --confirm=true
+```
 
 ### Type Export (UDT)
 

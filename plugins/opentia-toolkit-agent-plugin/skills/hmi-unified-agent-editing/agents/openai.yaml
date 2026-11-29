@@ -1,4 +1,4 @@
 interface:
   display_name: "HMI Unified Agent Editing"
   short_description: "Verified editing for Unified HMI screens and tags"
-  default_prompt: "Use $hmi-unified-agent-editing to edit a Unified HMI screen or exchange a tag table through WinCCML with preview and verification."
+  default_prompt: "Use $hmi-unified-agent-editing to choose between a targeted Unified screen patch and a WinCCML package edit, then preview and verify the change."

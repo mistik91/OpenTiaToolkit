@@ -19,6 +19,41 @@ namespace OpenTiaToolkit.Tests.Server
     [TestClass]
     public class ToolRegistryTests
     {
+        [DataTestMethod]
+        [DataRow("export-vci-object")]
+        [DataRow("connect-vci-object")]
+        [DataRow("sync-vci-object")]
+        [DataRow("apply-blueprint")]
+        public async Task ResolvedPolicyCommands_DenyWorkersWithoutEnforcement(string name)
+        {
+            var session = new FakeToolSession(Descriptor(name));
+            using var registry = CreateRegistry(() => session);
+            var result = await registry.CallToolAsync(name, null, CancellationToken.None);
+            Assert.IsTrue(result.IsError);
+            Assert.AreEqual("PolicyDenied", result.StructuredContent!.Value.GetProperty("error").GetProperty("code").GetString());
+            Assert.AreEqual(0, session.ExecutionCount);
+        }
+
+        [TestMethod]
+        public async Task ResolvedPolicyComesFromHostOptions()
+        {
+            var descriptor = Descriptor("sync-vci-object");
+            descriptor.EnforcesResolvedFilePolicy = true;
+            var root = Path.GetFullPath(Path.GetTempPath());
+            var session = new FakeToolSession(descriptor);
+            session.Execute = (invocation, _) =>
+            {
+                var policy = invocation.FilePolicy!;
+                CollectionAssert.AreEqual(new[] { root }, policy.AllowedRoots.ToArray());
+                Assert.AreEqual(19L, policy.MaxInputFileBytes);
+                Assert.IsFalse(policy.AllowOverwrite);
+                return Task.FromResult(Outcome(true, "checked"));
+            };
+            using var registry = CreateRegistry(() => session, new McpRuntimeOptions { AllowedFileRoots = new[] { root }, MaxInputFileBytes = 19 });
+            var result = await registry.CallToolAsync(descriptor.Name, null, CancellationToken.None);
+            Assert.IsFalse(result.IsError);
+        }
+
         [TestMethod]
         public void ListTools_IsDeterministicAndMatchesRuntimeCatalogPlusInfrastructure()
         {

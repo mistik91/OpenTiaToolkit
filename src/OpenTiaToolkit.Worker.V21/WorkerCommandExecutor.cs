@@ -4,10 +4,12 @@ using System.Linq;
 using System.Text.Json;
 using System.Text;
 using System.Threading.Tasks;
+using System.Threading;
 using Microsoft.Extensions.Logging;
 using OpenTiaToolkit.Contracts.Commands;
 using OpenTiaToolkit.Contracts.Outcomes;
 using OpenTiaToolkit.Contracts.Protocol;
+using OpenTiaToolkit.Application.Execution;
 using OpenTiaToolkit.Core.Abstractions;
 using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Core.Models;
@@ -19,6 +21,7 @@ internal sealed class WorkerCommandExecutor
 {
     private readonly IReadOnlyDictionary<string, ICommand> _commands;
     private readonly ILogger<WorkerCommandExecutor> _logger;
+    private readonly AsyncLocal<ResolvedFileAccessPolicy?> _filePolicy = new();
 
     public WorkerCommandExecutor(IEnumerable<ICommand> commands, ILogger<WorkerCommandExecutor> logger)
     {
@@ -45,6 +48,7 @@ internal sealed class WorkerCommandExecutor
             return Failure(invocation, started, ErrorCode.NotFound, $"Unknown command '{invocation.CommandName}'.");
         }
 
+        var inheritedPolicy = _filePolicy.Value;
         try
         {
             ApplyFailureInjection("before-execute");
@@ -53,6 +57,11 @@ internal sealed class WorkerCommandExecutor
                 pair => (object?)pair.Value.Clone(),
                 StringComparer.OrdinalIgnoreCase);
             var args = new CommandArgs(values);
+            // A blueprint's nested invocations inherit the policy supplied by the host.
+            var policy = inheritedPolicy ?? (invocation.FilePolicy == null ? null : new ResolvedFileAccessPolicy(invocation.FilePolicy));
+            _filePolicy.Value = policy;
+            if (policy != null)
+                args.RequireResolvedFileAccess = policy.Require;
             if (reportMilestone != null)
             {
                 args.ReportAlarmTransactionCompleted = committed =>
@@ -72,7 +81,8 @@ internal sealed class WorkerCommandExecutor
                 Data = SerializeData(result.Data, invocation),
                 Error = result.Success ? null : new ErrorDetail
                 {
-                    Code = result.FailureException is EngineeringSessionUnavailableException ? ErrorCode.NotConnected : ClassifyError(result.Message),
+                    Code = result.FailureException is FilePolicyDeniedException ? ErrorCode.PolicyDenied :
+                        result.FailureException is EngineeringSessionUnavailableException ? ErrorCode.NotConnected : ClassifyError(result.Message),
                     Message = result.Error ?? result.Message,
                     Metadata = FailureMetadata(result)
                 },
@@ -85,10 +95,15 @@ internal sealed class WorkerCommandExecutor
         catch (Exception ex)
         {
             _logger.LogError(ex, "Worker command {CommandName} failed.", invocation.CommandName);
-            var outcome = Failure(invocation, started, ex is EngineeringSessionUnavailableException ? ErrorCode.NotConnected : ErrorCode.InternalError, ex.InnerException?.Message ?? ex.Message);
+            var outcome = Failure(invocation, started, ex is FilePolicyDeniedException ? ErrorCode.PolicyDenied :
+                ex is EngineeringSessionUnavailableException ? ErrorCode.NotConnected : ErrorCode.InternalError, ex.InnerException?.Message ?? ex.Message);
             if (ex is EngineeringSessionUnavailableException)
                 outcome.Error!.Metadata = new Dictionary<string, string> { ["recoveryRequired"] = "true", ["exceptionType"] = ex.GetType().FullName! };
             return outcome;
+        }
+        finally
+        {
+            _filePolicy.Value = inheritedPolicy;
         }
     }
 

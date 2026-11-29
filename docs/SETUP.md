@@ -196,7 +196,7 @@ If an MCP client cannot start the server, run the MCP executable directly from P
 
 ## Archive and file-access policy
 
-MCP path parameters default to Documents, Desktop and `%TEMP%\OpenTiaToolkit`; existing input files are capped at 16 MiB. `OPEN_TIA_MCP_ALLOWED_ROOTS` accepts semicolon-separated roots and `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES` accepts a positive byte limit. Use an explicit, narrowly scoped client configuration if a reviewed workflow needs another root or limit; do not disable file protections or silently expand them.
+MCP path parameters default to Documents, Desktop and `%TEMP%\OpenTiaToolkit`. Existing input files are capped at 16 MiB. `OPEN_TIA_MCP_ALLOWED_ROOTS` accepts semicolon-separated roots and `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES` accepts a positive byte limit. The VCI object commands also apply these checks to paths resolved from existing Portal workspaces. Use an explicit, narrowly scoped client configuration if a reviewed workflow needs another root or limit. [VCI object file policy](VCI_OBJECT_WORKFLOW.md#configure-mcp-file-access)
 
 For a large test archive, the owner can retrieve it through normal TIA UI into a new disposable folder under a permitted root, close it, then open that copy through a newly owned toolkit session. Verify its exact path and ownership before edits. Keep the original/archive unchanged. Device-creation previews require a saved standalone snapshot without unsaved changes and never save or close the selected project automatically.
 

@@ -1,4 +1,5 @@
 using OpenTiaToolkit.Contracts.Commands;
+using OpenTiaToolkit.Application.Execution;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,23 +21,26 @@ namespace OpenTiaToolkit.MCP.Server
                 "destination-path"
             };
 
-        private readonly IReadOnlyList<string> _allowedRoots;
-        private readonly long _maxInputFileBytes;
-        private readonly bool _allowOverwrite;
+        private readonly ResolvedFileAccessPolicy _policy;
+        internal CommandFilePolicy Settings { get; }
 
         public McpFileAccessPolicy(McpRuntimeOptions options)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
 
-            _allowedRoots = (options.AllowedFileRoots.Count == 0
+            Settings = new CommandFilePolicy
+            {
+                AllowedRoots = (options.AllowedFileRoots.Count == 0
                     ? GetDefaultAllowedRoots()
                     : options.AllowedFileRoots)
-                .Where(path => !string.IsNullOrWhiteSpace(path))
-                .Select(Path.GetFullPath)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            _maxInputFileBytes = options.MaxInputFileBytes;
-            _allowOverwrite = options.AllowFileOverwrite;
+                    .Where(path => !string.IsNullOrWhiteSpace(path))
+                    .Select(Path.GetFullPath)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+                MaxInputFileBytes = options.MaxInputFileBytes,
+                AllowOverwrite = options.AllowFileOverwrite
+            };
+            _policy = new ResolvedFileAccessPolicy(Settings);
         }
 
         public string? Validate(
@@ -68,40 +72,9 @@ namespace OpenTiaToolkit.MCP.Server
                     continue;
                 }
 
-                string fullPath;
-                try
-                {
-                    fullPath = Path.GetFullPath(path!);
-                }
-                catch (Exception ex)
-                {
-                    return $"MCP file policy rejected {parameter.Name}: {ex.Message}";
-                }
-
-                if (!_allowedRoots.Any(root => IsPathUnderRoot(fullPath, root)))
-                {
-                    return $"MCP file policy rejected {parameter.Name} '{fullPath}'. Allowed roots: {string.Join("; ", _allowedRoots)}";
-                }
-
-                var reparsePoint = FindExistingReparsePoint(fullPath);
-                if (reparsePoint != null)
-                {
-                    return $"MCP file policy rejected {parameter.Name} because path component '{reparsePoint}' is a reparse point.";
-                }
-
-                if (File.Exists(fullPath))
-                {
-                    if (OutputParameterNames.Contains(parameter.Name) && !_allowOverwrite)
-                    {
-                        return $"MCP file policy rejected overwrite of existing file '{fullPath}'. Set OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE=true only when overwrite is intended.";
-                    }
-
-                    var length = new FileInfo(fullPath).Length;
-                    if (_maxInputFileBytes > 0 && length > _maxInputFileBytes)
-                    {
-                        return $"MCP file policy rejected '{fullPath}' because it is {length} bytes; the configured maximum is {_maxInputFileBytes} bytes.";
-                    }
-                }
+                var error = _policy.Validate(path!, OutputParameterNames.Contains(parameter.Name));
+                if (error != null)
+                    return error;
             }
 
             return null;
@@ -119,37 +92,5 @@ namespace OpenTiaToolkit.MCP.Server
                 .ToList();
         }
 
-        private static bool IsPathUnderRoot(string path, string root)
-        {
-            var normalizedRoot = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return string.Equals(path, normalizedRoot, StringComparison.OrdinalIgnoreCase) ||
-                   path.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string? FindExistingReparsePoint(string path)
-        {
-            var current = Path.GetPathRoot(path);
-            if (string.IsNullOrWhiteSpace(current))
-            {
-                return null;
-            }
-
-            var remainder = path.Substring(current.Length);
-            foreach (var segment in remainder.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                current = Path.Combine(current, segment);
-                if (!File.Exists(current) && !Directory.Exists(current))
-                {
-                    break;
-                }
-
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                {
-                    return current;
-                }
-            }
-
-            return null;
-        }
     }
 }

@@ -181,9 +181,9 @@ The CLI and MCP executables are vendor-free and must not be registered with Siem
 - Keep `OPEN_TIA_MCP_LOG_LEVEL` at `Error` unless you are debugging startup or tool execution.
 - `OPEN_TIA_MCP_TOOL_TIMEOUT_SECONDS` can be set to a positive number to make long tool calls return a structured timeout result. A timed-out isolated worker is terminated and replaced before the timeout result is returned.
 - `OPEN_TIA_MCP_RESET_GRACE_SECONDS` controls how long `reset-session` waits after requesting cooperative cancellation (default 5 seconds). If the active call does not quiesce, reset fails closed and leaves that worker and TIA attachment intact.
-- `OPEN_TIA_MCP_ALLOWED_ROOTS` is a semicolon-separated allow-list for every MCP path parameter. It defaults to Documents, Desktop, and `%TEMP%\OpenTiaToolkit`.
-- `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES` caps existing input files at 16 MiB by default.
-- `OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE` defaults to `false`; enable it only for an intentional overwrite of an explicit output path.
+- `OPEN_TIA_MCP_ALLOWED_ROOTS` is a semicolon-separated allow-list for MCP path parameters and paths resolved by VCI object commands. It defaults to Documents, Desktop, and `%TEMP%\OpenTiaToolkit`.
+- `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES` caps each existing input file at 16 MiB by default, including files read through VCI object mappings.
+- `OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE` defaults to `false`. Enable it for an intentional overwrite of an explicit output path or a reviewed VCI screen refresh. [VCI object file policy](../VCI_OBJECT_WORKFLOW.md#configure-mcp-file-access)
 - The MCP server exposes built-in infrastructure tools: `operation-status` reports the active operation, `cancel-operation` requests cancellation then terminates and replaces the active worker, and `reset-session` requests cancellation and waits for quiescence before replacing the worker.
 - PLC batch tag commands (`modify-tags`, `find-replace-tags`, `find-replace-db-members`, and `find-replace-udt-members`) report per-operation or per-item progress and honor cooperative cancellation between items and before TIA write calls.
 - `OPEN_TIA_ARTIFACT_RETENTION_DAYS` controls best-effort cleanup for temporary command artifacts written under `%TEMP%\OpenTiaToolkit\CommandArtifacts`; the default is 7 days.
