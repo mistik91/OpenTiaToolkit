@@ -13,14 +13,15 @@ internal static class VciObjectCommandSupport
         new CommandSchema(description, new[]
         {
             new CommandParameter("workspace-name", CommandParameterType.String, "Exact VCI workspace name", true),
-            new CommandParameter("object-kind", CommandParameterType.String, "unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list", true),
+            new CommandParameter("object-kind", CommandParameterType.String, "unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list", true),
             new CommandParameter("hmi-name", CommandParameterType.String, "Exact Unified HMI software name for a Unified object"),
             new CommandParameter("screen-path", CommandParameterType.String, "Exact Unified screen path including any screen groups"),
             new CommandParameter("table-path", CommandParameterType.String, "Exact Unified tag table path including any table groups"),
             new CommandParameter("plc-name", CommandParameterType.String, "Exact PLC software name for a PLC object"),
             new CommandParameter("unit-name", CommandParameterType.String, "Exact software unit, required for Named Value Types and optional for alarm text lists"),
             new CommandParameter("document-path", CommandParameterType.String, "Exact Named Value Type document path with its .nvt extension and any PLC type groups"),
-            new CommandParameter("text-list-name", CommandParameterType.String, "Exact PLC user alarm text list name")
+            new CommandParameter("text-list-name", CommandParameterType.String, "Exact PLC user alarm text list name"),
+            new CommandParameter("library-type-path", CommandParameterType.String, "Exact Unified HMI UDT path relative to the project library Types folder, including any subfolders")
         }.Concat(additionalParameters).ToArray());
 
     internal static VciObjectTarget Target(CommandArgs args) => new VciObjectTarget
@@ -32,7 +33,8 @@ internal static class VciObjectCommandSupport
         PlcName = VciCommandSupport.Optional(args, "plc-name"),
         UnitName = VciCommandSupport.Optional(args, "unit-name"),
         DocumentPath = VciCommandSupport.Optional(args, "document-path"),
-        TextListName = VciCommandSupport.Optional(args, "text-list-name")
+        TextListName = VciCommandSupport.Optional(args, "text-list-name"),
+        LibraryTypePath = VciCommandSupport.Optional(args, "library-type-path")
     };
 }
 
@@ -88,6 +90,38 @@ public sealed class ExportVciObjectCommand : IContextualCommand
             return CommandResult.CreateSuccess(result, message);
         }
         catch (Exception ex) { return VciCommandSupport.Failure("Exporting VCI object", ex, logger); }
+    }
+}
+
+public sealed class ConnectVciObjectCommand : IContextualCommand
+{
+    private readonly IVciService _service;
+    public ConnectVciObjectCommand(IVciService service) => _service = service;
+    public string Name => "connect-vci-object";
+    public string Description => "Maps an existing SimaticSD Unified screen or project-library HMI UDT package that matches the project";
+    public CommandSchema Schema => VciObjectCommandSupport.Schema(Description,
+        new CommandParameter("relative-directory", CommandParameterType.String, "Existing package directory relative to the VCI workspace root, or . for the root", true),
+        new CommandParameter("file-name", CommandParameterType.String, "Package base name without .screen.hmi.yml or .def.hmi.yml", true),
+        new CommandParameter("file-format", CommandParameterType.String, "Exact format returned by get-vci-object-capabilities (SimaticSD)", true),
+        new CommandParameter("confirm", CommandParameterType.Boolean, "Authorizes creation of the VCI mapping", true));
+    public Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger) => ExecuteAsync(args, logger, CommandExecutionContext.None);
+
+    public async Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger, CommandExecutionContext context)
+    {
+        try
+        {
+            context.StartCommand(Name, "Connecting an existing VCI object package.");
+            if (!args.GetBool("confirm"))
+                return CommandResult.CreateFailure("Connecting an existing package requires confirm=true.");
+            var result = await _service.ConnectObjectAsync(
+                VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args),
+                VciCommandSupport.Required(args, "relative-directory"), VciCommandSupport.Required(args, "file-name"),
+                VciCommandSupport.Required(args, "file-format"));
+            var message = $"Connected '{result.Mapping.ObjectName}' with an Equal VCI mapping.";
+            context.CompleteCommand(Name, message);
+            return CommandResult.CreateSuccess(result, message);
+        }
+        catch (Exception ex) { return VciCommandSupport.Failure("Connecting VCI object", ex, logger); }
     }
 }
 

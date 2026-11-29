@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using static OpenTiaToolkit.Core.Services.VciService;
+using static OpenTiaToolkit.Core.Services.VciObjectPackage;
 
 namespace OpenTiaToolkit.Core.Services;
 

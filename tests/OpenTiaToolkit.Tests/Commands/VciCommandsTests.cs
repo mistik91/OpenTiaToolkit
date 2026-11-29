@@ -69,6 +69,31 @@ namespace OpenTiaToolkit.Tests.Commands
         }
 
         [TestMethod]
+        public async Task ObjectConnect_RequiresConfirmationAndForwardsTheLibraryPath()
+        {
+            var service = new Mock<IVciService>(MockBehavior.Strict);
+            var package = new VciObjectExport { Mapping = new VciMappingInfo { ObjectName = "Motor", Status = "Equal" } };
+            service.Setup(candidate => candidate.ConnectObjectAsync("Git", It.Is<VciObjectTarget>(target =>
+                target.ObjectKind == "unified-library-udt" && target.LibraryTypePath == "Drives/Motor"), ".", "Motor", "SimaticSD"))
+                .ReturnsAsync(package);
+            var command = new ConnectVciObjectCommand(service.Object);
+            var parameters = new (string, object)[]
+            {
+                ("workspace-name", "Git"), ("object-kind", "unified-library-udt"), ("library-type-path", "Drives/Motor"),
+                ("relative-directory", "."), ("file-name", "Motor"), ("file-format", "SimaticSD")
+            };
+
+            var denied = await command.ExecuteAsync(Args(parameters), NullLogger.Instance);
+            Assert.IsFalse(denied.Success);
+            service.VerifyNoOtherCalls();
+
+            var connected = await command.ExecuteAsync(Args(parameters.Append(("confirm", true)).ToArray()), NullLogger.Instance);
+            Assert.IsTrue(connected.Success);
+            Assert.AreSame(package, connected.Data);
+            service.VerifyAll();
+        }
+
+        [TestMethod]
         public async Task DeleteWorkspace_RequiresExplicitConfirmation()
         {
             var service = new Mock<IVciService>();

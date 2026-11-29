@@ -3,6 +3,7 @@ using OpenTiaToolkit.Core.Models;
 using OpenTiaToolkit.Core.Services;
 using System;
 using System.IO;
+using System.Linq;
 
 namespace OpenTiaToolkit.Tests.Services;
 
@@ -57,6 +58,13 @@ public class VciMappingRulesTests
         Assert.AreEqual("plc-user-alarm-text-list", VciService.ValidateTarget(alarm));
         alarm.HmiName = "HMI_1";
         Assert.ThrowsException<ArgumentException>(() => VciService.ValidateTarget(alarm));
+        var library = new VciObjectTarget { ObjectKind = "unified-library-udt", LibraryTypePath = "Drives/Motor" };
+        Assert.AreEqual("unified-library-udt", VciService.ValidateTarget(library));
+        library.HmiName = "HMI_1";
+        Assert.ThrowsException<ArgumentException>(() => VciService.ValidateTarget(library));
+        library.HmiName = null;
+        library.LibraryTypePath = "../Motor";
+        Assert.ThrowsException<ArgumentException>(() => VciService.ValidateTarget(library));
     }
 
     [DataTestMethod]
@@ -96,15 +104,56 @@ public class VciMappingRulesTests
         {
             var relative = "Hmi/Screen";
             var target = Path.Combine(root.FullName, "Hmi", "Screen");
-            Assert.AreEqual(target, VciService.RequireEmptyPackageDirectory(root.FullName, relative));
+            Assert.AreEqual(target, VciObjectPackage.RequireEmptyPackageDirectory(root.FullName, relative));
             Assert.IsFalse(Directory.Exists(target));
-            Assert.ThrowsException<ArgumentException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, "."));
-            Assert.ThrowsException<ArgumentException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, "../outside"));
-            Assert.ThrowsException<ArgumentException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, target));
+            Assert.ThrowsException<ArgumentException>(() => VciObjectPackage.RequireEmptyPackageDirectory(root.FullName, "."));
+            Assert.ThrowsException<ArgumentException>(() => VciObjectPackage.RequireEmptyPackageDirectory(root.FullName, "../outside"));
+            Assert.ThrowsException<ArgumentException>(() => VciObjectPackage.RequireEmptyPackageDirectory(root.FullName, target));
             Directory.CreateDirectory(target);
             File.WriteAllText(Path.Combine(target, "existing.hmi.js"), "keep");
-            Assert.ThrowsException<IOException>(() => VciService.RequireEmptyPackageDirectory(root.FullName, relative));
+            Assert.ThrowsException<IOException>(() => VciObjectPackage.RequireEmptyPackageDirectory(root.FullName, relative));
             Assert.AreEqual("keep", File.ReadAllText(Path.Combine(target, "existing.hmi.js")));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void LibraryPackage_RequiresItsCompanionsAndExcludesOtherPackages()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ott-vci-library-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            File.WriteAllText(Path.Combine(root.FullName, "Motor.def.hmi.yml"), "definition");
+            File.WriteAllText(Path.Combine(root.FullName, "Motor.def.hmi.libinfo"), "info");
+            File.WriteAllText(Path.Combine(root.FullName, "Other.def.hmi.libint"), "different object");
+            Assert.ThrowsException<FileNotFoundException>(() => VciObjectPackage.ReadConnectPackage(root.FullName, "Motor", isLibraryUdt: true));
+            File.WriteAllText(Path.Combine(root.FullName, "Motor.def.hmi.libint"), "library interface");
+
+            var files = VciObjectPackage.ReadConnectPackage(root.FullName, "Motor", isLibraryUdt: true);
+            CollectionAssert.AreEqual(new[] { "Motor.def.hmi.libinfo", "Motor.def.hmi.libint", "Motor.def.hmi.yml" },
+                files.Select(file => file.RelativePath).ToArray());
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void ScreenPackage_RequiresEachScriptReferencedInTheScreen()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ott-vci-screen-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            const string module = "Main.screen.VirtualEventModule.hmi.js";
+            File.WriteAllText(Path.Combine(root.FullName, "Main.screen.hmi.yml"),
+                "Screens:\n  Main:\n    ScriptModules:\n      VirtualEventModule:\n        ScriptFile: " + module);
+            Assert.ThrowsException<FileNotFoundException>(() => VciObjectPackage.ReadConnectPackage(root.FullName, "Main", isLibraryUdt: false));
+            File.WriteAllText(Path.Combine(root.FullName, module), "export function Event() {}");
+            Assert.AreEqual(2, VciObjectPackage.ReadConnectPackage(root.FullName, "Main", isLibraryUdt: false).Count);
         }
         finally
         {

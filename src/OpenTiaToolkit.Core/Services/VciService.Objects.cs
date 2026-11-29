@@ -8,18 +8,22 @@ using Siemens.Engineering.SW.Types;
 using Siemens.Engineering.SW.Units;
 using Siemens.Engineering.HW;
 using Siemens.Engineering.HW.Features;
+using Siemens.Engineering.Library.Types;
 using Siemens.Engineering.VersionControl;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
+using static OpenTiaToolkit.Core.Services.VciObjectPackage;
 
 namespace OpenTiaToolkit.Core.Services;
 
 public sealed partial class VciService
 {
+    private const string UnifiedLibraryUdt = "unified-library-udt";
+    private const string ObjectPortalRequirement = "VCI object capabilities require TIA Portal V21.1 or a later V21-line release.";
+
     public Task<VciNamedValueSyncResult> SyncNamedValueAsync(string workspaceName, VciObjectTarget target, bool dryRun, string? previewSha256) =>
         new VciNamedValueSyncWorkflow(_sessionContext, (name, selected) =>
         {
@@ -50,7 +54,8 @@ public sealed partial class VciService
             {
                 var mapping = workspace.ExportObject(engineeringObject, relative, baseName, format)
                     ?? throw new InvalidOperationException("Siemens did not return a mapping for the exported object.");
-                var files = ReadPackageFiles(packageDirectory);
+                var files = target.LibraryTypePath == null ? ReadPackageFiles(packageDirectory)
+                    : ReadConnectPackage(packageDirectory, baseName, isLibraryUdt: true);
                 if (files.Count == 0)
                     throw new InvalidOperationException("Siemens produced an empty export package.");
                 return new VciObjectExport
@@ -64,6 +69,55 @@ public sealed partial class VciService
             catch (Exception ex)
             {
                 throw new InvalidOperationException($"VCI export did not complete. Inspect the target mapping and package directory '{packageDirectory}' before retrying. {ex.Message}", ex);
+            }
+        });
+
+    public Task<VciObjectExport> ConnectObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string fileName, string fileFormat) =>
+        Task.Run(() =>
+        {
+            var kind = ValidateTarget(target);
+            if (!SupportsObjectConnect(kind) || !SameName(fileFormat, "SimaticSD"))
+                throw new ArgumentException("Existing package connection supports SimaticSD Unified screens and project-library HMI UDTs.");
+            if (!SupportsVciObjects(TiaPortalAssemblyResolver.GetPortalRelease()))
+                throw new InvalidOperationException(ObjectPortalRequirement);
+
+            var portal = _sessionContext.Portal ?? throw new InvalidOperationException("No TIA Portal is currently connected.");
+            using var access = portal.ExclusiveAccess("Connect an existing VCI package");
+            var capabilities = InspectObject(workspaceName, target, out var workspace, out var engineeringObject, out _);
+            if (!capabilities.CanConnect || workspace == null || engineeringObject == null)
+                throw new InvalidOperationException(capabilities.UnavailableReason ?? "Siemens does not support SimaticSD for this target.");
+
+            var workspaceRoot = workspace.RootPath.ToString();
+            var directory = ResolvePackageDirectory(workspaceRoot, relativeDirectory, allowRoot: true);
+            var files = ReadConnectPackage(directory.FullName, fileName, kind == UnifiedLibraryUdt);
+            if (workspace.MappedObjects.Any(existing => SameName(existing.DirectoryPath?.FullName, directory.FullName) &&
+                SameName(existing.FileNameWithoutExtension, fileName)))
+                throw new InvalidOperationException("The package path is already used by a mapping in this workspace.");
+
+            var format = capabilities.FileFormats.First(candidate => SameName(candidate, "SimaticSD"));
+            var mapping = workspace.ConnectObject(engineeringObject, WorkspaceDirectory(workspaceRoot, relativeDirectory), fileName, format)
+                ?? throw new InvalidOperationException("Siemens did not return a mapping for the package. Inspect the workspace before retrying.");
+            try
+            {
+                var state = mapping.GetStatus().CompareState.ToString();
+                if (!IsEqual(state))
+                    throw new InvalidOperationException($"Siemens reported {state}. The package must be complete and match the project before connecting.");
+                var info = ToMappingInfo(workspace, mapping, engineeringObject);
+                info.Status = state;
+                return new VciObjectExport { Target = target, Mapping = info, PackageDirectory = directory.FullName, Files = files };
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    mapping.Delete();
+                }
+                catch (Exception cleanup)
+                {
+                    throw new InvalidOperationException("Connection verification failed and the new mapping could not be removed. Inspect the workspace before retrying.",
+                        new AggregateException(ex, cleanup));
+                }
+                throw;
             }
         });
 
@@ -81,17 +135,19 @@ public sealed partial class VciService
         workspace = null;
         engineeringObject = null;
         existingMapping = null;
-        if (release == null || release.Major != 21 || release.Minor < 1)
+        if (!SupportsVciObjects(release))
         {
-            result.UnavailableReason = "VCI object export requires TIA Portal V21.1 or a later V21-line release.";
+            result.UnavailableReason = ObjectPortalRequirement;
             return result;
         }
 
         workspace = RequireWorkspace(workspaceName);
         result.WorkspaceName = workspace.Name;
         var project = _portalService.Project ?? throw new InvalidOperationException("No project is currently open.");
-        var software = ProjectSoftware(project);
-        engineeringObject = ResolveObject(target, kind, software);
+        var software = kind == UnifiedLibraryUdt ? Array.Empty<Software>() : ProjectSoftware(project);
+        engineeringObject = kind == UnifiedLibraryUdt
+            ? ResolveLibraryUdt(project.ProjectLibrary.TypeFolder, target.LibraryTypePath!)
+            : ResolveObject(target, kind, software);
         result.FileFormats = workspace.GetSupportedFileFormats(engineeringObject).ToList();
         if (result.FileFormats.Count == 0)
         {
@@ -122,11 +178,15 @@ public sealed partial class VciService
         if (candidates.Length == 0)
         {
             result.CanExport = true;
+            result.CanConnect = SupportsObjectConnect(kind) && result.FileFormats.Any(format => SameName(format, "SimaticSD"));
             return result;
         }
 
         // Siemens may return an object with a different proxy identity and no usable owner.
-        var matchingTargets = NamesForKind(software, kind)
+        var names = kind == UnifiedLibraryUdt
+            ? LibraryUdts(project.ProjectLibrary.TypeFolder).Select(typeObject => typeObject.Name)
+            : NamesForKind(software, kind);
+        var matchingTargets = names
             .Where(name => SameName(name, objectName)).Take(2).Count();
         if (candidates.Length == 1 && matchingTargets == 1)
         {
@@ -145,6 +205,8 @@ public sealed partial class VciService
     internal static string ValidateTarget(VciObjectTarget target)
     {
         var kind = target.ObjectKind.ToLowerInvariant();
+        if (kind != UnifiedLibraryUdt && target.LibraryTypePath != null)
+            throw new ArgumentException("library-type-path is only valid for unified-library-udt.");
         var hmi = kind == "unified-screen" || kind == "unified-tag-table";
         if (hmi)
         {
@@ -157,6 +219,15 @@ public sealed partial class VciService
                 Required(target.TablePath, "table-path");
             else
                 throw new ArgumentException("Provide only the path for the specified Unified object kind.");
+        }
+        else if (kind == UnifiedLibraryUdt)
+        {
+            if (target.HmiName != null || target.ScreenPath != null || target.TablePath != null ||
+                target.PlcName != null || target.UnitName != null || target.DocumentPath != null || target.TextListName != null)
+                throw new ArgumentException("Unified HMI library UDTs take only library-type-path.");
+            var path = Required(target.LibraryTypePath, "library-type-path");
+            if (!HmiTagTablePath.IsValid(path) || path.Contains("\\") || path.Split('/').Any(segment => segment == "." || segment == ".."))
+                throw new ArgumentException("Specify a slash-delimited library-type-path relative to the project library Types folder.");
         }
         else if (kind == "named-value-type" || kind == "plc-user-alarm-text-list")
         {
@@ -179,10 +250,29 @@ public sealed partial class VciService
         }
         else
         {
-            throw new ArgumentException("object-kind must be unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list.");
+            throw new ArgumentException("object-kind must be unified-screen, unified-tag-table, unified-library-udt, named-value-type, or plc-user-alarm-text-list.");
         }
         return kind;
     }
+
+    private static LibraryType ResolveLibraryUdt(LibraryTypeFolder folder, string path)
+    {
+        var segments = path.Split('/');
+        foreach (var segment in segments.Take(segments.Length - 1))
+            folder = RequireOne(folder.Folders.Where(child => SameName(child.Name, segment)), "project library type folder", segment);
+        return RequireOne(folder.Types.Where(type => IsLibraryUdt(type) && SameName(type.Name, segments.Last())), "Unified HMI library UDT", path);
+    }
+
+    private static IEnumerable<LibraryType> LibraryUdts(LibraryTypeFolder folder) =>
+        folder.Types.Where(IsLibraryUdt).Concat(folder.Folders.SelectMany(LibraryUdts));
+
+    // The concrete type belongs to the optional WinCC assembly.
+    private static bool IsLibraryUdt(LibraryType type) =>
+        type.GetType().FullName == "Siemens.Engineering.Hmi.Tag.HmiUdtLibraryType";
+
+    private static bool SupportsObjectConnect(string kind) => kind == "unified-screen" || kind == UnifiedLibraryUdt;
+
+    private static bool SupportsVciObjects(Version? release) => release != null && release.Major == 21 && release.Minor >= 1;
 
     private static IEngineeringObject ResolveObject(VciObjectTarget target, string kind, IReadOnlyList<Software> software)
     {
@@ -277,70 +367,4 @@ public sealed partial class VciService
     internal static bool SameName(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAlarmMapping(string? format) => SameName(format, "s7tl");
-
-    internal static string RequireEmptyPackageDirectory(string workspaceRoot, string relativeDirectory)
-    {
-        var root = new DirectoryInfo(workspaceRoot);
-        if (!root.Exists)
-            throw new DirectoryNotFoundException($"VCI workspace root was not found: {root.FullName}");
-        for (var ancestor = root; ancestor != null; ancestor = ancestor.Parent)
-            RejectReparsePoint(ancestor);
-        var directory = root;
-        foreach (var segment in relativeDirectory.Split('/', '\\'))
-        {
-            ValidatePackageSegment(segment);
-            if (directory == root && string.Equals(segment, ".vci", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("The VCI workspace metadata directory cannot contain an export package.");
-            directory = new DirectoryInfo(Path.Combine(directory.FullName, segment));
-            if (directory.Exists || File.Exists(directory.FullName))
-                RejectReparsePoint(directory);
-        }
-        if (directory.Exists && directory.EnumerateFileSystemInfos().Any())
-            throw new IOException($"The VCI package directory must be empty: {directory.FullName}");
-        return directory.FullName;
-    }
-
-    internal static void ValidatePackageSegment(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value != value.Trim() || value.EndsWith(".", StringComparison.Ordinal) ||
-            value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || value.Contains("/") || value.Contains("\\"))
-            throw new ArgumentException($"Invalid VCI package path component: '{value}'.");
-    }
-
-    internal static void RejectReparsePoint(FileSystemInfo entry)
-    {
-        if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException($"VCI package path contains a reparse point: {entry.FullName}");
-    }
-
-    private static IReadOnlyList<VciPackageFile> ReadPackageFiles(string packageDirectory)
-    {
-        var root = new DirectoryInfo(packageDirectory);
-        var prefixLength = root.FullName.Length + 1;
-        return EnumeratePackageFiles(root).Select(file =>
-        {
-            using var stream = file.OpenRead();
-            using var hash = SHA256.Create();
-            return new VciPackageFile
-            {
-                RelativePath = file.FullName.Substring(prefixLength).Replace('\\', '/'),
-                Bytes = stream.Length,
-                Sha256 = BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", string.Empty).ToLowerInvariant()
-            };
-        }).OrderBy(file => file.RelativePath, StringComparer.Ordinal).ToArray();
-    }
-
-    private static IEnumerable<FileInfo> EnumeratePackageFiles(DirectoryInfo directory)
-    {
-        RejectReparsePoint(directory);
-        foreach (var entry in directory.EnumerateFileSystemInfos())
-        {
-            RejectReparsePoint(entry);
-            if (entry is FileInfo file)
-                yield return file;
-            else if (entry is DirectoryInfo nested)
-                foreach (var child in EnumeratePackageFiles(nested))
-                    yield return child;
-        }
-    }
 }

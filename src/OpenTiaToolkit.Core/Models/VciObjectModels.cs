@@ -13,6 +13,7 @@ public sealed class VciObjectTarget
     public string? UnitName { get; set; }
     public string? DocumentPath { get; set; }
     public string? TextListName { get; set; }
+    public string? LibraryTypePath { get; set; }
 }
 
 public sealed class VciObjectCapabilities
@@ -23,6 +24,7 @@ public sealed class VciObjectCapabilities
     public string? OpennessAssemblyVersion { get; set; }
     public IReadOnlyList<string> FileFormats { get; set; } = Array.Empty<string>();
     public bool CanExport { get; set; }
+    public bool CanConnect { get; set; }
     public bool MappingIdentityUnavailable { get; set; }
     public VciMappingInfo? Mapping { get; set; }
     public string? UnavailableReason { get; set; }

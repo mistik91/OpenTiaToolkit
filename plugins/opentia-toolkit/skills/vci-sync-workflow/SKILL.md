@@ -1,6 +1,6 @@
 ---
 name: vci-sync-workflow
-description: Use for Siemens TIA Portal Version Control Interface workflows through OpenTiaToolkit, including VCI workspace creation/deletion, mapping inspection, Unified screen package export, block format discovery, connecting existing files, exporting and mapping PLC blocks, checking VCI status, and synchronizing one block, selected blocks, or supported PLC objects.
+description: Use for Siemens TIA Portal Version Control Interface workflows through OpenTiaToolkit, including workspace and mapping inspection, Unified screen and library UDT packages, PLC block export and connection, and supported VCI synchronization.
 ---
 
 # VCI Sync Workflow
@@ -45,12 +45,20 @@ The same commands accept the following additional exact targets. Pass `workspace
 | Object kind | Selectors | Siemens format |
 | --- | --- | --- |
 | `unified-tag-table` | `hmi-name`, `table-path` including the group path | `SimaticSD` |
+| `unified-library-udt` | `library-type-path` relative to the project library Types folder | `SimaticSD` |
 | `named-value-type` | `plc-name`, `unit-name`, `document-path` including any type groups and the `.nvt` suffix | `Document` |
 | `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a list inside a software unit | `s7tl` |
 
 Use the exact format returned by the capability check. An explicit `file-name` for a Named Value Type must include `.nvt`. Duplicate tag table and Named Value Type names can also make a mapping ambiguous.
 
 Use an empty dedicated workspace for each PLC user alarm text list. Siemens returns the mapping and status at export but cannot recover the alarm target from the mapping later. An alarm mapping can also interfere with Siemens lookup of other mappings in the same workspace. The next capability check reports `MappingIdentityUnavailable`. Use `list-vci-mappings` to inspect the file and status, and use Portal to identify the engineering target.
+
+## Connect Existing Unified Packages
+
+1. For a screen, use the exact HMI software name and screen path. For a Unified HMI library UDT, use `list-library-types` with `library-scope=project` to find `library-type-path`.
+2. Run `get-vci-object-capabilities` and use `connect-vci-object` when `CanConnect` is true. Pass the same target, `file-format=SimaticSD`, the existing `relative-directory` (or `.` for the root), the package base name in `file-name`, and `confirm=true`.
+3. Keep the full screen package together, including JavaScript files declared in the screen YAML. For a library UDT, keep `.def.hmi.yml`, `.def.hmi.libinfo`, and `.def.hmi.libint` in the same directory.
+4. Verify the new mapping reports `Equal`. A missing or changed companion can cause Siemens to create an incomplete mapping. The command removes a returned mapping if status verification fails. Check the workspace inventory before retrying a failed connection. Save the project separately.
 
 ## Named Value Type Inbound Sync
 

@@ -1451,12 +1451,25 @@ The same commands support the following exact targets on V21.1. Pass the target 
 | `object-kind` | Target fields | Observed format |
 | --- | --- | --- |
 | `unified-tag-table` | `hmi-name`, `table-path` including any tag table groups | `SimaticSD` |
+| `unified-library-udt` | `library-type-path` relative to the project library Types folder | `SimaticSD` |
 | `named-value-type` | `plc-name`, `unit-name`, `document-path` including any type groups and the `.nvt` suffix | `Document` |
 | `plc-user-alarm-text-list` | `plc-name`, `text-list-name`, and `unit-name` for a software-unit list | `s7tl` |
 
 Use the exact PLC or HMI software name. An explicit `file-name` for a Named Value Type must end in `.nvt`. An ambiguous mapped name blocks export for tag tables and Named Value Types as well as screens.
 
 Export each PLC user alarm text list to an empty dedicated workspace. Siemens exposes the returned mapping and status but cannot read the alarm target back through the workspace inventory. Subsequent capability reads report `MappingIdentityUnavailable`. The workspace inventory reports alarm file metadata and status with an empty object name. This keeps alarm mappings separate from existing Siemens block-mapping lookups.
+
+#### Connect an existing Unified package
+
+Use `connect-vci-object` for an existing `unified-screen` or `unified-library-udt` package. Check `CanConnect` for the exact target and workspace first. Provide the package base name and keep its companion files in the same workspace directory. For a Unified HMI library UDT, keep the `.def.hmi.yml`, `.def.hmi.libinfo`, and `.def.hmi.libint` files together.
+
+```powershell
+OpenTiaToolkit.CLI.exe list-library-types --library-scope=project
+OpenTiaToolkit.CLI.exe get-vci-object-capabilities --workspace-name="HMI_Repo" --object-kind=unified-library-udt --library-type-path="Drives/Motor"
+OpenTiaToolkit.CLI.exe connect-vci-object --workspace-name="HMI_Repo" --object-kind=unified-library-udt --library-type-path="Drives/Motor" --relative-directory="Types" --file-name="Motor" --file-format="SimaticSD" --confirm=true
+```
+
+The toolkit checks the required UDT files and any JavaScript files declared in the screen YAML before asking Siemens to connect. The connection requires Siemens to report `Equal`. If verification fails after Siemens returns a new mapping, the toolkit removes that mapping. Check the workspace inventory before retrying a failed connection. A successful connection leaves an unsaved project mapping and returns a manifest of its package files.
 
 #### Named Value Type inbound sync
 

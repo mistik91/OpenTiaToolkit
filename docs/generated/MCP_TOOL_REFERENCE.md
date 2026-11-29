@@ -37,6 +37,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `connect-instance` | Portal | `instance-id` | Connects to a specific TIA Portal instance by process ID |
 | `connect-portal` | Portal |  | Connects to a running TIA Portal instance or starts a new one |
 | `connect-vci-block` | VCI | `workspace-name`, `plc-name`, `block-name`, `relative-directory`, `file-name`, `file-format`, `block-type`, `group-path`, `confirm` | Connects one PLC block to existing VCI workspace files |
+| `connect-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `library-type-path`, `relative-directory`, `file-name`, `file-format`, `confirm` | Maps an existing SimaticSD Unified screen or project-library HMI UDT package that matches the project |
 | `copy-from-master-copy` | Libraries | `library-scope`, `global-library`, `master-copy-path`, `plc-name`, `target-group-path`, `dry-run`, `confirm` | Copies a library master copy into a PLC block group with dry-run and confirmation gates |
 | `copy-hmi-screen-from-template` | Unified HMI | `hmi-name`, `template-screen-path`, `target-screen-path`, `find-text`, `replace-text`, `confirm` | Copies a Unified HMI screen from a template screen with optional find/replace |
 | `create-block` | PLC | `plc-name`, `block-name`, `block-type`, `language`, `confirm` | Creates a new block in PLC software (currently validated for ProDiag FB creation) |
@@ -78,7 +79,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `export-type` | PLC | `plc-name`, `type-name`, `export-path` | Exports a single type (UDT) to XML |
 | `export-types` | PLC | `plc-name`, `export-path`, `filter-regex` | Exports multiple types (UDT) to XML |
 | `export-vci-block` | VCI | `workspace-name`, `plc-name`, `block-name`, `relative-directory`, `file-name`, `file-format`, `block-type`, `group-path` | Exports one PLC block into a VCI workspace and creates its mapping |
-| `export-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `relative-directory`, `file-name`, `file-format`, `confirm` | Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases |
+| `export-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `library-type-path`, `relative-directory`, `file-name`, `file-format`, `confirm` | Exports and maps an exact VCI object into a dedicated package directory on supported Portal releases |
 | `find-hardware-catalog-items` | Hardware | `search-text`, `type-identifier`, `culture` | Searches installed TIA Portal hardware catalog items by text |
 | `find-hardware-module-types` | Hardware | `partial-type-identifier` | Finds module type identifiers using the project-level TIA module information provider |
 | `find-replace-db-members` | PLC | `plc-name`, `rename-map`, `case-insensitive`, `dry-run`, `target-blocks`, `output-path`, `confirm` | Finds and replaces GlobalDB member names with nested struct support |
@@ -119,7 +120,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `get-unified-runtime-settings` | Insights | `max-results` | Reads scalar Unified HMI runtime settings through the official V21 API. |
 | `get-vci-block-formats` | VCI | `plc-name`, `block-name`, `block-type`, `group-path` | Gets VCI-supported workspace file formats for one PLC block |
 | `get-vci-block-status` | VCI | `workspace-name`, `plc-name`, `block-name`, `block-type`, `group-path`, `confirm` | Gets VCI comparison status for one mapped PLC block |
-| `get-vci-object-capabilities` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name` | Checks formats and mapping for an exact VCI object in the active Portal release and workspace |
+| `get-vci-object-capabilities` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `library-type-path` | Checks formats and mapping for an exact VCI object in the active Portal release and workspace |
 | `get-vci-workspace` | VCI | `workspace-name` | Gets details for a Version Control Interface workspace |
 | `get-watch-table-details` | Insights | `max-results` | Reads PLC watch/force tables and their entry metadata through the official V21 API. |
 | `hmi-status` | Unified HMI | `hmi-name`, `screen-path`, `open-if-needed` | Gets Unified HMI session status and optionally probes a screen |
@@ -191,7 +192,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `stop-cpu` | PLC | `plc-name`, `confirm` | Stops the PLC CPU when a supported online runtime operation is available |
 | `sync-vci-block` | VCI | `workspace-name`, `plc-name`, `block-name`, `direction`, `create-mapping`, `relative-directory`, `file-name`, `file-format`, `block-type`, `group-path`, `confirm` | Synchronizes one mapped PLC block with a VCI workspace |
 | `sync-vci-blocks` | VCI | `workspace-name`, `plc-name`, `direction`, `filter-regex`, `block-types`, `create-mappings`, `relative-directory`, `file-format`, `include-skipped`, `output-path`, `confirm` | Synchronizes selected PLC blocks with a VCI workspace |
-| `sync-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `direction`, `dry-run`, `preview-sha256`, `confirm` | Previews and applies workspace-to-project changes to existing decimal Named Value Type members |
+| `sync-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `library-type-path`, `direction`, `dry-run`, `preview-sha256`, `confirm` | Previews and applies workspace-to-project changes to existing decimal Named Value Type members |
 | `sync-vci-plc` | VCI | `workspace-name`, `plc-name`, `direction`, `scope`, `create-mappings`, `relative-directory`, `file-format`, `include-skipped`, `output-path`, `confirm` | Synchronizes supported objects of a PLC with a VCI workspace |
 | `validate-blueprint` | V21 | `blueprint-path` | Validates a declarative engineering blueprint against the V21 worker command contract. |
 | `validate-plc-behavior-package` | PLC | `package-path` | Validates a versioned multi-artifact disposable behavior package and its required contract DB and scheduler OB |
