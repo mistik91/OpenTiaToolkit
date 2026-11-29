@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **195**
+Commands: **196**
 
 ## Devices
 
@@ -2162,6 +2162,26 @@ Synchronizes selected PLC blocks with a VCI workspace
 | `include-skipped` | Boolean | no | False | Include per-item results for skipped unmapped objects |
 | `output-path` | Path | no |  | Optional JSON file or folder path for the bulk sync result |
 | `confirm` | Boolean | no | False | Confirm workspace-to-project mutation after review |
+
+### sync-vci-object
+
+Previews and applies workspace-to-project changes to existing decimal Named Value Type members
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `workspace-name` | String | yes |  | Exact VCI workspace name |
+| `object-kind` | String | yes |  | unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list |
+| `hmi-name` | String | no |  | Exact Unified HMI software name for a Unified object |
+| `screen-path` | String | no |  | Exact Unified screen path including any screen groups |
+| `table-path` | String | no |  | Exact Unified tag table path including any table groups |
+| `plc-name` | String | no |  | Exact PLC software name for a PLC object |
+| `unit-name` | String | no |  | Exact software unit, required for Named Value Types and optional for alarm text lists |
+| `document-path` | String | no |  | Exact Named Value Type document path with its .nvt extension and any PLC type groups |
+| `text-list-name` | String | no |  | Exact PLC user alarm text list name |
+| `direction` | String | yes |  | Synchronization direction (workspace-to-project) |
+| `dry-run` | Boolean | no | True | Preview changes and report a state-bound hash |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize importing the reviewed changes |
 
 ### sync-vci-plc
 

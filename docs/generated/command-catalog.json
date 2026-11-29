@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 195,
+  "commandCount": 196,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -7140,6 +7140,106 @@
           "required": false,
           "defaultValue": false,
           "description": "Confirm workspace-to-project mutation after review"
+        }
+      ]
+    },
+    {
+      "name": "sync-vci-object",
+      "description": "Previews and applies workspace-to-project changes to existing decimal Named Value Type members",
+      "category": "VCI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "workspace-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact VCI workspace name"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "unified-screen, unified-tag-table, named-value-type, or plc-user-alarm-text-list"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name for a Unified object"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified screen path including any screen groups"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified tag table path including any table groups"
+        },
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC software name for a PLC object"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit, required for Named Value Types and optional for alarm text lists"
+        },
+        {
+          "name": "document-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Named Value Type document path with its .nvt extension and any PLC type groups"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text list name"
+        },
+        {
+          "name": "direction",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Synchronization direction (workspace-to-project)"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Preview changes and report a state-bound hash"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize importing the reviewed changes"
         }
       ]
     },

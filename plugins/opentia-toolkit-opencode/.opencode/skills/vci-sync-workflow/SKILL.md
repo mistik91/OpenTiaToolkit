@@ -52,6 +52,14 @@ Use the exact format returned by the capability check. An explicit `file-name` f
 
 Use an empty dedicated workspace for each PLC user alarm text list. Siemens returns the mapping and status at export but cannot recover the alarm target from the mapping later. An alarm mapping can also interfere with Siemens lookup of other mappings in the same workspace. The next capability check reports `MappingIdentityUnavailable`. Use `list-vci-mappings` to inspect the file and status, and use Portal to identify the engineering target.
 
+## Named Value Type Inbound Sync
+
+1. Create an exact `Document` mapping with `export-vci-object` and retain the original file. Use the same workspace, PLC, unit and `.nvt` document path for `sync-vci-object`.
+2. Edit decimal integer values of existing members in a UTF-8 document containing one unpublished Named Value Type. Preserve the namespace, type name, base type, member names and order, attributes, and default.
+3. Use `sync-vci-object` with `direction=workspace-to-project` and `dry-run=true`. Review the exact member changes and `PreviewSha256`.
+4. Apply with `dry-run=false`, `confirm=true`, and `preview-sha256` from the reviewed dry run. Review a fresh preview if any source, project or mapping state changed.
+5. Verify `Applied`, `Verified`, and the `Equal` mapping status. The toolkit independently reads the document back and compiles the software unit. Save the project as a separate lifecycle action.
+
 ## Direction Rules
 
 Use `project-to-workspace` when the user's intent is backup, export, refresh files from TIA, or create source-controlled files.

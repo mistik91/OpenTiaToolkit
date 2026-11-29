@@ -90,3 +90,40 @@ public sealed class ExportVciObjectCommand : IContextualCommand
         catch (Exception ex) { return VciCommandSupport.Failure("Exporting VCI object", ex, logger); }
     }
 }
+
+public sealed class SyncVciObjectCommand : IContextualCommand
+{
+    private readonly IVciService _service;
+    public SyncVciObjectCommand(IVciService service) => _service = service;
+    public string Name => "sync-vci-object";
+    public string Description => "Previews and applies workspace-to-project changes to existing decimal Named Value Type members";
+    public CommandSchema Schema => VciObjectCommandSupport.Schema(Description,
+        new CommandParameter("direction", CommandParameterType.String, "Synchronization direction (workspace-to-project)", true),
+        new CommandParameter("dry-run", CommandParameterType.Boolean, "Preview changes and report a state-bound hash", defaultValue: true),
+        new CommandParameter("preview-sha256", CommandParameterType.String, "Hash returned by the reviewed dry run"),
+        new CommandParameter("confirm", CommandParameterType.Boolean, "Authorize importing the reviewed changes", defaultValue: false));
+    public Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger) => ExecuteAsync(args, logger, CommandExecutionContext.None);
+
+    public async Task<CommandResult> ExecuteAsync(CommandArgs args, ILogger logger, CommandExecutionContext context)
+    {
+        try
+        {
+            context.StartCommand(Name, "Checking Named Value Type VCI synchronization.");
+            var direction = VciCommandSupport.Direction(args);
+            if (direction != VciSyncDirection.WorkspaceToProject)
+                throw new ArgumentException("direction must be workspace-to-project for Named Value Type sync.");
+            var dryRun = args.GetBool("dry-run", true);
+            var previewHash = VciCommandSupport.Optional(args, "preview-sha256");
+            if (!dryRun && (!args.GetBool("confirm") || previewHash == null))
+                throw new ArgumentException("Apply requires confirm=true and preview-sha256 from a reviewed dry run.");
+            var result = await _service.SyncNamedValueAsync(
+                VciCommandSupport.Required(args, "workspace-name"), VciObjectCommandSupport.Target(args), dryRun, previewHash);
+            var message = result.Applied ? "Synchronized and independently verified the Named Value Type."
+                : result.Verified ? "The source and project Named Value Type already match."
+                : $"Previewed {result.Changes.Count} Named Value Type change(s).";
+            context.CompleteCommand(Name, message);
+            return CommandResult.CreateSuccess(result, message);
+        }
+        catch (Exception ex) { return VciCommandSupport.Failure("Synchronizing VCI object", ex, logger); }
+    }
+}

@@ -10,6 +10,33 @@ namespace OpenTiaToolkit.Tests.Services;
 public class VciMappingRulesTests
 {
     [TestMethod]
+    public void NamedValueSync_ReportsOnlyChangedDecimalMembers()
+    {
+        const string baseline = "NAMESPACE Test.Types\nTYPE\n{ PUBLISHED := 'FALSE' } Mode : INT (Idle := 0, Active := 1) := Idle;\nEND_TYPE\nEND_NAMESPACE";
+        var changes = VciNamedValueDocument.Compare(baseline, baseline.Replace("Active := 1", "Active := -2"));
+        Assert.AreEqual(1, changes.Count);
+        Assert.AreEqual("Active", changes[0].Member);
+        Assert.AreEqual("1", changes[0].Before);
+        Assert.AreEqual("-2", changes[0].After);
+        Assert.ThrowsException<InvalidOperationException>(() => VciNamedValueDocument.Compare(
+            baseline.Replace("'FALSE'", "'TRUE'"), baseline.Replace("'FALSE'", "'TRUE'")));
+    }
+
+    [DataTestMethod]
+    [DataRow("Active := 32768")]
+    [DataRow("Other := 2")]
+    [DataRow("Active := 1, Other := 2")]
+    [DataRow("Active := 16#02")]
+    public void NamedValueSync_RejectsUnqualifiedChanges(string member)
+    {
+        const string baseline = "TYPE Mode : INT (Idle := 0, Active := 1) := Idle; END_TYPE";
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            VciNamedValueDocument.Compare(baseline, baseline.Replace("Active := 1", member)));
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            VciNamedValueDocument.Compare(baseline, baseline.Replace(":= Idle;", ":= Active;")));
+    }
+
+    [TestMethod]
     public void ObjectTargets_RequireTheExactSelectorForTheirKind()
     {
         Assert.AreEqual("unified-tag-table", VciService.ValidateTarget(new VciObjectTarget

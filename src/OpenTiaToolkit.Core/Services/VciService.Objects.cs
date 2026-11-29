@@ -20,13 +20,20 @@ namespace OpenTiaToolkit.Core.Services;
 
 public sealed partial class VciService
 {
+    public Task<VciNamedValueSyncResult> SyncNamedValueAsync(string workspaceName, VciObjectTarget target, bool dryRun, string? previewSha256) =>
+        new VciNamedValueSyncWorkflow(_sessionContext, (name, selected) =>
+        {
+            var capability = InspectObject(name, selected, out var workspace, out var engineeringObject, out var mapping);
+            return (capability, workspace, engineeringObject, mapping);
+        }).SyncAsync(workspaceName, target, dryRun, previewSha256);
+
     public Task<VciObjectCapabilities> GetObjectCapabilitiesAsync(string workspaceName, VciObjectTarget target) =>
-        Task.Run(() => InspectObject(workspaceName, target, out _, out _));
+        Task.Run(() => InspectObject(workspaceName, target, out _, out _, out _));
 
     public Task<VciObjectExport> ExportObjectAsync(string workspaceName, VciObjectTarget target, string relativeDirectory, string? fileName, string fileFormat) =>
         Task.Run(() =>
         {
-            var capabilities = InspectObject(workspaceName, target, out var workspace, out var engineeringObject);
+            var capabilities = InspectObject(workspaceName, target, out var workspace, out var engineeringObject, out _);
             if (!capabilities.CanExport || workspace == null || engineeringObject == null)
                 throw new InvalidOperationException(capabilities.UnavailableReason);
 
@@ -60,7 +67,7 @@ public sealed partial class VciService
             }
         });
 
-    private VciObjectCapabilities InspectObject(string workspaceName, VciObjectTarget target, out Workspace? workspace, out IEngineeringObject? engineeringObject)
+    private VciObjectCapabilities InspectObject(string workspaceName, VciObjectTarget target, out Workspace? workspace, out IEngineeringObject? engineeringObject, out MappedObject? existingMapping)
     {
         var kind = ValidateTarget(target);
         var release = TiaPortalAssemblyResolver.GetPortalRelease();
@@ -73,6 +80,7 @@ public sealed partial class VciService
         };
         workspace = null;
         engineeringObject = null;
+        existingMapping = null;
         if (release == null || release.Major != 21 || release.Minor < 1)
         {
             result.UnavailableReason = "VCI object export requires TIA Portal V21.1 or a later V21-line release.";
@@ -82,8 +90,7 @@ public sealed partial class VciService
         workspace = RequireWorkspace(workspaceName);
         result.WorkspaceName = workspace.Name;
         var project = _portalService.Project ?? throw new InvalidOperationException("No project is currently open.");
-        var software = ProjectDeviceEnumerator.EnumerateDevices(project)
-            .SelectMany(device => EnumerateSoftware(device.DeviceItems)).Distinct().ToArray();
+        var software = ProjectSoftware(project);
         engineeringObject = ResolveObject(target, kind, software);
         result.FileFormats = workspace.GetSupportedFileFormats(engineeringObject).ToList();
         if (result.FileFormats.Count == 0)
@@ -123,7 +130,8 @@ public sealed partial class VciService
             .Where(name => SameName(name, objectName)).Take(2).Count();
         if (candidates.Length == 1 && matchingTargets == 1)
         {
-            result.Mapping = ToMappingInfo(workspace, candidates[0]);
+            existingMapping = candidates[0];
+            result.Mapping = ToMappingInfo(workspace, existingMapping);
             result.UnavailableReason = "The target already has a mapping in this workspace.";
         }
         else
@@ -202,13 +210,22 @@ public sealed partial class VciService
             return RequireOne(alarms.PlcAlarmUserTextlists.Where(list => SameName(list.Name, target.TextListName)), "PLC user alarm text list", target.TextListName!);
         }
 
-        var documentPath = target.DocumentPath!.Split('/');
-        PlcTypeGroup typeGroup = unit!.TypeGroup;
+        var documents = ResolveNamedValueDocuments(unit!, target.DocumentPath!);
+        var documentName = target.DocumentPath!.Split('/').Last();
+        return RequireOne(documents.Where(document => SameName(document.Name, documentName)), "Named Value Type document", target.DocumentPath!);
+    }
+
+    internal static PlcDocumentComposition ResolveNamedValueDocuments(PlcUnit unit, string path)
+    {
+        var documentPath = path.Split('/');
+        PlcTypeGroup typeGroup = unit.TypeGroup;
         foreach (var segment in documentPath.Take(documentPath.Length - 1))
             typeGroup = RequireOne(typeGroup.Groups.Where(group => SameName(group.Name, segment)), "PLC type group", segment);
-        var documentName = documentPath[documentPath.Length - 1];
-        return RequireOne(typeGroup.Documents.Where(document => SameName(document.Name, documentName)), "Named Value Type document", target.DocumentPath!);
+        return typeGroup.Documents;
     }
+
+    internal static Software[] ProjectSoftware(ProjectBase project) => ProjectDeviceEnumerator.EnumerateDevices(project)
+        .SelectMany(device => EnumerateSoftware(device.DeviceItems)).Distinct().ToArray();
 
     private static IEnumerable<string> NamesForKind(IEnumerable<Software> software, string kind)
     {
@@ -223,7 +240,7 @@ public sealed partial class VciService
             .Select(document => document.Name);
     }
 
-    private static IEnumerable<PlcUnit> Units(PlcSoftware plc) =>
+    internal static IEnumerable<PlcUnit> Units(PlcSoftware plc) =>
         plc.GetService<PlcUnitProvider>()?.UnitGroup.Units.AsEnumerable() ?? Enumerable.Empty<PlcUnit>();
 
     private static IEnumerable<PlcDocument> Documents(PlcTypeGroup group) =>
@@ -244,7 +261,7 @@ public sealed partial class VciService
         }
     }
 
-    private static T RequireOne<T>(IEnumerable<T> candidates, string kind, string target)
+    internal static T RequireOne<T>(IEnumerable<T> candidates, string kind, string target)
     {
         var matches = candidates.Take(2).ToArray();
         if (matches.Length == 1)
@@ -257,7 +274,7 @@ public sealed partial class VciService
     private static string Required(string? value, string parameterName) =>
         string.IsNullOrWhiteSpace(value) ? throw new ArgumentException($"Missing required parameter: {parameterName}") : value!;
 
-    private static bool SameName(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    internal static bool SameName(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAlarmMapping(string? format) => SameName(format, "s7tl");
 
@@ -283,14 +300,14 @@ public sealed partial class VciService
         return directory.FullName;
     }
 
-    private static void ValidatePackageSegment(string value)
+    internal static void ValidatePackageSegment(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value != value.Trim() || value.EndsWith(".", StringComparison.Ordinal) ||
             value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || value.Contains("/") || value.Contains("\\"))
             throw new ArgumentException($"Invalid VCI package path component: '{value}'.");
     }
 
-    private static void RejectReparsePoint(FileSystemInfo entry)
+    internal static void RejectReparsePoint(FileSystemInfo entry)
     {
         if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new IOException($"VCI package path contains a reparse point: {entry.FullName}");

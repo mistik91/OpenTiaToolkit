@@ -1458,6 +1458,16 @@ Use the exact PLC or HMI software name. An explicit `file-name` for a Named Valu
 
 Export each PLC user alarm text list to an empty dedicated workspace. Siemens exposes the returned mapping and status but cannot read the alarm target back through the workspace inventory. Subsequent capability reads report `MappingIdentityUnavailable`. The workspace inventory reports alarm file metadata and status with an empty object name. This keeps alarm mappings separate from existing Siemens block-mapping lookups.
 
+#### Named Value Type inbound sync
+
+Use `sync-vci-object` with an existing Named Value Type `Document` mapping. This workflow changes decimal integer values of existing members in a single, unpublished type in a UTF-8 `.nvt` file. Keep all declarations and the default member unchanged.
+
+```powershell
+OpenTiaToolkit.CLI.exe sync-vci-object --workspace-name="PLC_Repo" --object-kind=named-value-type --plc-name="PLC_1" --unit-name="Unit_1" --document-path="Types/Mode.nvt" --direction=workspace-to-project --dry-run=true
+```
+
+Review the member changes and rerun with `--dry-run=false --confirm=true --preview-sha256=<PreviewSha256>` to apply them. The toolkit checks the project and workspace snapshots again, verifies the imported values through an independent document export, and compiles the exact software unit. The project stays open for a separate save action.
+
 **Repository notes**:
 - For a new repository, provide `workspace-language` when creating the workspace.
 - To reconnect a repository that already contains `.vci` metadata, omit `workspace-language`; Siemens reports an error if the repository language is configured again.

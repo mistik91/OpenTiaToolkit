@@ -42,3 +42,24 @@ public sealed class VciPackageFile
     public long Bytes { get; set; }
     public string Sha256 { get; set; } = string.Empty;
 }
+
+public sealed class VciNamedValueSyncResult
+{
+    public VciObjectTarget Target { get; set; } = new VciObjectTarget();
+    public VciMappingInfo Mapping { get; set; } = new VciMappingInfo();
+    public string WorkspaceFile { get; set; } = string.Empty;
+    public string PreviewSha256 { get; set; } = string.Empty;
+    public string ProjectSha256 { get; set; } = string.Empty;
+    public string WorkspaceSha256 { get; set; } = string.Empty;
+    public IReadOnlyList<VciNamedValueChange> Changes { get; set; } = Array.Empty<VciNamedValueChange>();
+    public bool Applied { get; set; }
+    public bool Verified { get; set; }
+    public int? CompileWarnings { get; set; }
+}
+
+public sealed class VciNamedValueChange
+{
+    public string Member { get; set; } = string.Empty;
+    public string Before { get; set; } = string.Empty;
+    public string After { get; set; } = string.Empty;
+}
