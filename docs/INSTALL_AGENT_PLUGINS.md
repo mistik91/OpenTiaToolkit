@@ -12,7 +12,7 @@ It also sets `OPEN_TIA_MCP_EXE` to:
 C:\Program Files\OpenTiaToolkit\mcp\OpenTiaToolkit.MCP.exe
 ```
 
-The setup registration task registers the isolated V21 worker—not the vendor-free MCP host—with Siemens Openness.
+The setup registration task registers the isolated V21 worker with Siemens Openness. Builds with V21.1 support use that worker on both releases. In the client, run `doctor` to confirm the worker and selected Portal release. Use `get-vci-object-capabilities` to check VCI package operations for a particular object and workspace. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI capability matrix](VCI_OBJECT_WORKFLOW.md#choose-the-operation)
 
 ## Portable Agent Plugins 1.0
 

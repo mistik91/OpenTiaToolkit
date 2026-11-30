@@ -4,6 +4,8 @@
 
 OpenTiaToolkit targets the **TIA Portal V21 release line** with its V21 worker. No compatibility is claimed for another major version until a dedicated worker package, Siemens API baseline, binary compatibility profile, and live workflow suite have been implemented and validated for that version.
 
+The automatic release selection and scoped V21.1 workflows below are available from the current source and planned for the preview.11 installer. Check each release's notes for its packaged validation. [Build for V21.1](../README.md#build-from-source) · [Preview.11 candidate notes](RELEASE_NOTES_1.0.0-preview.11.md)
+
 That is the version assumed by:
 
 - the project references in `src/`
@@ -15,10 +17,11 @@ That is the version assumed by:
 
 | Version | Status | Notes |
 |---------|--------|-------|
-| **V21** | Supported major version | Qualification is limited to the updates, targets and workflows in the [preview.8 matrix](PREVIEW8_ACCEPTANCE.md) |
+| **V21** | Supported baseline | See the validation section for the exact API profile and scoped acceptance evidence. |
 | **V21.1** | Scoped compatibility validation | Uses the V21 compatibility API. See the [V21.1 validation](#v211-compatibility-validation) for the covered build and workflows. |
-| **V22 and future versions** | Not supported | A dedicated worker and compatibility validation will be required after the Siemens release becomes available |
-| **V20 and earlier** | Not supported | Not a target for development or validation |
+| **Later V21 updates** | Unqualified | Automatic discovery requires the V21 compatibility API. Each update needs its own live validation. |
+| **V22 and future major versions** | Unsupported runtime | A dedicated worker and compatibility validation will be required. |
+| **V20 and earlier** | Unsupported runtime | Earlier project and archive formats can use the Siemens migration path where Siemens supports direct migration. |
 
 ## V21 API Surface Used By This Repo
 

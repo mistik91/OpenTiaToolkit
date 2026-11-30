@@ -4,11 +4,12 @@ Use this checklist before publishing a public preview or stable release. Stable 
 
 ## Release Positioning
 
-- Confirm the support statement is still accurate: OpenTiaToolkit supports TIA Portal V21 only.
+- Confirm the stated support against the exact candidate and tested workflows. Preview.11 targets V21 and scoped V21.1 workflows through the V21 Openness compatibility API.
 - Keep the README status section aligned with the exact public release version and signing state.
 - For preview.8, use the [qualification matrix](PREVIEW8_ACCEPTANCE.md) and release `VALIDATION_PREVIEW8.md`; the planned scoped acceptance gates are complete. Review their explicit limits without claiming exhaustive feature qualification.
 - For preview.9, use the [release notes](RELEASE_NOTES_1.0.0-preview.9.md) and release `VALIDATION_PREVIEW9.md` for the new binary identity and applicable packaged/live retests. Preview.8 independent acceptance remains historical evidence for its original artifacts.
 - For preview.10, use the [release notes](RELEASE_NOTES_1.0.0-preview.10.md) and `VALIDATION_PREVIEW10.md` from the release for the exact binary identity, local Windows 10 acceptance, and remaining test scope.
+- For preview.11, keep the [candidate release notes](RELEASE_NOTES_1.0.0-preview.11.md) and plugin descriptions aligned with the V21.1 validation and VCI capability matrix.
 - Preserve the accepted installer, worker, source archive and plugin bundle bytes. Documentation follow-up commits do not retarget the accepted binary source. A rebuilt/repacked candidate needs new checksums and applicable acceptance.
 - Do not imply forward compatibility; each future TIA major version requires its own worker and validation profile.
 - Clearly state that users should start mutation workflows on disposable project copies and keep backups.
@@ -52,6 +53,7 @@ dotnet test .\tests\OpenTiaToolkit.Tests\OpenTiaToolkit.Tests.csproj --filter "T
 - Validate all blueprint examples and run the disposable state-bound blueprint lifecycle, including replay rejection.
 - Confirm packaged MCP exposes the generated Phase 3 commands and uses its sibling versioned worker.
 - Smoke test a read-only CLI workflow and a read-only MCP workflow before publishing release artifacts.
+- For preview.11, run `doctor` against the exact installed worker on V21 and V21.1. Verify the shared CLI/MCP catalog and runtime capability checks, automatic release selection, explicit selection by PID, and one reversible WinCCML screen edit on a disposable V21.1 project. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI workflow](VCI_OBJECT_WORKFLOW.md)
 - Record independent-machine acceptance without including private project, device, user, or machine identifiers.
 
 ## Release Artifacts
