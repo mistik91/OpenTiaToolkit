@@ -30,6 +30,10 @@ The MCP executable is produced by the `OpenTiaToolkit.MCP` project:
 
 If you switch to a Release build, replace `Debug` with `Release` in the snippets.
 
+## Portal Release Selection
+
+Builds with V21.1 support default to the highest installed V21-line release with the V21 compatibility API. Add `OPEN_TIA_PORTAL_VERSION` with the value `V21` or `V21.1` to the MCP server environment to pin a release. Restart the MCP host after changing its environment and check `doctor` in the client. The shared tool catalog stays stable while newer VCI operations check the Portal release at runtime. [Version support](../TIA_PORTAL_VERSION_SUPPORT.md#assembly-loading)
+
 ## Protocol Compatibility
 
 OpenTiaToolkit uses `ModelContextProtocol` 2.0.0 and newline-delimited JSON-RPC over stdio. Modern MCP `2026-07-28` clients use `server/discover` and the required protocol, client-info, and client-capabilities request metadata. Initialize-based clients remain supported for the `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05` revisions provided by the stable SDK.

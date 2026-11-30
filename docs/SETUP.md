@@ -1,31 +1,29 @@
 # Setup
 
-This guide covers a normal OpenTiaToolkit setup on Windows with TIA Portal V21.
+This guide covers OpenTiaToolkit on Windows. The current source supports TIA Portal V21 and the documented V21.1 workflows through the V21 Openness compatibility API. Check the release notes for the Portal versions covered by an installer. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build for V21.1](../README.md#build-from-source)
 
 ## Prerequisites
 
 - Windows
-- TIA Portal V21 with Openness enabled and the legitimate Siemens engineering licenses/components for your workflow
+- A supported TIA Portal release with Openness enabled and the Siemens engineering licenses and components for your workflow
 - .NET Framework 4.8 for the installed CLI, MCP host, and worker
 - Membership in the Siemens TIA Openness Windows group (sign out/in after changing it)
 - For source builds: the .NET SDK pinned by `global.json`, .NET Framework 4.8 targeting tools, and Git
 - Inno Setup 6, only when building the installer
 
-Installing the published build requires only the prerequisites above. Run `doctor` to check access and API readiness, and validate your licensed workflow on a disposable project. [Preview.10 validation and limits](RELEASE_NOTES_1.0.0-preview.10.md#validation-and-limits) · [Historical preview.8 acceptance](PREVIEW8_ACCEPTANCE.md)
+Run `doctor` to check access and API readiness, and validate your licensed workflow on a disposable project. [Portal version and validation](TIA_PORTAL_VERSION_SUPPORT.md)
 
-The default Siemens Openness reference path is:
+The build defaults to the V21 Openness reference path.
 
 ```text
 C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48
 ```
 
-Most users who installed TIA Portal in the default location do not need to change anything.
+For V21.1, point `TiaPortalPublicApiPath` at the installation's `PublicAPI\V21\net48` directory. [Build for V21.1](../README.md#build-from-source)
 
 ## Installed Product Setup
 
-For normal use, choose the intended preview version explicitly and download its Windows installer from the [GitHub releases page](https://github.com/mistik91/OpenTiaToolkit/releases).
-
-Download the preview.10 installer with `INSTALLER-SHA256SUMS.txt` and `UNSIGNED-NOTICE.txt`. Verify the installer hash, then run Setup with the worker registration task selected and approve Windows elevation when requested. [Preview.10 downloads](https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.10) · [Checksum verification](../README.md#install-a-preview)
+Choose a release that lists your Portal version. Download its Windows installer and `INSTALLER-SHA256SUMS.txt`, plus `UNSIGNED-NOTICE.txt` for an unsigned preview. Verify the installer hash, then run Setup with the worker registration task selected and approve Windows elevation when requested. [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases) · [Checksum verification](../README.md#install-a-preview)
 
 The installer places OpenTiaToolkit under:
 
@@ -51,6 +49,10 @@ Open a new terminal and check the installed identity before connecting:
 
 Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. `compile-software` is PLC-only; HMI and hardware compiler checks use normal TIA UI.
 
+### Select a Portal release
+
+Builds with V21.1 support default to the highest installed V21-line release with the V21 compatibility API. Set `OPEN_TIA_PORTAL_VERSION` to `V21` or `V21.1` in the CLI or MCP host environment to pin a release. In automatic mode, use `list-instances` and `connect-instance` with the PID to select an already-running instance. Disconnect before switching releases and use `doctor` to confirm the selected release and worker path. Review the open, retrieve and save rules before working across releases. [Version selection and project lifecycle](TIA_PORTAL_VERSION_SUPPORT.md#assembly-loading)
+
 ## Configure MCP Clients
 
 Ready-to-adapt snippets live in `docs/mcp-client-configs`.
@@ -71,7 +73,7 @@ See [INSTALL_AGENT_PLUGINS.md](INSTALL_AGENT_PLUGINS.md) for suggested prompts a
 
 The portable Agent Plugins 1.0 package lives in `plugins/opentia-toolkit-agent-plugin`. Compatible clients discover its skills from `skills/` and its stdio MCP definition from `mcp.json`. Its launcher uses `OPEN_TIA_MCP_EXE` when explicitly set, discovers an adjacent installed-product payload for default or custom installer locations, or falls back to this repo's Debug/Release MCP build output. It includes the top-level `opentia-toolkit-workflow` router plus specialized TIA interaction, Multiuser collaboration, HMI editing, Unified discrete-alarm engineering, hardware, PLC, library, trend logging, VCI, and repo development skills.
 
-The portable package does not replace product installation. TIA Portal V21, the MCP and isolated worker binaries, and Siemens Openness registration must already be installed before its MCP tools can run. Clients can still load and inspect the packaged skills when the local product is absent.
+The portable package requires a supported TIA Portal installation, the MCP and isolated worker binaries, and Siemens Openness registration to run its tools. Clients can still load and inspect the packaged skills when the local product is absent.
 
 The legacy Codex plugin remains in `plugins/opentia-toolkit` as a separate package so its `.codex-plugin` and `.mcp.json` files do not become non-portable files inside the Agent Plugins 1.0 package.
 
@@ -97,7 +99,7 @@ cd OpenTiaToolkit
 dotnet build OpenTiaToolkit.sln
 ```
 
-For a non-standard TIA Portal installation, pass `TiaPortalPublicApiPath`:
+Pass `TiaPortalPublicApiPath` for V21.1 or a non-standard installation path.
 
 ```powershell
 dotnet build OpenTiaToolkit.sln /p:TiaPortalPublicApiPath="D:\Siemens\Portal V21\PublicAPI\V21\net48"
@@ -113,7 +115,7 @@ Run PowerShell as Administrator:
 powershell -ExecutionPolicy Bypass -File .\scripts\Register-OpennessAllowList.ps1 -ExecutablePath .\src\OpenTiaToolkit.Worker.V21\bin\Debug\net48\OpenTiaToolkit.Worker.V21.exe
 ```
 
-Repeat this after rebuilding or signing the worker. Do not register the vendor-free CLI or MCP host.
+Pass `-PortalVersion 21.1` when using V21.1. Repeat registration after rebuilding or signing the worker.
 
 ## Run The Development CLI (contributors)
 

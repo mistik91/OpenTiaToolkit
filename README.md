@@ -2,11 +2,10 @@
   <img src="docs/assets/opentia-toolkit-logo.png" alt="OpenTiaToolkit" width="440">
 </p>
 
-<p align="center"><strong>Automate Siemens TIA Portal V21 engineering with a Windows CLI and MCP server.</strong></p>
+<p align="center"><strong>Siemens TIA Portal V21 and V21.1 engineering with a Windows CLI and MCP server.</strong></p>
 
 <p align="center">
-  <img alt="TIA Portal V21 only" src="https://img.shields.io/badge/TIA_Portal-V21_only-0078D4">
-  <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.10"><img alt="Unsigned preview.10" src="https://img.shields.io/badge/unsigned_preview-1.0.0--preview.10-orange"></a>
+  <a href="#tia-portal-v211-support"><img alt="TIA Portal V21 and scoped V21.1 compatibility" src="https://img.shields.io/badge/TIA_Portal-V21_%2F_V21.1-0078D4"></a>
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
 </p>
@@ -15,19 +14,24 @@ OpenTiaToolkit gives engineers and coding agents the same tools through CLI and 
 
 - **Inspect a project.** Discover TIA instances, PLC blocks, HMI screens, tags, and hardware.
 - **Change PLC code.** Plan source or block changes, inspect their impact, compile, and verify the resulting objects.
-- **Edit Unified HMI.** Patch screens, verify tag imports, and capture the Next Gen editor before and after a change.
+- **Edit Unified HMI.** Patch screens in place, verify tag imports, and capture the Next Gen editor.
 - **Configure hardware.** Compare TIA projects with AutomationML exports, review proposed additions, and apply them to supported configurations.
 
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.10">Download preview.10</a> · <a href="docs/RELEASE_NOTES_1.0.0-preview.10.md">Release notes</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases">Installer releases</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
 
-> [!IMPORTANT]
-> **1.0.0-preview.10 is an unsigned preview** for TIA Portal V21. It adds Unified HMI editor capture, verified WinCCML exchange, and AutomationML reconciliation. Verify the installer checksum, run `doctor`, and start write workflows on disposable project copies with independent backups. [Validation scope and limits](docs/RELEASE_NOTES_1.0.0-preview.10.md#validation-and-limits)
+## TIA Portal V21.1 support
+
+**V21.1 support is available from source** through the V21 Openness compatibility API. The unsigned `1.0.0-preview.11` installer is pending acceptance. [Build for V21.1](#build-from-source) · [Preview.11 candidate notes](docs/RELEASE_NOTES_1.0.0-preview.11.md)
+
+- **Edit Unified screens in version control.** Export, connect and synchronize Siemens WinCCML packages, including the screen YAML and its text, font and JavaScript files. Preview and verify changes in TIA, or refresh a mapped package from the project. [WinCCML editing guide](skills/hmi-unified-agent-editing/references/winccml-screens.md)
+- **Export and sync more project objects.** Use VCI packages for Unified tag tables, Unified library UDTs, Named Value Types and PLC user alarm text lists. The operation matrix lists the supported sync directions and limits for each kind. [VCI capability matrix](docs/VCI_OBJECT_WORKFLOW.md#choose-the-operation)
+- **Work with V21 and V21.1 side by side.** The toolkit defaults to the highest installed release with the V21 compatibility API. Select a running instance by PID or pin a release with `OPEN_TIA_PORTAL_VERSION`. Open V21 projects without migration, and use Save As when you need a V21.1 copy. [Release selection and project lifecycle](docs/TIA_PORTAL_VERSION_SUPPORT.md#assembly-loading)
 
 ## Quick start
 
 ### Requirements
 
-- Windows with .NET Framework 4.8 and Siemens TIA Portal V21 with Openness enabled.
+- Windows with .NET Framework 4.8 and a supported TIA Portal release with Openness enabled. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md)
 - Membership in the **Siemens TIA Openness** Windows group; sign out and back in after changing membership.
 - Administrator access to install under Program Files and register the exact V21 worker with Siemens Openness.
 - The Siemens engineering licenses required by the workflow; see the [support matrix](#compatibility).
@@ -35,14 +39,14 @@ OpenTiaToolkit gives engineers and coding agents the same tools through CLI and 
 
 ### Install a preview
 
-Get `OpenTiaToolkit-1.0.0-preview.10-Setup.exe`, `INSTALLER-SHA256SUMS.txt`, and `UNSIGNED-NOTICE.txt` from the preview.10 release. Use the explicit version link to find the prerelease. [Preview.10 downloads](https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.10)
+Choose a release whose notes list your TIA Portal version. Download its Setup executable and `INSTALLER-SHA256SUMS.txt` into the same folder. Unsigned previews also include `UNSIGNED-NOTICE.txt`. [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases)
 
 Verify the installer before running it:
 
 ```powershell
-$expected = (Get-Content .\INSTALLER-SHA256SUMS.txt).Split()[0]
-$actual = (Get-FileHash .\OpenTiaToolkit-1.0.0-preview.10-Setup.exe -Algorithm SHA256).Hash
-if ($actual.ToLowerInvariant() -ne $expected.ToLowerInvariant()) { throw "Installer checksum mismatch" }
+$expected, $installer = ((Get-Content .\INSTALLER-SHA256SUMS.txt -Raw).Trim() -split '\s+', 2)
+$actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'Installer checksum mismatch' }
 ```
 
 Run Setup and keep **Register the isolated OpenTiaToolkit V21 worker with Siemens Openness** selected. Open a new terminal:
@@ -115,14 +119,15 @@ For visual HMI work, start a capture-ready TIA session, open the intended screen
 
 | Component | Scope |
 |---|---|
-| TIA Portal | V21 only; scoped installed tests cover Update 2 Hotfix 1 and Update 3. The retained binary benchmark is Update 2; run `doctor` after updates or hotfixes |
-| Older/newer TIA majors | V20 and earlier, V22 and later are unsupported |
+| TIA Portal V21 | Supported release line. Scoped installed tests cover Update 2 Hotfix 1 and Update 3. The binary benchmark remains Update 2. |
+| TIA Portal V21.1 | Scoped validation of release routing, project lifecycle and VCI object workflows through the V21 Openness API. [V21.1 validation](docs/TIA_PORTAL_VERSION_SUPPORT.md#v211-compatibility-validation) |
+| Other TIA majors | The worker runs on the V21 release line. Siemens Openness can migrate eligible older project and archive formats. |
 | PLC engineering | The required STEP 7 edition/license and target capabilities must be available; doctor does not verify licensing |
 | HMI | WinCC Unified engineering. Editor capture requires a visible Next Gen editor session. Licenses and culture configuration depend on the workflow |
 | Simulation | PLCSIM Advanced is optional and required for simulator download/behavior workflows; physical PLC downloads are outside those guarded workflows |
 | Drives and collaboration | Appropriate Startdrive and Multiuser/Project Server components and licenses are required |
 
-Validation is specific to documented targets and workflows. Update 3 PLC acceptance does not qualify its changed Unified binary for HMI editing. A healthy `doctor` with compatible API/hash warnings does not prove licensing readiness or live engineering behavior. See [qualification and known limitations](docs/PREVIEW8_ACCEPTANCE.md), [version support](docs/TIA_PORTAL_VERSION_SUPPORT.md), and [API compatibility](docs/API_COMPATIBILITY.md).
+Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP expose the same tool catalog on both releases. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
 
 ## Architecture and safety
 
@@ -133,7 +138,7 @@ flowchart LR
     CLI --> APP[Validation and mutation policy]
     MCP --> APP
     APP -->|Versioned IPC| W[Isolated V21 worker]
-    W --> TIA[TIA Portal V21]
+    W --> TIA["TIA Portal V21 / V21.1"]
 ```
 
 CLI and MCP stay vendor-free. A version-specific worker owns Siemens objects and serializes requests. Central mutation policy requires confirmation; supported previews and transaction checks constrain changes. Results preserve blocked, partial, rollback, and transport outcomes. Audit records redact secrets and apply tokens, and MCP file access is constrained by allowed roots and size/overwrite policy.
@@ -142,23 +147,32 @@ Blueprint tokens are short-lived, single-use, and bound to desired state and pro
 
 ## Build from source
 
-Install the .NET SDK selected by [global.json](global.json), the .NET Framework 4.8 targeting tools, and TIA Portal V21 PublicAPI. Then:
+Install the .NET SDK selected by [global.json](global.json), the .NET Framework 4.8 targeting tools, and the Siemens V21 PublicAPI. For a default V21.1 installation, build against its V21 compatibility directory.
 
 ```powershell
 git clone https://github.com/mistik91/OpenTiaToolkit.git
 cd OpenTiaToolkit
 dotnet restore .\OpenTiaToolkit.sln --locked-mode
-dotnet build .\OpenTiaToolkit.sln -c Release --no-restore
+$api = Join-Path $env:ProgramFiles 'Siemens\Automation\Portal V21.1\PublicAPI\V21\net48'
+dotnet build .\OpenTiaToolkit.sln -c Release --no-restore "-p:TiaPortalPublicApiPath=$api"
 ```
 
-The default Siemens reference path is `C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48`. After rebuilding, register the exact worker from an elevated PowerShell session:
+For a default V21 installation, omit the `TiaPortalPublicApiPath` override. Register the rebuilt worker in an elevated PowerShell session with `-PortalVersion 21.1` for V21.1 or `-PortalVersion 21.0` for V21.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Register-OpennessAllowList.ps1 `
-  -ExecutablePath .\src\OpenTiaToolkit.Worker.V21\bin\Release\net48\OpenTiaToolkit.Worker.V21.exe
+  -ExecutablePath .\src\OpenTiaToolkit.Worker.V21\bin\Release\net48\OpenTiaToolkit.Worker.V21.exe `
+  -PortalVersion 21.1
 ```
 
-See [contribution guidance](CONTRIBUTING.md), [developer setup](docs/DEV_GUIDE.md), and the [release checklist](docs/RELEASE_CHECKLIST.md). Hosted CI covers vendor-free hosts and architecture; licensed validation is run separately on reviewed release commits.
+Point your shell at the rebuilt worker and verify the selected Portal before connecting to a project.
+
+```powershell
+$env:OPEN_TIA_WORKER_V21_EXE = (Resolve-Path .\src\OpenTiaToolkit.Worker.V21\bin\Release\net48\OpenTiaToolkit.Worker.V21.exe).Path
+.\src\OpenTiaToolkit.CLI\bin\Release\net48\OpenTiaToolkit.CLI.exe doctor
+```
+
+For development MCP setup and other install layouts, see the [setup guide](docs/SETUP.md) and [contribution guidance](CONTRIBUTING.md).
 
 ## Documentation and support
 
@@ -167,8 +181,8 @@ See [contribution guidance](CONTRIBUTING.md), [developer setup](docs/DEV_GUIDE.m
 | [Setup](docs/SETUP.md) | [PLC/CLI workflows](docs/CLI_USAGE.md) |
 | [Agent plugins](docs/INSTALL_AGENT_PLUGINS.md) | [Hardware automation](docs/HARDWARE_AUTOMATION.md) |
 | [MCP client configs](docs/mcp-client-configs/README.md) | [Blueprints](docs/BLUEPRINTS.md) |
-| [Preview.10 release notes](docs/RELEASE_NOTES_1.0.0-preview.10.md) and [preview.9 release notes](docs/RELEASE_NOTES_1.0.0-preview.9.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
-| [Historical preview.8 qualification](docs/PREVIEW8_ACCEPTANCE.md) | [AutomationML configuration](docs/AUTOMATIONML.md) |
+| [Preview.11 candidate notes](docs/RELEASE_NOTES_1.0.0-preview.11.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
+| [Release history](CHANGELOG.md) | [AutomationML configuration](docs/AUTOMATIONML.md) |
 | [Report a bug](https://github.com/mistik91/OpenTiaToolkit/issues/new/choose) | [Supply chain](docs/SUPPLY_CHAIN.md) |
 
 Report security issues through the private route in [SECURITY.md](SECURITY.md). Avoid sharing proprietary projects, credentials, or Siemens binaries in issue reports.

@@ -26,6 +26,10 @@ Single-command invocations are stateless. Each `OpenTiaToolkit.CLI.exe <command>
 
 Run multi-step workflows in one interactive CLI session, use `--script <file>` for shell/CI automation, or use the MCP server for stateful agent automation. Command examples in the reference show command syntax; dependent commands must be entered in the same session or script process.
 
+### Portal Release Selection
+
+Builds with V21.1 support use the highest installed release with the V21 compatibility API by default. Run `doctor --format json` to identify the selected release. Set `OPEN_TIA_PORTAL_VERSION` before starting the CLI to pin `V21` or `V21.1`. In an automatic session, `list-instances` and `connect-instance` let you select a running instance by PID. [Version selection and project lifecycle](TIA_PORTAL_VERSION_SUPPORT.md#assembly-loading)
+
 ### Script Mode
 
 Script mode executes REPL-shaped commands from a file in one process, so state persists for the duration of the script without the interactive banner or `tia>` prompt. Use `--script -` to read commands from stdin.
@@ -2837,7 +2841,7 @@ Fatal error: Cannot load Siemens.Engineering assembly
 ```
 
 **Solution**:
-- Ensure TIA Portal V21 is installed
+- Ensure a supported TIA Portal release with the V21 Openness compatibility API is installed. [Version support](TIA_PORTAL_VERSION_SUPPORT.md)
 - The Siemens resolver package handles assembly loading
 - Set `OPEN_TIA_PORTAL_ROOT` to the TIA Portal installation root for a non-standard runtime installation (`TiaPortalLocation` remains a compatibility alias)
 
