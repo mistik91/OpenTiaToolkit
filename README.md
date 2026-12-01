@@ -21,9 +21,10 @@ OpenTiaToolkit gives engineers and coding agents the same tools through CLI and 
 
 ## TIA Portal V21.1 support
 
-**V21.1 support is available from source** through the V21 Openness compatibility API. The unsigned `1.0.0-preview.11` installer is pending acceptance. [Build for V21.1](#build-from-source) · [Preview.11 candidate notes](docs/RELEASE_NOTES_1.0.0-preview.11.md)
+**V21.1 support is available from source.** The V21 compatibility worker supports the existing workflows, and the optional native V21.1 worker enables standalone WinCCML screen exchange. The unsigned `1.0.0-preview.11` installer is pending acceptance. [Build for V21.1](#build-from-source) · [Preview.11 candidate notes](docs/RELEASE_NOTES_1.0.0-preview.11.md)
 
 - **Edit Unified screens in version control.** Export, connect and synchronize Siemens WinCCML packages, including the screen YAML and its text, font and JavaScript files. Preview and verify changes in TIA, or refresh a mapped package from the project. [WinCCML editing guide](skills/hmi-unified-agent-editing/references/winccml-screens.md)
+- **Transfer a standalone Unified screen.** Build with the optional native V21.1 worker to export a portable WinCCML package or create a new screen from it. [Standalone screen exchange](docs/WINCCML_SCREEN_EXCHANGE.md)
 - **Export and sync more project objects.** Use VCI packages for Unified tag tables, Unified library UDTs, Named Value Types and PLC user alarm text lists. The operation matrix lists the supported sync directions and limits for each kind. [VCI capability matrix](docs/VCI_OBJECT_WORKFLOW.md#choose-the-operation)
 - **Work with V21 and V21.1 side by side.** The toolkit defaults to the highest installed release with the V21 compatibility API. Select a running instance by PID or pin a release with `OPEN_TIA_PORTAL_VERSION`. Open V21 projects without migration, and use Save As when you need a V21.1 copy. [Release selection and project lifecycle](docs/TIA_PORTAL_VERSION_SUPPORT.md#assembly-loading)
 
@@ -173,6 +174,8 @@ $env:OPEN_TIA_WORKER_V21_EXE = (Resolve-Path .\src\OpenTiaToolkit.Worker.V21\bin
 ```
 
 For development MCP setup and other install layouts, see the [setup guide](docs/SETUP.md) and [contribution guidance](CONTRIBUTING.md).
+
+For standalone WinCCML screen exchange, follow the [native V21.1 build and setup](docs/WINCCML_SCREEN_EXCHANGE.md#select-the-native-worker).
 
 ## Documentation and support
 

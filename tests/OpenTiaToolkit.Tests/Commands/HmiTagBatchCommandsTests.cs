@@ -67,7 +67,7 @@ public class HmiTagBatchCommandsTests
     [TestMethod]
     public void Verifier_AcceptsWinCcMlTimeOnlyWhenBothNativeTypesMatch()
     {
-        var input = WinCcMl.Replace("DataType: Bool\n    AccessMode", "DataType: LTime\n    AccessMode")
+        var input = WinCcMl.Replace("\r\n", "\n").Replace("DataType: Bool\n    AccessMode", "DataType: LTime\n    AccessMode")
             .Replace("S7PTransBitType", "S7PTransTimeType");
         var expected = HmiTagBatchInput.ReadWinCcMl(input)[1];
         var readback = new object[]

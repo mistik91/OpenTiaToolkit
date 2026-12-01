@@ -74,7 +74,7 @@ internal sealed class ApiSelfDescriptionService
             .Select(item => item.Name + "|" + item.Version + "|" + item.PublicSurfaceSha256)));
         return new ApiSelfDescription
         {
-            TiaVersion = "V21",
+            TiaVersion = TiaPortalAssemblyResolver.ApiRelease,
             CapturedAtUtc = DateTimeOffset.UtcNow,
             Assemblies = surfaces,
             FeatureProbes = probes,
@@ -118,7 +118,7 @@ internal sealed class ApiSelfDescriptionService
         };
     }
 
-    public static string DefaultBaselinePath() => Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "compatibility", "tia-v21.api.json");
+    public static string DefaultBaselinePath() => Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "compatibility", TiaPortalAssemblyResolver.ProfileName + ".api.json");
 
     private static ApiMigrationDifference Difference(string path, string? baseline, string? current, string severity) =>
         new ApiMigrationDifference { Path = path, Baseline = baseline, Current = current, Severity = severity };

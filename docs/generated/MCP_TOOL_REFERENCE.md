@@ -72,6 +72,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `export-block-as-source` | PLC | `plc-name`, `block-name`, `output-path` | Exports a PLC block as an external source file when supported |
 | `export-blocks-as-docs` | PLC | `plc-name`, `export-path`, `filter-regex` | Recursively exports matching PLC blocks as SIMATIC SD documents (.s7dcl + .s7res) |
 | `export-hmi-json` | Unified HMI | `hmi-name`, `output-path`, `screens`, `item-names`, `properties` | Exports the supported Unified HMI surface to JSON |
+| `export-hmi-screen-winccml` | Unified HMI | `hmi-name`, `screen-path`, `output-path` | Exports one Unified screen and its WinCCML companions using the native V21.1 API |
 | `export-hmi-tags` | Unified HMI | `hmi-name`, `table-path`, `output-path`, `overwrite` | Exports one Unified HMI tag table as native WinCCML |
 | `export-plc` | PLC | `plc-name`, `export-path` | Exports all PLC blocks to XML files |
 | `export-tags` | PLC | `plc-name`, `culture`, `output-path` | Exports PLC tags from all tag tables |
@@ -129,6 +130,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `import-blocks` | PLC | `plc-name`, `import-directory`, `filter-regex`, `group-path`, `confirm` | Imports multiple blocks from XML files in a directory |
 | `import-blocks-from-docs` | PLC | `plc-name`, `import-directory`, `filter-regex`, `group-path`, `import-option`, `confirm` | Imports multiple blocks from SIMATIC SD documents (.s7dcl/.s7res) |
 | `import-hmi-json` | Unified HMI | `hmi-name`, `input-path`, `dry-run`, `apply`, `confirm`, `fail-on-warning`, `require-clean-preflight`, `backup`, `backup-path`, `screens`, `item-names`, `properties` | Preflights or imports a Unified HMI JSON export or patch |
+| `import-hmi-screen-winccml` | Unified HMI | `hmi-name`, `input-path`, `target-screen-path`, `dry-run`, `preview-sha256`, `confirm` | Previews or creates and verifies one new Unified screen from a native WinCCML package |
 | `import-hmi-tags` | Unified HMI | `hmi-name`, `table-path`, `dry-run`, `confirm`, `input-path`, `overwrite` | Imports and verifies simple Unified HMI tags from a WinCCML .hmi.yml file |
 | `import-source` | PLC | `plc-name`, `source-path`, `dry-run`, `confirm` | Imports a PLC external source file when supported |
 | `import-texts` | Project Texts | `input-path`, `update-source-language`, `dry-run`, `confirm` | Imports project texts from a Siemens project text workbook |

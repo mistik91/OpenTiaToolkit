@@ -5,6 +5,7 @@ param(
     [string]$InstallScript = '.\installer\OpenTiaToolkit.iss',
     [string]$Version,
     [switch]$SkipBuild,
+    [switch]$IncludeNativeV211,
     [switch]$SkipSkillSyncCheck,
     [switch]$StageOnly,
     [string]$SigningCertificateThumbprint = $env:OPEN_TIA_SIGNING_CERT_THUMBPRINT,
@@ -112,6 +113,8 @@ $workerProject = Join-Path $repoRoot 'src\OpenTiaToolkit.Worker.V21\OpenTiaToolk
 $mcpBin = Join-Path $repoRoot "src\OpenTiaToolkit.MCP\bin\$Configuration\net48"
 $cliBin = Join-Path $repoRoot "src\OpenTiaToolkit.CLI\bin\$Configuration\net48"
 $workerBin = Join-Path $repoRoot "src\OpenTiaToolkit.Worker.V21\bin\$Configuration\net48"
+$nativeArtifacts = Join-Path $repoRoot 'artifacts\native-worker'
+$nativeBin = Join-Path $nativeArtifacts ('bin\OpenTiaToolkit.Worker.V21\' + $Configuration.ToLowerInvariant())
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
     [xml]$props = Get-Content -LiteralPath (Join-Path $repoRoot 'Directory.Build.props')
@@ -134,6 +137,11 @@ if (-not $SkipBuild) {
     dotnet build $mcpProject -c $Configuration
     dotnet build $cliProject -c $Configuration
     dotnet build $workerProject -c $Configuration
+    if ($LASTEXITCODE -ne 0) { throw 'V21 worker build failed.' }
+    if ($IncludeNativeV211) {
+        dotnet build $workerProject -c $Configuration --artifacts-path $nativeArtifacts -p:OpenTiaNativeV211=true -p:RestoreLockedMode=true
+        if ($LASTEXITCODE -ne 0) { throw 'Native V21.1 worker build failed.' }
+    }
 }
 
 $mcpExe = Join-Path $mcpBin 'OpenTiaToolkit.MCP.exe'
@@ -154,6 +162,13 @@ if (-not (Test-Path -LiteralPath $workerExe -PathType Leaf)) {
 Assert-ProductVersion -ExecutablePath $mcpExe -ExpectedVersion $Version
 Assert-ProductVersion -ExecutablePath $cliExe -ExpectedVersion $Version
 Assert-ProductVersion -ExecutablePath $workerExe -ExpectedVersion $Version
+if ($IncludeNativeV211) {
+    $nativeExe = Join-Path $nativeBin 'OpenTiaToolkit.Worker.V211.exe'
+    if (-not (Test-Path -LiteralPath $nativeExe -PathType Leaf)) {
+        throw "The native V21.1 worker was not found at '$nativeExe'. Build it first or omit -SkipBuild."
+    }
+    Assert-ProductVersion -ExecutablePath $nativeExe -ExpectedVersion $Version
+}
 
 if (Test-Path -LiteralPath $stageRoot) {
     Remove-Item -LiteralPath $stageRoot -Recurse -Force
@@ -166,6 +181,9 @@ $workerStageRoot = Join-Path $stageRoot 'worker-v21'
 Copy-BuildOutput -Source $mcpBin -Destination $mcpStageRoot
 Copy-BuildOutput -Source $cliBin -Destination $cliStageRoot
 Copy-BuildOutput -Source $workerBin -Destination $workerStageRoot
+if ($IncludeNativeV211) {
+    Copy-BuildOutput -Source $nativeBin -Destination (Join-Path $stageRoot 'worker-v211')
+}
 
 Copy-Directory -Source (Join-Path $repoRoot 'plugins') -Destination (Join-Path $stageRoot 'plugins')
 Copy-Directory -Source (Join-Path $repoRoot 'skills') -Destination (Join-Path $stageRoot 'skills')
@@ -225,6 +243,15 @@ $manifest = [ordered]@{
     SchemaDirectory = 'C:\Program Files\OpenTiaToolkit\schemas'
     CompatibilityDirectory = 'C:\Program Files\OpenTiaToolkit\compatibility'
     ExampleDirectory = 'C:\Program Files\OpenTiaToolkit\examples'
+}
+
+if ($IncludeNativeV211) {
+    $manifest.WorkerPackages += [ordered]@{
+        WorkerId = 'opentia-worker-v211'
+        TiaVersions = @('V21.1')
+        Executable = 'C:\Program Files\OpenTiaToolkit\worker-v211\OpenTiaToolkit.Worker.V211.exe'
+        Manifest = 'C:\Program Files\OpenTiaToolkit\worker-v211\worker-manifest.json'
+    }
 }
 
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stageRoot 'install-manifest.json') -Encoding UTF8

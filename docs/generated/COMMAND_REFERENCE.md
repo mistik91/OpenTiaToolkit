@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **197**
+Commands: **199**
 
 ## Devices
 
@@ -1684,6 +1684,16 @@ Exports the supported Unified HMI surface to JSON
 | `item-names` | String | no |  | Optional comma-separated item names |
 | `properties` | String | no |  | Optional comma-separated property paths |
 
+### export-hmi-screen-winccml
+
+Exports one Unified screen and its WinCCML companions using the native V21.1 API
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `hmi-name` | String | yes |  | Exact Unified HMI software name |
+| `screen-path` | String | yes |  | Screen name or path through its groups |
+| `output-path` | Path | yes |  | New destination directory for the complete package |
+
 ### export-hmi-tags
 
 Exports one Unified HMI tag table as native WinCCML
@@ -1778,6 +1788,19 @@ Preflights or imports a Unified HMI JSON export or patch
 | `screens` | String | no |  | Optional comma-separated screen paths |
 | `item-names` | String | no |  | Optional comma-separated item names |
 | `properties` | String | no |  | Optional comma-separated property paths |
+
+### import-hmi-screen-winccml
+
+Previews or creates and verifies one new Unified screen from a native WinCCML package
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `hmi-name` | String | yes |  | Exact Unified HMI software name |
+| `input-path` | Path | yes |  | Primary .screen.hmi.yml file beside its companions |
+| `target-screen-path` | String | yes |  | Existing group path and the exact screen name declared in the YAML |
+| `dry-run` | Boolean | no | True | Review the package and target without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize creation after reviewing the dry run |
 
 ### import-hmi-tags
 

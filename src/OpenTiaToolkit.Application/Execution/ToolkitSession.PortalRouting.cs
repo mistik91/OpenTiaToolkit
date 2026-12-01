@@ -52,7 +52,7 @@ public sealed partial class ToolkitSession
             return RouteFailure(invocation, ErrorCode.Conflict, "Disconnect the current Portal session before switching releases.");
 
         ToolkitSession replacement;
-        try { replacement = await StartWorkerAsync(_workerPath, _auditPath, target.Root, cancellationToken).ConfigureAwait(false); }
+        try { replacement = await StartWorkerAsync(WorkerPackageResolver.SelectForPortal(_workerPath, target), _auditPath, target.Root, cancellationToken).ConfigureAwait(false); }
         catch (Exception ex) when (!(ex is OperationCanceledException))
         {
             return RouteFailure(invocation, ErrorCode.WorkerUnavailable, $"Could not start a worker for {target.Release}: {ex.Message}");
@@ -93,7 +93,7 @@ public sealed partial class ToolkitSession
 
             try
             {
-                using var candidate = await StartWorkerAsync(_workerPath, _auditPath, installation.Root, cancellationToken).ConfigureAwait(false);
+                using var candidate = await StartWorkerAsync(WorkerPackageResolver.SelectForPortal(_workerPath, installation), _auditPath, installation.Root, cancellationToken).ConfigureAwait(false);
                 var listed = await ExecuteProvisionalAsync(candidate, invocation, cancellationToken).ConfigureAwait(false);
                 if (listed.Success) AddInstances(listed, instances);
                 else result.Warnings = result.Warnings.Concat(new[] { $"{installation.Release}: {listed.Message}" }).ToArray();

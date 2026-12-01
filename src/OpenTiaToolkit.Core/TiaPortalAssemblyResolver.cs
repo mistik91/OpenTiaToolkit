@@ -10,6 +10,20 @@ namespace OpenTiaToolkit.Core
     public static class TiaPortalAssemblyResolver
     {
         private const string BaseAssembly = "Siemens.Engineering.Base.dll";
+#if OPENTIA_NATIVE_V211
+        internal const string ApiRelease = "V21.1";
+        internal const string ProfileName = "tia-v211";
+        private const string RegisteredApiVersion = "21.1.0.0";
+        private static readonly string[] RegisteredPortalVersions = { "21.1" };
+#else
+        internal const string ApiRelease = "V21";
+        internal const string ProfileName = "tia-v21";
+        private const string RegisteredApiVersion = "21.0.0.0";
+        private static readonly string[] RegisteredPortalVersions = { "21.0", "21.1" };
+#endif
+
+        internal static bool SupportsNativeScreenExchange =>
+            ApiRelease == "V21.1" && GetPortalRelease() == new Version(21, 1);
         private static readonly Lazy<string?> PortalRoot = new Lazy<string?>(FindTiaPortalRoot);
         private static readonly object SyncRoot = new object();
         private static bool _isRegistered;
@@ -44,7 +58,7 @@ namespace OpenTiaToolkit.Core
             return root == null ? null : PublicApiDirectory(root);
         }
 
-        private static string PublicApiDirectory(string root) => Path.Combine(root, "PublicAPI", "V21", "net48");
+        private static string PublicApiDirectory(string root) => Path.Combine(root, "PublicAPI", ApiRelease, "net48");
 
         private static Assembly? OnAssemblyResolve(object? sender, ResolveEventArgs args)
         {
@@ -59,6 +73,9 @@ namespace OpenTiaToolkit.Core
                 if (root == null)
                     return null;
 
+#if OPENTIA_NATIVE_V211
+                string[] searchPaths = { PublicApiDirectory(root) };
+#else
                 string bin = Path.Combine(root, "Bin");
                 string[] searchPaths =
                 {
@@ -67,6 +84,7 @@ namespace OpenTiaToolkit.Core
                     Path.Combine(bin, "PublicAPI", "Client"),
                     bin
                 };
+#endif
 
                 foreach (string directory in searchPaths)
                 {
@@ -97,9 +115,7 @@ namespace OpenTiaToolkit.Core
                     return Path.GetFullPath(root);
             }
 
-            // Preserve V21 selection when both releases are installed. V21.1
-            // also ships the V21 API used by this worker.
-            foreach (string version in new[] { "21.0", "21.1" })
+            foreach (string version in RegisteredPortalVersions)
             {
                 string? registeredRoot = GetRegisteredPortalRoot(version);
                 if (registeredRoot != null)
@@ -126,7 +142,7 @@ namespace OpenTiaToolkit.Core
             try
             {
                 using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-                using var key = machine.OpenSubKey($@"SOFTWARE\Siemens\Automation\Openness\{version}\PublicAPI\21.0.0.0\net48");
+                using var key = machine.OpenSubKey($@"SOFTWARE\Siemens\Automation\Openness\{version}\PublicAPI\{RegisteredApiVersion}\net48");
                 string? basePath = key?.GetValue("Siemens.Engineering.Base") as string;
                 if (string.IsNullOrWhiteSpace(basePath) || !File.Exists(basePath))
                 {
@@ -138,7 +154,6 @@ namespace OpenTiaToolkit.Core
                         : null;
                 }
 
-                // Siemens registers the DLL inside <root>\PublicAPI\V21\net48.
                 DirectoryInfo? root = new FileInfo(basePath).Directory?.Parent?.Parent?.Parent;
                 return root != null && string.Equals(Path.Combine(PublicApiDirectory(root.FullName), BaseAssembly),
                     Path.GetFullPath(basePath), StringComparison.OrdinalIgnoreCase) ? root.FullName : null;

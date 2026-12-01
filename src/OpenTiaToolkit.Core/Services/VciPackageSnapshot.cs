@@ -24,14 +24,22 @@ internal sealed class VciPackageSnapshot
     private static readonly Regex EmptyScriptLines = new(
         @"(?:\r\n){2,}", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-    private readonly Dictionary<string, (string Bytes, string Content)> _files = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Length, string Bytes, string Content)> _files = new(StringComparer.OrdinalIgnoreCase);
     internal string Fingerprint => Digest(_files.Keys.OrderBy(name => name, StringComparer.Ordinal)
         .Select(name => new { Name = name, Sha256 = _files[name].Bytes }));
     internal YamlMappingNode? Alarm { get; private set; }
     internal IEnumerable<string> FileNames => _files.Keys;
+    internal YamlMappingNode? ScreenDefinition { get; private set; }
+    internal IReadOnlyList<VciPackageFile> Manifest => _files.OrderBy(file => file.Key, StringComparer.Ordinal)
+        .Select(file => new VciPackageFile
+        {
+            RelativePath = file.Key,
+            Bytes = file.Value.Length,
+            Sha256 = file.Value.Bytes
+        }).ToArray();
 
     internal static VciPackageSnapshot Read(DirectoryInfo directory, string stem, string kind, ICollection<FileStream>? heldFiles = null,
-        Action<string, bool>? requireFileAccess = null)
+        Action<string, bool>? requireFileAccess = null, Action<string, byte[]>? captureFile = null)
     {
         ValidatePackageSegment(stem);
         requireFileAccess?.Invoke(directory.FullName, false);
@@ -66,13 +74,18 @@ internal sealed class VciPackageSnapshot
                     if (kind == "plc-user-alarm-text-list")
                         result.Alarm = yaml as YamlMappingNode ?? throw new InvalidOperationException("The alarm package must contain a YAML mapping.");
                     if (kind == "unified-screen" && string.Equals(file.Name, required, StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.ScreenDefinition = yaml as YamlMappingNode
+                            ?? throw new InvalidOperationException("The Unified screen package must contain a YAML mapping.");
                         companions.UnionWith(RequiredScreenCompanions(new YamlDocument(yaml), stem));
+                    }
                 }
                 else if (kind == "unified-screen" && file.Name.EndsWith(".hmi.js", StringComparison.OrdinalIgnoreCase))
                 {
                     content = ScreenScriptContentHash(data, hash);
                 }
-                result._files.Add(file.Name, (hash, content));
+                result._files.Add(file.Name, (data.LongLength, hash, content));
+                captureFile?.Invoke(file.Name, data);
                 heldFiles?.Add(input);
             }
             finally
@@ -103,7 +116,7 @@ internal sealed class VciPackageSnapshot
                 WorkspaceSha256 = source.FileHash(name).Bytes
             }).ToArray();
 
-    private (string? Bytes, string? Content) FileHash(string name) => _files.TryGetValue(name, out var file) ? file : (null, null);
+    private (string? Bytes, string? Content) FileHash(string name) => _files.TryGetValue(name, out var file) ? (file.Bytes, file.Content) : (null, null);
 
     internal static string DefinitionSuffix(string kind) => kind switch
     {

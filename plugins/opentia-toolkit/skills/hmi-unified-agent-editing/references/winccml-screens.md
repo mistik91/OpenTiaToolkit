@@ -1,6 +1,17 @@
 # WinCCML screen editing
 
-Use this workflow for a Unified screen maintained as Siemens `.screen.hmi.yml` and its companion files. It requires TIA Portal V21.1 or a later supported V21-line release and a VCI mapping for the exact existing screen. Use `vci-sync-workflow` for the underlying package commands and file policy.
+Use the Siemens screen YAML and its companions together. Choose standalone transfer to export or create a screen. Choose mapped VCI sync when maintaining an existing screen through its workspace files.
+
+## Standalone screen transfer
+
+1. Confirm the native V21.1 worker in `doctor` and check `capabilities.winccmlScreenExchange`. Verify the exact project, HMI software name, and grouped screen path.
+2. Use `export-hmi-screen-winccml` with `hmi-name`, `screen-path`, and a new package directory as `output-path`. Keep the files listed with `primaryPath`.
+3. In the destination standalone project, preview `import-hmi-screen-winccml` with `hmi-name`, the primary YAML as `input-path`, and `target-screen-path`. Use an existing group or the HMI root. The path must end in the screen name declared in the YAML. Import creates a new screen.
+4. Review `ExistingScreens`, `MissingTags`, and `UnverifiedReferences`. When `CanApply` is true and creation is authorized, apply in the same connected session with the reviewed `preview-sha256`, `dry-run=false`, and `confirm=true`. Read back the exact created screen and review `RollbackVerified` on failure before retrying. Save separately after verification.
+
+## Mapped VCI screen editing
+
+Mapped editing requires TIA Portal V21.1 or a later supported V21-line release. Use `vci-sync-workflow` for the workspace and mapping commands and file policy.
 
 ## Start from a verified package
 

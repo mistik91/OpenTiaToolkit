@@ -65,5 +65,7 @@ public sealed class CommandFilePolicy
         string.Equals(command, "export-vci-object", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "connect-vci-object", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "sync-vci-object", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "export-hmi-screen-winccml", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "import-hmi-screen-winccml", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "apply-blueprint", StringComparison.OrdinalIgnoreCase);
 }

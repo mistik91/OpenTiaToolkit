@@ -1,0 +1,37 @@
+{
+  "profileVersion": "1.0",
+  "tiaPortal": "V21.1",
+  "validatedOn": "2026-11-30",
+  "assemblies": [
+    {
+      "name": "Siemens.Engineering.Base.dll",
+      "fileVersion": "2101.0.147.1",
+      "sha256": "fed50d0891ef30727ccc3d16649ce8dbb00c7bca17c4ec0da06baeac506c9bf0"
+    },
+    {
+      "name": "Siemens.Engineering.Startdrive.dll",
+      "fileVersion": "2101.0.2400.1",
+      "sha256": "b210c84a1e4d360e035be0a569f61621ce878907a9b34ef2460e6bf01ec53f87"
+    },
+    {
+      "name": "Siemens.Engineering.Safety.dll",
+      "fileVersion": "2101.0.147.1",
+      "sha256": "131e670072b426435f4c3d8c14ab9e72c92939e0796ec09376efbdba83b7ad63"
+    },
+    {
+      "name": "Siemens.Engineering.SafetyValidation.dll",
+      "fileVersion": "2101.0.147.1",
+      "sha256": "e880281042179091a158339ce032011c8c08750b4058cc5e3a3007fe3b7ff117"
+    },
+    {
+      "name": "Siemens.Engineering.Step7.dll",
+      "fileVersion": "2101.0.147.1",
+      "sha256": "bed96dd446e778c0d5f317ce31a0f5e2f9cc923165400d1b4e4d3b22ae6fc44b"
+    },
+    {
+      "name": "Siemens.Engineering.WinCCUnified.dll",
+      "fileVersion": "2101.0.147.1",
+      "sha256": "feda118a61debf395cdba6f284f798932da615674d39af73fc5e886e70c9286a"
+    }
+  ]
+}

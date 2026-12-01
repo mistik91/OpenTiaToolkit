@@ -1,6 +1,6 @@
 ---
 name: hmi-unified-agent-editing
-description: Edit Siemens TIA Portal Unified HMI screens and tag tables with OpenTiaToolkit. Covers targeted screen JSON patches, item lifecycle, events, dynamizations, V21.1 WinCCML screen packages in VCI, and verified tag batches and imports.
+description: Edit Siemens TIA Portal Unified HMI screens and tag tables with OpenTiaToolkit. Covers targeted screen JSON patches, item lifecycle, events, dynamizations, V21.1 standalone and mapped WinCCML screen packages, and verified tag batches and imports.
 ---
 
 # HMI Unified Agent Editing
@@ -12,6 +12,7 @@ Choose the route based on where the user wants to maintain the change.
 | User intent | Workflow |
 | --- | --- |
 | Inspect a screen or make a targeted edit in the open project | Use a scoped JSON snapshot and the JSON patch workflow below. Inspect supported properties, handlers, or bindings as needed. |
+| Transfer a screen or create a screen from a portable Siemens package | Use the native V21.1 worker and [standalone WinCCML exchange](references/winccml-screens.md#standalone-screen-transfer). |
 | Change a screen through its version-controlled Siemens files | Use the WinCCML package and VCI on V21.1 or a later supported V21-line release. Read [WinCCML screen editing](references/winccml-screens.md) before changing the package. |
 | Bring a mapped package up to date after a TIA edit | Use the reviewed VCI refresh in the same reference. Inspect any pending workspace edits before choosing a direction. |
 

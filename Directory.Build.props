@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
+    <TiaPortalPublicApiPath Condition="'$(OpenTiaNativeV211)' == 'true' and '$(TiaPortalPublicApiPath)' == ''">C:\Program Files\Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48</TiaPortalPublicApiPath>
+    <DefineConstants Condition="'$(OpenTiaNativeV211)' == 'true'">$(DefineConstants);OPENTIA_NATIVE_V211</DefineConstants>
     <!-- Default TIA Portal V21 PublicAPI path. Override with /p:TiaPortalPublicApiPath=... for non-standard installs. -->
     <TiaPortalPublicApiPath Condition="'$(TiaPortalPublicApiPath)' == ''">C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48</TiaPortalPublicApiPath>
     <LangVersion>12.0</LangVersion>
