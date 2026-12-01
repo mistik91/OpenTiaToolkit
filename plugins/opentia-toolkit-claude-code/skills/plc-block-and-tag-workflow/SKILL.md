@@ -1,6 +1,6 @@
 ---
 name: plc-block-and-tag-workflow
-description: Use for OpenTiaToolkit PLC workflows in Siemens TIA Portal, including PLC discovery, opening PLC software, software tree inspection, block/type/source import or export, PLC tag export and CSV updates, cross-reference impact checks, watch tables, technology objects, alarm text lists, compile, guarded PLCSIM Advanced download, online status, online compare, and tag/DB/UDT member rename dry-run/apply workflows.
+description: Use for OpenTiaToolkit PLC workflows in Siemens TIA Portal, including PLC discovery, opening PLC software, software tree inspection, block/type/source import or export, PLC tag validation, export and CSV updates, cross-reference impact checks, watch tables, technology objects, alarm text lists, compile, guarded PLCSIM Advanced download, online status, online compare, and tag/DB/UDT member rename dry-run/apply workflows.
 ---
 
 # PLC Block And Tag Workflow
@@ -97,6 +97,10 @@ Use `replace` when the intent is to delete and recreate a tag so stale PLC refer
 Over MCP, `modify-tags` reports operation-level progress and can be cancelled cooperatively between operations and before TIA write calls. For long batches, check `operation-status` before retrying and use `cancel-operation` when the user wants to stop.
 
 If safety program access is required, place a password supplied for this task in a process environment variable and pass only its name through `safety-password-env`. Do not place passwords in command arguments, files, logs, or retained configuration.
+
+## Native PLC tag validation
+
+For existing global PLC tags, check `data.validation.plcTags.available` in the `capabilities` response. When available, run `validate-plc-tags` with the exact PLC name or path from `list-plcs`. Supply `table-path` for a root or grouped table and `tag-name` for one tag. Read `data.summary.verdict`, the coverage counts, and both Siemens check states. If the result includes `data.artifact.outputPath`, read the findings from that report. Use this check after applying a tag batch when requested, then compile when the workflow needs PLC build verification.
 
 ## Rename Workflows
 

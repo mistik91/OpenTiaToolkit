@@ -63,7 +63,9 @@
     "plc-watch-tables": true,
     "plc-technology-objects": true,
     "plc-alarm-text-lists": true,
-    "unified-discrete-alarm-write": true
+    "unified-discrete-alarm-write": true,
+    "project-validation": true,
+    "plc-tag-validation": true
   },
   "AggregateSurfaceSha256": "1f8314e11696232ab7d48e412e8e568e2c949da6e096817ca3a48692ad10e8fe"
 }

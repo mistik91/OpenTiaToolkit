@@ -70,6 +70,14 @@ internal sealed class ApiSelfDescriptionService
             pair => pair.Value.Any(typeName => assemblies.Any(assembly => assembly.GetType(typeName, false, false) != null)),
             StringComparer.OrdinalIgnoreCase);
         probes["unified-discrete-alarm-write"] = HasUnifiedDiscreteAlarmWriteSurface(assemblies);
+        Type? projectValidation = assemblies.Select(assembly => assembly.GetType("Siemens.Engineering.ValidateAndRepairService")).FirstOrDefault(type => type != null);
+        Type? plcTag = assemblies.Select(assembly => assembly.GetType("Siemens.Engineering.SW.Tags.PlcTag")).FirstOrDefault(type => type != null);
+        probes["project-validation"] = projectValidation?.GetMethods().Any(method => method.Name == "ValidateAndRepair" &&
+            method.ReturnType.FullName == "Siemens.Engineering.ValidateAndRepairResult" &&
+            method.GetParameters().Select(parameter => parameter.ParameterType.FullName).SequenceEqual(
+                new[] { "Siemens.Engineering.ValidateAndRepairMode", "Siemens.Engineering.ProjectSaveMode" })) == true;
+        probes["plc-tag-validation"] = new[] { "IsDataTypeValid", "IsLogicalAddressValid" }.All(name =>
+            plcTag?.GetMethod(name, Type.EmptyTypes)?.ReturnType.FullName == "Siemens.Engineering.SW.Tags.PlcTagValidationInfo");
         string aggregate = Sha256(string.Join("\n", surfaces.OrderBy(item => item.Name, StringComparer.Ordinal)
             .Select(item => item.Name + "|" + item.Version + "|" + item.PublicSurfaceSha256)));
         return new ApiSelfDescription

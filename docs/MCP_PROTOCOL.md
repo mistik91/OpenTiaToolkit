@@ -38,6 +38,8 @@ For `apply-unified-discrete-alarms`, `operation-status` includes `data.Transacti
 
 For Unified HMI tag tables, `export-hmi-tags` reports the file actually written and its WinCCML compatibility. `import-hmi-tags` reports command success only after the transaction verifies every requested tag. A false-success Siemens import with an unresolved PLC binding produces a failed tool result. Use the [WinCCML workflow and file policy guidance](CLI_USAGE.md#unified-hmi-tag-tables-and-winccml).
 
+For native V21.1 project and PLC tag validation, MCP `success` reports whether the check completed. Inspect `data.verdict` for project integrity and `data.summary.verdict` for PLC tags, including when a tag report is written to a JSON artifact. [Project and PLC tag validation](PROJECT_AND_PLC_TAG_VALIDATION.md)
+
 ## Validation
 
 Build the Release hosts, then exercise the exact binaries:

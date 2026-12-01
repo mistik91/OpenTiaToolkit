@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 199,
+  "commandCount": 201,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -7650,6 +7650,66 @@
           "required": true,
           "defaultValue": null,
           "description": "Block/file name without extension"
+        }
+      ]
+    },
+    {
+      "name": "validate-plc-tags",
+      "description": "Checks existing PLC tag data types and logical addresses using the native V21.1 API",
+      "category": "PLC",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact name or full path returned by list-plcs"
+        },
+        {
+          "name": "table-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional exact table path such as Line1/Inputs"
+        },
+        {
+          "name": "tag-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional exact tag name"
+        },
+        {
+          "name": "expected-project-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional exact path of the selected project"
+        },
+        {
+          "name": "output-path",
+          "type": "Path",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional output JSON file for the validation report"
+        }
+      ]
+    },
+    {
+      "name": "validate-project",
+      "description": "Runs the native V21.1 project integrity check in validation-only mode",
+      "category": "Portal",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "expected-project-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional exact path of the selected project"
         }
       ]
     },

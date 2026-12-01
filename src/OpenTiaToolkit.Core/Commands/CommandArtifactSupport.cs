@@ -26,6 +26,8 @@ namespace OpenTiaToolkit.Core.Commands
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
+        internal static JsonElement SerializeJson(object data) => JsonSerializer.SerializeToElement(data, JsonOptions);
+
         public static int EstimateCommandResultBytes(object? data, string message)
         {
             var resultObj = new

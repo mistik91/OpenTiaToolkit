@@ -158,6 +158,8 @@ Check `portalRoot` and `portalFileVersion` to identify the selected Portal binar
 
 The native worker loads the `21.1.0.0` Openness assemblies from `PublicAPI\V21.1\net48`. A product staged with `-IncludeNativeV211` includes that worker. The compatibility worker handles V21 sessions and V21.1 sessions without the native worker or SDK. Use `doctor` to check the selected assembly and `capabilities` to check standalone screen exchange. Live native validation covered screen exchange and mapped VCI screen synchronization on WinCC Unified PC Runtime. [WinCCML screen exchange](WINCCML_SCREEN_EXCHANGE.md)
 
+For project integrity and existing PLC tag checks, use the native V21.1 worker and review the separate entries under `capabilities.validation`. [Project and PLC tag validation](PROJECT_AND_PLC_TAG_VALIDATION.md)
+
 ## Testing Guidance
 
 Integration tests are designed for a locally installed TIA environment and a real test project.
