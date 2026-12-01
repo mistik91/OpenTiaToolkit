@@ -36,7 +36,15 @@ public class UnifiedHmiDecompositionArchitectureTests
             .ToList();
 
         CollectionAssert.AreEquivalent(
-            new[] { "HmiJsonImportBoundaries.cs", "HmiScreenWinCcMlExchange.cs", "HmiTagBatchService.cs", "V21HmiDiscreteAlarmAccess.cs" },
+            new[]
+            {
+                "HmiJsonImportBoundaries.cs",
+                "HmiMasterCopies.cs",
+                "HmiParameterSets.Patch.cs",
+                "HmiScreenWinCcMlExchange.cs",
+                "HmiTagBatchService.cs",
+                "V21HmiDiscreteAlarmAccess.cs"
+            },
             owners);
     }
 

@@ -1,6 +1,6 @@
 ---
 name: library-workflow
-description: Use for OpenTiaToolkit Siemens TIA Portal library workflows, including opening/listing/closing global libraries, browsing project or global library master copies, listing library types and UDT versions, running library update checks, and safely reusing approved library assets before creating PLC blocks or types from scratch.
+description: Use for OpenTiaToolkit Siemens TIA Portal library workflows, including browsing and reusing project or global library master copies, capturing and placing V21.1 Unified HMI assets, listing type versions, and checking library updates.
 ---
 
 # Library Workflow
@@ -26,7 +26,7 @@ Keep this workflow read-first. Library commands can reveal company standards; mu
    - `list-library-types` for UDTs, faceplates, scripts, graphics, and other typed library assets.
    - `get-library-type-versions` for a selected type path, including nested paths such as `UDT/MyTIMER/T_MyVALVE`.
 5. Run `check-library-updates` before any update or harmonization workflow. Report outdated instances before mutating.
-6. Use `copy-from-master-copy` only after confirming the master copy is compatible with the target. Start with `dry-run=true`; apply only with `dry-run=false` and `confirm=true` after user approval.
+6. For PLC block groups, use `copy-from-master-copy` after matching the source and destination. For a Unified asset, follow [Unified master copies](#unified-master-copies).
 7. Verify with the narrowest read after any apply, and compile PLC software if PLC blocks or UDTs were imported or copied.
 
 ## Library Selection
@@ -64,6 +64,15 @@ copy-from-master-copy --library-scope=global --global-library="<name>" --master-
 For a copy into a PLC user group, verify the exact group and created identity with `get-software-tree`. Compile the newly copied PLC software before XML payload readback: TIA can reject XML export of a just-copied, not-yet-compiled block. Stop on compile errors; on success, use `export-block --block-name="<created leaf name>" --export-path="<xml path>"` for recursive XML readback and inspect its identity and implementation.
 
 Distinguish that compile prerequisite from lookup scope. Current flat `get-blocks`/`get-block-info` reads and the precheck in `export-block-as-source` inspect root blocks only, so a grouped block can be reported missing even after a successful copy. An XML export rejection before compilation does not prove grouped XML export is unsupported. Do not repeat the copy or pass a guessed group path as the block name; verify the tree and compile, then retry the same known leaf export if appropriate.
+
+## Unified master copies
+
+Check `capabilities.hmiMasterCopies.available` on the selected native V21.1 worker. Use `list-master-copies` for the library entry path and its top-level contents. Siemens sometimes reports an opaque type or a legacy WinCC type for a Unified asset. Check the exact destination and the native result before relying on the copy.
+
+- Use `create-hmi-master-copy` for capture and `copy-hmi-from-master-copy` to place the object in an exact engineering collection. A tag needs its table path and a script function needs its module name.
+- Use `copy-library-master-copy` to transfer an entry between libraries. Open a user global destination in write mode and save it explicitly in TIA when requested.
+- Start with dry-run. Verify the exact source, object kind, and destination. Apply only when `review.canApply` is true, using `dry-run=false`, `confirm=true`, and the `preview-sha256` from the same session.
+- For recipe types, verify the instance binding and restore required engineering presets with the [Unified recipe workflow](../hmi-unified-agent-editing/references/master-copies-and-recipes.md).
 
 ## UDT And Type Workflows
 

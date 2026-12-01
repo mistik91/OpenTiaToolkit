@@ -22,6 +22,13 @@ public sealed class LibraryMasterCopyInfo
     public string? Author { get; set; }
     public DateTime? CreationDate { get; set; }
     public string? ObjectType { get; set; }
+    public IReadOnlyList<LibraryMasterCopyContent> Contents { get; set; } = Array.Empty<LibraryMasterCopyContent>();
+}
+
+public sealed class LibraryMasterCopyContent
+{
+    public string Name { get; set; } = string.Empty;
+    public string? ObjectType { get; set; }
 }
 
 public sealed class CopyFromMasterCopyResult

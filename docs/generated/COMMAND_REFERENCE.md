@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **201**
+Commands: **207**
 
 ## Devices
 
@@ -1470,6 +1470,20 @@ Lists project languages and active language settings
 
 ## Unified HMI
 
+### apply-hmi-parameter-set-patch
+
+Previews or applies a reviewed patch to one Unified HMI parameter set type and its engineering presets
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `hmi-name` | String | yes |  | Exact Unified HMI software name or device path from list-hmis |
+| `type-path` | String | yes |  | Exact existing type path or new name in an existing group |
+| `patch` | Object | yes |  | Version 1 patch object with mode, fields and presets |
+| `base-hash` | String | no |  | Inspection hash returned by get-hmi-parameter-set-type for updates |
+| `dry-run` | Boolean | no | True | Review changes without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize the reviewed patch |
+
 ### apply-hmi-screen-json-edit
 
 Dry-runs or applies one Unified HMI screen JSON edit with safety checks
@@ -1551,6 +1565,23 @@ Captures the open Unified HMI Next Gen editor viewport as a PNG
 | `target-id` | String | no |  | DevTools editor target ID when multiple HMI editors are open |
 | `output-path` | Path | no |  | Destination PNG path, defaults to a temporary artifact |
 
+### copy-hmi-from-master-copy
+
+Instantiates a supported Unified HMI master copy in an exact engineering collection
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `library-scope` | String | no | project | Select the project or global library |
+| `global-library` | String | no |  | Name or path of the exact open global library |
+| `master-copy-path` | String | yes |  | Exact entry path from list-master-copies |
+| `hmi-name` | String | no |  | Exact Unified HMI software name or device path from list-hmis. Omit for a project graphic |
+| `object-kind` | String | yes |  | One of screen, screen-group, tag, tag-table, tag-table-group, parameter-set-type, parameter-set-type-group, script-module, script-function, scheduled-task, text-list, graphic-list, system-text-list, project-graphic |
+| `target-parent-path` | String | no |  | Existing group path, tag table or script module for the copied object |
+| `expected-tag-bindings` | ObjectArray | no |  | Expected referenced tags as objects with path, connection and address |
+| `dry-run` | Boolean | no | True | Review the source and destination without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize the reviewed copy |
+
 ### copy-hmi-screen-from-template
 
 Copies a Unified HMI screen from a template screen with optional find/replace
@@ -1563,6 +1594,23 @@ Copies a Unified HMI screen from a template screen with optional find/replace
 | `find-text` | String | no |  | Optional text to replace while cloning |
 | `replace-text` | String | no |  | Optional replacement text |
 | `confirm` | Boolean | no | False | Explicitly authorizes this state-changing command after review of its target and impact. |
+
+### copy-library-master-copy
+
+Copies and verifies a master-copy entry between TIA project and open user global libraries
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `source-library-scope` | String | no | project | Select the project or global source library |
+| `source-global-library` | String | no |  | Exact name or path of the open global source library |
+| `master-copy-path` | String | yes |  | Exact source entry path from list-master-copies |
+| `target-library-scope` | String | no | project | Select the project or global destination library |
+| `target-global-library` | String | no |  | Exact name or path of the open writable global destination library |
+| `target-folder-path` | String | no |  | Existing destination folder path under Master copies |
+| `target-master-copy-name` | String | no |  | New library entry name. Defaults to the source entry name |
+| `dry-run` | Boolean | no | True | Review the source and destination without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize the reviewed copy |
 
 ### create-hmi-item
 
@@ -1581,6 +1629,23 @@ Creates a Unified HMI item on a screen
 | `contained-type` | String | no |  | Optional faceplate type assigned before interface initialization |
 | `faceplate-type` | String | no |  | Compatibility alias for contained-type |
 | `confirm` | Boolean | no | False | Explicitly authorizes this state-changing command after review of its target and impact. |
+
+### create-hmi-master-copy
+
+Captures one Unified HMI object into a TIA project or writable user global library
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `hmi-name` | String | no |  | Exact Unified HMI software name or device path from list-hmis. Omit for a project graphic |
+| `object-kind` | String | yes |  | One of screen, screen-group, tag, tag-table, tag-table-group, parameter-set-type, parameter-set-type-group, script-module, script-function, scheduled-task, text-list, graphic-list, system-text-list, project-graphic |
+| `source-path` | String | yes |  | Exact path through existing groups or the parent table or script module |
+| `library-scope` | String | no | project | Select the project or global library |
+| `global-library` | String | no |  | Name or path of the exact open global library |
+| `folder-path` | String | no |  | Existing destination folder path under Master copies |
+| `master-copy-name` | String | no |  | Name of the new library entry. Defaults to the name of its source object |
+| `dry-run` | Boolean | no | True | Review the source and destination without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize the reviewed copy |
 
 ### create-hmi-screen
 
@@ -1736,6 +1801,15 @@ Gets readable properties for a Unified HMI item
 | `item-name` | String | yes |  | The screen item name |
 | `properties` | StringArray | no |  | Optional property names |
 
+### get-hmi-parameter-set-type
+
+Reads one Unified HMI parameter set type, its fields and engineering preset values
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `hmi-name` | String | yes |  | Exact Unified HMI software name or device path from list-hmis |
+| `type-path` | String | yes |  | Exact parameter set type path from list-hmi-parameter-set-types |
+
 ### get-hmi-screen-info
 
 Gets detailed information about a Unified HMI screen
@@ -1857,6 +1931,16 @@ Lists the validated Unified HMI item types supported by this toolkit
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `filter` | String | no |  | Optional text filter |
+| `page-size` | Integer | no |  | Optional maximum number of rows returned in this page (1-1000). |
+| `continuation-token` | String | no |  | Opaque continuation token returned by a previous page. |
+
+### list-hmi-parameter-set-types
+
+Lists Unified HMI parameter set types in the native V21.1 engineering project
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `hmi-name` | String | yes |  | Exact Unified HMI software name or device path from list-hmis |
 | `page-size` | Integer | no |  | Optional maximum number of rows returned in this page (1-1000). |
 | `continuation-token` | String | no |  | Opaque continuation token returned by a previous page. |
 

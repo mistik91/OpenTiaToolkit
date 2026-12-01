@@ -267,7 +267,7 @@ internal sealed class HmiScreenWinCcMlExchange
     private static bool SameNames(IEnumerable<string> observed, IEnumerable<string> expected) =>
         observed.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(expected.OrderBy(value => value, StringComparer.Ordinal));
 
-    private static WinCcMlScreenPackage ReadNativeExport(HmiScreen screen, DirectoryInfo directory, string stem)
+    internal static WinCcMlScreenPackage ReadNativeExport(HmiScreen screen, DirectoryInfo directory, string stem)
     {
         var files = screen.Export(directory, stem).Select(file => file.FullName).ToArray();
         var package = WinCcMlScreenPackage.Read(Path.Combine(directory.FullName, stem + WinCcMlScreenPackage.Suffix));

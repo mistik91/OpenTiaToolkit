@@ -29,6 +29,10 @@
       <Private>False</Private>
       <CopyLocal>false</CopyLocal>
     </Reference>
+    <Reference Include="Siemens.Engineering.WinCC" Condition="'$(OpenTiaNativeV211)' == 'true'">
+      <HintPath>$(TiaPortalPublicApiPath)\Siemens.Engineering.WinCC.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Siemens.Engineering.Startdrive">
       <HintPath>$(TiaPortalPublicApiPath)\Siemens.Engineering.Startdrive.dll</HintPath>
       <Private>False</Private>

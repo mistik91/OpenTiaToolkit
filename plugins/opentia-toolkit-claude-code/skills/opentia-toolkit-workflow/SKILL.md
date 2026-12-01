@@ -15,7 +15,7 @@ Keep this skill thin. After routing, follow the specialized skill or the MCP too
 
 1. Establish the request domain:
    - TIA instance, project lifecycle, devices, PLC/HMI target discovery: use `basic-tia-interaction`.
-   - Unified HMI screen JSON, screen items, faceplates, events, dynamizations, tag table creation, simple HMI tag batches, or WinCCML export and import: use `hmi-unified-agent-editing`.
+   - Unified HMI screens, tag tables, WinCCML exchange, V21.1 Unified master copies, or engineering recipes: use `hmi-unified-agent-editing`.
    - AutomationML AR APC inspection, preview, or reconciliation: use `hardware-configuration-workflow`.
    - Generic catalog, module/submodule, PROFINET, IO address, Startdrive telegram, GSD/GSDML parameter, or `apply-hardware-patch` work: use `hardware-configuration-workflow`.
    - PLC blocks, types, source files, compile, import/export, tags, cross-references, watch tables, technology objects, alarm text lists, CSV tag updates, or find/replace rename work: use `plc-block-and-tag-workflow`.
@@ -60,6 +60,7 @@ Use dry-runs, previews, or status reads before applying changes when the command
 - `apply-unified-discrete-alarms` and `delete-unified-discrete-alarm`: start with `dry-run=true`, retain exact names and fresh canonical hashes, and follow `hmi-discrete-alarm-workflow` before applying.
 - `import-texts`: start with the default `dry-run=true`; apply project text workbook changes only with explicit user intent and `dry-run=false`.
 - `copy-from-master-copy`: start with `dry-run=true`; apply only with `dry-run=false` and `confirm=true` after confirming the master copy matches the target domain.
+- `create-hmi-master-copy`, `copy-hmi-from-master-copy`, `copy-library-master-copy`, and `apply-hmi-parameter-set-patch`: check the native V21.1 capability and preview first. Apply with `dry-run=false`, `confirm=true`, and the reviewed `preview-sha256` in the same session.
 - `import-source`, `generate-blocks-from-source`: start with `dry-run=true`; apply only with `dry-run=false` and `confirm=true`, then verify with `get-block-info`/`get-blocks` and `compile-software`.
 - `modify-tags`, `find-replace-tags`, `find-replace-db-members`, `find-replace-udt-members`: start with `dry-run=true`.
 - Deletions require explicit confirmation from the user or an explicit `confirm=true` request.

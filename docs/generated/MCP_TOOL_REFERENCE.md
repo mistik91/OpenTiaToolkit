@@ -14,6 +14,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `apply-block-document-import` | PLC | `apply-token`, `confirm` | Applies an exact-target SIMATIC SD plan and hash-verifies rollback after verification or compile failure |
 | `apply-blueprint` | V21 | `apply-token`, `confirm` | Applies a previously reviewed blueprint plan using its state-bound one-use token. |
 | `apply-hardware-patch` | Hardware | `operations`, `operations-path`, `dry-run`, `confirm-destructive`, `transaction-description`, `plc-name`, `safety-password-env`, `confirm` | Dry-runs or applies transactional generic TIA hardware operations |
+| `apply-hmi-parameter-set-patch` | Unified HMI | `hmi-name`, `type-path`, `patch`, `base-hash`, `dry-run`, `preview-sha256`, `confirm` | Previews or applies a reviewed patch to one Unified HMI parameter set type and its engineering presets |
 | `apply-hmi-screen-json-edit` | Unified HMI | `hmi-name`, `screen-path`, `edited-screen`, `base-hash`, `dry-run`, `allow-stale-base`, `fail-on-warning`, `require-clean-preflight`, `backup`, `backup-path`, `item-names`, `properties`, `working-path`, `confirm` | Dry-runs or applies one Unified HMI screen JSON edit with safety checks |
 | `apply-hmi-screen-json-patch` | Unified HMI | `hmi-name`, `screen-path`, `operations`, `operations-path`, `base-hash`, `dry-run`, `allow-stale-base`, `fail-on-warning`, `require-clean-preflight`, `backup`, `backup-path`, `item-names`, `properties`, `working-path`, `confirm` | Dry-runs or applies compact Unified HMI screen patch operations with safety checks |
 | `apply-plc-code-transaction` | PLC | `transaction-id`, `apply-token`, `confirm` | Atomically preflights, applies, compiles, verifies, or fully rolls back a planned PLC code transaction |
@@ -39,9 +40,12 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `connect-vci-block` | VCI | `workspace-name`, `plc-name`, `block-name`, `relative-directory`, `file-name`, `file-format`, `block-type`, `group-path`, `confirm` | Connects one PLC block to existing VCI workspace files |
 | `connect-vci-object` | VCI | `workspace-name`, `object-kind`, `hmi-name`, `screen-path`, `table-path`, `plc-name`, `unit-name`, `document-path`, `text-list-name`, `library-type-path`, `relative-directory`, `file-name`, `file-format`, `confirm` | Maps an existing SimaticSD Unified screen or project-library HMI UDT package that matches the project |
 | `copy-from-master-copy` | Libraries | `library-scope`, `global-library`, `master-copy-path`, `plc-name`, `target-group-path`, `dry-run`, `confirm` | Copies a library master copy into a PLC block group with dry-run and confirmation gates |
+| `copy-hmi-from-master-copy` | Unified HMI | `library-scope`, `global-library`, `master-copy-path`, `hmi-name`, `object-kind`, `target-parent-path`, `expected-tag-bindings`, `dry-run`, `preview-sha256`, `confirm` | Instantiates a supported Unified HMI master copy in an exact engineering collection |
 | `copy-hmi-screen-from-template` | Unified HMI | `hmi-name`, `template-screen-path`, `target-screen-path`, `find-text`, `replace-text`, `confirm` | Copies a Unified HMI screen from a template screen with optional find/replace |
+| `copy-library-master-copy` | Unified HMI | `source-library-scope`, `source-global-library`, `master-copy-path`, `target-library-scope`, `target-global-library`, `target-folder-path`, `target-master-copy-name`, `dry-run`, `preview-sha256`, `confirm` | Copies and verifies a master-copy entry between TIA project and open user global libraries |
 | `create-block` | PLC | `plc-name`, `block-name`, `block-type`, `language`, `confirm` | Creates a new block in PLC software (currently validated for ProDiag FB creation) |
 | `create-hmi-item` | Unified HMI | `hmi-name`, `screen-path`, `item-type`, `item-name`, `left`, `top`, `width`, `height`, `contained-type`, `faceplate-type`, `confirm` | Creates a Unified HMI item on a screen |
+| `create-hmi-master-copy` | Unified HMI | `hmi-name`, `object-kind`, `source-path`, `library-scope`, `global-library`, `folder-path`, `master-copy-name`, `dry-run`, `preview-sha256`, `confirm` | Captures one Unified HMI object into a TIA project or writable user global library |
 | `create-hmi-screen` | Unified HMI | `hmi-name`, `screen-path`, `width`, `height`, `confirm` | Creates a Unified HMI screen if it does not already exist |
 | `create-hmi-tags` | Unified HMI | `hmi-name`, `table-path`, `dry-run`, `confirm`, `input-path` | Creates and verifies a batch of simple Unified HMI tags from JSON |
 | `create-hmi-tag-table` | Unified HMI | `hmi-name`, `table-path`, `dry-run`, `confirm` | Creates a Unified HMI tag table in the root or an existing group |
@@ -102,6 +106,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `get-hardware-networks` | Hardware | `device-name`, `output-path` | Lists hardware network interfaces, nodes, IO controllers and IO connectors |
 | `get-hardware-tree` | Hardware | `device-name`, `output-path` | Gets nested hardware devices and device items with reusable hardware target paths |
 | `get-hmi-item-properties` | Unified HMI | `hmi-name`, `screen-path`, `item-name`, `properties` | Gets readable properties for a Unified HMI item |
+| `get-hmi-parameter-set-type` | Unified HMI | `hmi-name`, `type-path` | Reads one Unified HMI parameter set type, its fields and engineering preset values |
 | `get-hmi-screen-info` | Unified HMI | `hmi-name`, `screen-path` | Gets detailed information about a Unified HMI screen |
 | `get-hmi-screen-json` | Unified HMI | `hmi-name`, `screen-path`, `item-names`, `properties`, `working-path`, `include-screen` | Gets one Unified HMI screen as canonical JSON for agent editing |
 | `get-hmi-screen-summary` | Unified HMI | `hmi-name`, `screen-path`, `include-items`, `include-faceplates`, `working-path` | Summarizes item counts and faceplate contained types for one Unified HMI screen |
@@ -143,6 +148,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `list-external-sources` | PLC | `plc-name`, `output-path`, `page-size`, `continuation-token` | PLC external sources |
 | `list-global-libraries` | Libraries | `output-path`, `page-size`, `continuation-token` | Lists known and open TIA Portal global libraries |
 | `list-hmi-item-types` | Unified HMI | `filter`, `page-size`, `continuation-token` | Lists the validated Unified HMI item types supported by this toolkit |
+| `list-hmi-parameter-set-types` | Unified HMI | `hmi-name`, `page-size`, `continuation-token` | Lists Unified HMI parameter set types in the native V21.1 engineering project |
 | `list-hmis` | Unified HMI | `page-size`, `continuation-token` | Lists all HMI devices found in the project |
 | `list-hmi-screens` | Unified HMI | `hmi-name`, `group-path`, `recursive`, `page-size`, `continuation-token` | Lists screens in a Unified HMI |
 | `list-hmi-tags` | Unified HMI | `hmi-name`, `filter`, `root-path`, `allow-full-scan`, `max-results`, `max-depth`, `include-details`, `include-logging-counts`, `output-path`, `page-size`, `continuation-token` | Lists tags in a Unified HMI |

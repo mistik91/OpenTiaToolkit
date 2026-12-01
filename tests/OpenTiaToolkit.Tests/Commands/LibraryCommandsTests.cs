@@ -40,7 +40,14 @@ public class LibraryCommandsTests
             service.Setup(candidate => candidate.ListMasterCopiesAsync("global", "Std", "Motion", true))
                 .ReturnsAsync(new[]
                 {
-                    new LibraryMasterCopyInfo { Name = "MotorFB", Path = "Motion/MotorFB", FolderPath = "Motion", Author = "Controls" }
+                    new LibraryMasterCopyInfo
+                    {
+                        Name = "Copy of MotorFB",
+                        Path = "Motion/Copy of MotorFB",
+                        FolderPath = "Motion",
+                        Author = "Controls",
+                        Contents = new[] { new LibraryMasterCopyContent { Name = "MotorFB", ObjectType = "Siemens.Engineering.SW.Blocks.FB" } }
+                    }
                 });
             var command = new ListMasterCopiesCommand(service.Object);
 
@@ -56,7 +63,10 @@ public class LibraryCommandsTests
             Assert.AreEqual("library-master-copies", artifact!.DataKind);
             Assert.AreEqual(1, artifact.ItemCount);
             Assert.IsTrue(File.Exists(outputPath));
-            StringAssert.Contains(File.ReadAllText(outputPath), "\"name\": \"MotorFB\"");
+            string json = File.ReadAllText(outputPath);
+            StringAssert.Contains(json, "\"name\": \"Copy of MotorFB\"");
+            StringAssert.Contains(json, "\"name\": \"MotorFB\"");
+            StringAssert.Contains(json, "\"objectType\": \"Siemens.Engineering.SW.Blocks.FB\"");
             service.VerifyAll();
         }
         finally

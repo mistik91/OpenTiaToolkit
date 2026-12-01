@@ -24,7 +24,10 @@ internal abstract class WorkerDiagnosticCommand : ICommand
     {
         "Siemens.Engineering.Base.dll", "Siemens.Engineering.Step7.dll",
         "Siemens.Engineering.WinCCUnified.dll", "Siemens.Engineering.Startdrive.dll",
-        "Siemens.Engineering.Safety.dll", "Siemens.Engineering.SafetyValidation.dll"
+        "Siemens.Engineering.Safety.dll", "Siemens.Engineering.SafetyValidation.dll",
+#if OPENTIA_NATIVE_V211
+        HmiMasterCopies.WinCcAssembly,
+#endif
     };
     protected WorkerDiagnosticCommand(string name, string description)
     {
@@ -167,6 +170,8 @@ internal sealed class CapabilitiesCommand : WorkerDiagnosticCommand
                 project = EngineeringValidationService.NativeCapability(),
                 plcTags = EngineeringValidationService.NativeCapability()
             },
+            hmiParameterSets = HmiParameterSets.NativeCapability(),
+            hmiMasterCopies = HmiMasterCopies.NativeCapability(),
             winccmlScreenExchange = new
             {
                 canExport = nativeScreens,
