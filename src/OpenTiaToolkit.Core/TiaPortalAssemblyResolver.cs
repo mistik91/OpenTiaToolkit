@@ -22,8 +22,9 @@ namespace OpenTiaToolkit.Core
         private static readonly string[] RegisteredPortalVersions = { "21.0", "21.1" };
 #endif
 
-        internal static bool SupportsNativeScreenExchange =>
+        internal static bool SupportsNativeV211 =>
             ApiRelease == "V21.1" && GetPortalRelease() == new Version(21, 1);
+        internal static bool SupportsNativeScreenExchange => SupportsNativeV211;
         private static readonly Lazy<string?> PortalRoot = new Lazy<string?>(FindTiaPortalRoot);
         private static readonly object SyncRoot = new object();
         private static bool _isRegistered;

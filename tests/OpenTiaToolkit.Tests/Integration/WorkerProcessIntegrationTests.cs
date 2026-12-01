@@ -66,6 +66,35 @@ namespace OpenTiaToolkit.Tests.Integration
         }
 
         [TestMethod]
+        public async Task Worker_V21ValidationCommandsAdvertiseTheReadOnlyContractAndRequireTheNativeApi()
+        {
+            using var transport = await WorkerProcessTransport.StartAsync(
+                ResolveWorkerPath(), TimeSpan.FromSeconds(20), CancellationToken.None);
+            var commands = await transport.GetCommandsAsync(CancellationToken.None);
+            var project = commands.Single(command => command.Name == "validate-project");
+            var tags = commands.Single(command => command.Name == "validate-plc-tags");
+            Assert.AreEqual(CommandRisk.ReadOnly, project.Risk);
+            Assert.AreEqual(CommandRisk.ReadOnly, tags.Risk);
+            CollectionAssert.AreEquivalent(new[] { "expected-project-path" },
+                project.Parameters.Select(parameter => parameter.Name).ToArray());
+            Assert.IsTrue(tags.EnforcesResolvedFilePolicy);
+            Assert.AreEqual(CommandParameterKind.Path, tags.Parameters.Single(parameter => parameter.Name == "output-path").Kind);
+
+            var capabilities = await transport.ExecuteAsync(new CommandInvocation { CommandName = "capabilities" }, CancellationToken.None);
+            Assert.IsTrue(capabilities.Success, capabilities.Message);
+            var validation = capabilities.Data!.Value.GetProperty("validation");
+            Assert.IsFalse(validation.GetProperty("project").GetProperty("available").GetBoolean());
+            Assert.IsFalse(validation.GetProperty("plcTags").GetProperty("available").GetBoolean());
+            foreach (var name in new[] { project.Name, tags.Name })
+            {
+                var result = await transport.ExecuteAsync(new CommandInvocation { CommandName = name }, CancellationToken.None);
+                Assert.IsFalse(result.Success);
+                Assert.IsFalse(result.Data!.Value.GetProperty("available").GetBoolean());
+                StringAssert.Contains(result.Message, "native V21.1 worker");
+            }
+        }
+
+        [TestMethod]
         public async Task Worker_DiagnosticsUseLegacyOverrideToReadV21CompatibilityApiFromV211()
         {
             string portalRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),

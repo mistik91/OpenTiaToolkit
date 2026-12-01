@@ -55,6 +55,8 @@
   "featureProbes": {
     "unified-alarms": true,
     "unified-discrete-alarm-write": true,
+    "project-validation": false,
+    "plc-tag-validation": false,
     "unified-runtime-settings": true,
     "unified-text-lists": true,
     "startdrive-telegrams": true,

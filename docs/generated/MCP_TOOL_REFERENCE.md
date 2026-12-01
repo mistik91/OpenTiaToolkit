@@ -201,6 +201,8 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `validate-plc-behavior-vector` | PLC | `vector-path` | Validates a versioned deterministic PLCSIM behavior vector without changing TIA or simulator state |
 | `validate-plc-code-artifact` | PLC | `code-format`, `input-path`, `baseline-path`, `allow-flgnet-topology`, `allowed-change-paths` | Validates SCL, S7DCL, or SimaticML with format-specific structural and semantic guardrails |
 | `validate-plc-documents` | PLC | `import-directory`, `file-name` | Validates SIMATIC SD structure, resources, and instruction forms offline before PLC import |
+| `validate-plc-tags` | PLC | `plc-name`, `table-path`, `tag-name`, `expected-project-path`, `output-path` | Checks existing PLC tag data types and logical addresses using the native V21.1 API |
+| `validate-project` | Portal | `expected-project-path` | Runs the native V21.1 project integrity check in validation-only mode |
 | `validate-safety-configuration` | Insights |  | Validates official SafetyAdministration availability and offline login state for the selected PLC. |
 | `version` | V21 |  | Reports toolkit, IPC, worker, runtime, and target TIA versions. |
 

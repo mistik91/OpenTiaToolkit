@@ -14,6 +14,7 @@ using OpenTiaToolkit.Core.Abstractions;
 using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Application.Execution;
 using OpenTiaToolkit.Core;
+using OpenTiaToolkit.Core.Services;
 
 namespace OpenTiaToolkit.Worker.V21;
 
@@ -161,6 +162,11 @@ internal sealed class CapabilitiesCommand : WorkerDiagnosticCommand
         {
             protocolVersion = ProtocolConstants.Version,
             worker = TiaPortalAssemblyResolver.ApiRelease,
+            validation = new
+            {
+                project = EngineeringValidationService.NativeCapability(),
+                plcTags = EngineeringValidationService.NativeCapability()
+            },
             winccmlScreenExchange = new
             {
                 canExport = nativeScreens,

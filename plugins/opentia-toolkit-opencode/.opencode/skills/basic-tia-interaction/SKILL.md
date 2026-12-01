@@ -1,6 +1,6 @@
 ---
 name: basic-tia-interaction
-description: Use when connecting to Siemens TIA Portal with OpenTiaToolkit, selecting among running TIA instances, finding an already-open project, opening, creating, archiving, or retrieving projects, or preparing PLC/HMI work before specialized skills.
+description: Use OpenTiaToolkit to connect to Siemens TIA Portal, select an instance, find an open project, open, create, archive, retrieve, or validate a project, or establish context for PLC and HMI workflows.
 ---
 
 # Basic TIA Interaction
@@ -27,6 +27,8 @@ In automatic mode the CLI and MCP select the highest installed V21-line release 
 6. After the project is verified, open or list the requested PLC/HMI target only as needed.
 
 ## Project Lifecycle
+
+For project integrity, verify the project with `get-project-info`. If `capabilities` returns `data.validation.project.available=true`, run `validate-project` with the verified `expected-project-path`. Read `data.verdict`, the native validation state, and issue count. A successful call can still report integrity findings. This validation-only workflow uses the native V21.1 worker on standalone projects.
 
 - `close-project` closes the selected Siemens project even when it was discovered by attaching to an existing UI instance. Verify with `list-projects` after closing.
 - `open-project` fails closed when the attached instance already contains a different project. Close the current project first, or pass `--open-in-new-instance true` only when a dedicated hidden instance is explicitly intended.

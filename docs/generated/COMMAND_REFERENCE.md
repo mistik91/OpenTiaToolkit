@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **199**
+Commands: **201**
 
 ## Devices
 
@@ -1242,6 +1242,18 @@ Validates SIMATIC SD structure, resources, and instruction forms offline before 
 | `import-directory` | Path | yes |  | Directory containing the SIMATIC SD files |
 | `file-name` | String | yes |  | Block/file name without extension |
 
+### validate-plc-tags
+
+Checks existing PLC tag data types and logical addresses using the native V21.1 API
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `plc-name` | String | yes |  | Exact name or full path returned by list-plcs |
+| `table-path` | String | no |  | Optional exact table path such as Line1/Inputs |
+| `tag-name` | String | no |  | Optional exact tag name |
+| `expected-project-path` | String | no |  | Optional exact path of the selected project |
+| `output-path` | Path | no |  | Optional output JSON file for the validation report |
+
 ## Portal
 
 ### add-device
@@ -1413,6 +1425,14 @@ Saves the current project
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `confirm` | Boolean | no | False | Explicitly authorizes this state-changing command after review of its target and impact. |
+
+### validate-project
+
+Runs the native V21.1 project integrity check in validation-only mode
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `expected-project-path` | String | no |  | Optional exact path of the selected project |
 
 ## Project Texts
 

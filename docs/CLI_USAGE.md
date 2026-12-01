@@ -113,6 +113,8 @@ version   : V21
 
 ### Project Operations
 
+Use the native V21.1 worker for project integrity and existing PLC tag checks. [Project and PLC tag validation](PROJECT_AND_PLC_TAG_VALIDATION.md)
+
 #### open-project
 
 Opens a TIA Portal project file (.ap21 for local projects, .als21 for multiuser sessions; legacy formats are also accepted where supported).
