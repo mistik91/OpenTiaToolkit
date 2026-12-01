@@ -56,7 +56,7 @@ internal abstract class WorkerDiagnosticCommand : ICommand
 
     protected static object CompatibilityStatus(IReadOnlyDictionary<string, string> actual)
     {
-        string profilePath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "compatibility", "tia-v21.json");
+        string profilePath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "compatibility", TiaPortalAssemblyResolver.ProfileName + ".json");
         if (!File.Exists(profilePath)) return new { matched = false, profilePath, error = "Compatibility profile is missing." };
         using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(profilePath)))
         {
@@ -85,10 +85,10 @@ internal sealed class VersionCommand : WorkerDiagnosticCommand
             toolkitVersion = assembly.GetName().Version?.ToString(),
             informationalVersion = FileVersionInfo.GetVersionInfo(assembly.Location).ProductVersion,
             protocolVersion = ProtocolConstants.Version,
-            worker = "V21",
+            worker = TiaPortalAssemblyResolver.ApiRelease,
             runtime = Environment.Version.ToString(),
             targetFramework = ".NET Framework 4.8",
-            tiaPortalTarget = "V21"
+            tiaPortalTarget = TiaPortalAssemblyResolver.ApiRelease
         }));
     }
 }
@@ -126,6 +126,7 @@ internal sealed class DoctorCommand : WorkerDiagnosticCommand
             portalRelease = TiaPortalAssemblyResolver.GetPortalRelease()?.ToString(2),
             portalFileVersion = File.Exists(portalExe) ? FileVersionInfo.GetVersionInfo(portalExe!).FileVersion : null,
             opennessApiDirectory = apiDirectory,
+            opennessApiRelease = TiaPortalAssemblyResolver.ApiRelease,
             opennessAssemblyVersion = File.Exists(baseDll) ? AssemblyName.GetAssemblyName(baseDll!).Version?.ToString() : null,
             startdrive = new
             {
@@ -140,8 +141,8 @@ internal sealed class DoctorCommand : WorkerDiagnosticCommand
         };
         return Task.FromResult(assessment.Healthy
             ? CommandResult.CreateSuccess(data, assessment.Warnings.Count == 0
-                ? "The isolated V21 worker passed diagnostics."
-                : "The isolated V21 worker passed diagnostics with binary baseline warnings; validate affected workflows.")
+                ? $"The isolated {TiaPortalAssemblyResolver.ApiRelease} worker passed diagnostics."
+                : $"The isolated {TiaPortalAssemblyResolver.ApiRelease} worker passed diagnostics with binary baseline warnings; validate affected workflows.")
             : CommandResult.CreateFailure(string.Join(" ", assessment.Failures), data));
     }
 }
@@ -155,10 +156,17 @@ internal sealed class CapabilitiesCommand : WorkerDiagnosticCommand
     {
         var executor = _services.GetRequiredService<WorkerCommandExecutor>();
         IReadOnlyDictionary<string, string> hashes = SiemensHashes();
+        bool nativeScreens = TiaPortalAssemblyResolver.SupportsNativeScreenExchange;
         return Task.FromResult(CommandResult.CreateSuccess(new
         {
             protocolVersion = ProtocolConstants.Version,
-            worker = "V21",
+            worker = TiaPortalAssemblyResolver.ApiRelease,
+            winccmlScreenExchange = new
+            {
+                canExport = nativeScreens,
+                canImport = nativeScreens,
+                unavailableReason = nativeScreens ? null : "Standalone WinCCML screen exchange requires the native V21.1 worker and TIA Portal V21.1."
+            },
             supportedCommandCount = executor.GetCatalog().Length,
             features = new[] { "isolated-worker", "single-request-queue", "typed-outcomes", "mutation-policy", "audit-journal", "pagination", "failure-injection", "versioned-worker-package", "compatibility-contract", "api-self-description", "migration-diff", "state-bound-blueprints", "official-v21-insights" },
             siemensAssemblyHashes = hashes,

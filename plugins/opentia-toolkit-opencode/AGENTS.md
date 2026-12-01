@@ -15,7 +15,7 @@ When the user says an instance/project is already open, start with `list-instanc
 
 Do not call `open-project` before `connect-portal`; the MCP server may not have attached to TIA Portal yet.
 
-For Unified HMI screen edits, load and follow the `basic-tia-interaction` skill first when the TIA context is not proven, then the `hmi-unified-agent-editing` skill. Prefer focused JSON screen snapshots, targeted patch operations, a dry run, then an apply with backup enabled unless the user explicitly asks otherwise. Filtered patch backups are scoped to the selected screen/items/properties; after a successful apply, use `newBaseHash` for the next batch.
+For Unified HMI screens, load `basic-tia-interaction` when the TIA context needs verification, then use `hmi-unified-agent-editing` to choose between a direct JSON patch, mapped VCI editing, or a standalone WinCCML transfer. For a direct edit, start with a focused JSON snapshot and preview the patch. Apply with backup enabled unless the user asks otherwise. Filtered backups cover the selected screen, items, and properties. Use `newBaseHash` after a successful apply.
 
 For hardware configuration, establish the TIA project with `basic-tia-interaction`, then use `hardware-configuration-workflow`: discover catalog identifiers and hardware target paths, and use `apply-hardware-patch` with `dry-run=true` before applying. Keep vendor/device-specific type identifiers and GSD parameter byte meanings outside the generic toolkit layer.
 

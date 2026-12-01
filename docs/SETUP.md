@@ -139,6 +139,8 @@ Script mode:
 
 ## Build The Installer (contributors)
 
+Pass `-IncludeNativeV211` to bundle the optional native worker for standalone WinCCML screen exchange. The build uses the installed `PublicAPI\V21.1\net48` SDK. The Siemens Openness registration task includes the native executable when the installer bundles it. [WinCCML screen exchange setup](WINCCML_SCREEN_EXCHANGE.md#select-the-native-worker)
+
 Install Inno Setup for the current Windows user with:
 
 ```powershell

@@ -18,7 +18,7 @@ That is the version assumed by:
 | Version | Status | Notes |
 |---------|--------|-------|
 | **V21** | Supported baseline | See the validation section for the exact API profile and scoped acceptance evidence. |
-| **V21.1** | Scoped compatibility validation | Uses the V21 compatibility API. See the [V21.1 validation](#v211-compatibility-validation) for the covered build and workflows. |
+| **V21.1** | Scoped compatibility and native validation | The [V21 compatibility workflow evidence](#v211-compatibility-validation) and [optional native worker](#optional-native-v211-worker) cover different API profiles. |
 | **Later V21 updates** | Unqualified | Automatic discovery requires the V21 compatibility API. Each update needs its own live validation. |
 | **V22 and future major versions** | Unsupported runtime | A dedicated worker and compatibility validation will be required. |
 | **V20 and earlier** | Unsupported runtime | Earlier project and archive formats can use the Siemens migration path where Siemens supports direct migration. |
@@ -139,7 +139,7 @@ dotnet build OpenTiaToolkit.sln /p:TiaPortalPublicApiPath="D:\Siemens\Portal V21
 
 ## Assembly Loading
 
-The CLI and MCP choose the highest installed V21-line release that registers the V21 compatibility API. Set `OPEN_TIA_PORTAL_VERSION` to an exact release such as `V21` to pin the host, or use `auto` for automatic selection. The existing installation root overrides `OPEN_TIA_PORTAL_ROOT` and `TiaPortalLocation` also pin the installation. Each worker loads one installation's V21 API set for its lifetime.
+The CLI and MCP choose the highest installed V21-line release that registers the V21 compatibility API. Set `OPEN_TIA_PORTAL_VERSION` to an exact release such as `V21` to pin the host, or use `auto` for automatic selection. The installation root overrides `OPEN_TIA_PORTAL_ROOT` and `TiaPortalLocation` also pin the installation. Each worker loads one API profile from the selected installation for its lifetime. A V21.1 session uses the optional native worker when both its package and the native WinCC Unified SDK are available.
 
 In automatic mode, `list-instances` can list instances from multiple releases. `connect-instance` routes by PID and `open-tia-portal --portal-version V21` selects an installed release for a new instance. Disconnect an active attachment before changing releases.
 
@@ -153,6 +153,10 @@ $env:OPEN_TIA_PORTAL_VERSION = 'V21'
 Check `portalRoot` and `portalFileVersion` to identify the selected Portal binaries, `opennessApiDirectory` and `opennessAssemblyVersion` to identify the worker's API, and `startdrive` for the installed Startdrive assembly and file version. The V21 worker uses assembly version `21.0.0.0` on both releases. A passing API comparison covers the V21 compatibility surface. V21.1 native API features and live workflows require their own validation.
 
 `open-project` and `retrieve-project` choose Siemens' upgrade API for recognized project and archive formats older than V21. V21-line inputs open without migration by default. The optional `upgrade` argument overrides the detected choice. Siemens Openness determines which source releases it can migrate directly. The compatibility API rejects saves that would raise the minimum Portal version. Save As can produce a newer-format copy and reports its actual path and file extension.
+
+## Optional native V21.1 worker
+
+The native worker loads the `21.1.0.0` Openness assemblies from `PublicAPI\V21.1\net48`. A product staged with `-IncludeNativeV211` includes that worker. The compatibility worker handles V21 sessions and V21.1 sessions without the native worker or SDK. Use `doctor` to check the selected assembly and `capabilities` to check standalone screen exchange. Live native validation covered screen exchange and mapped VCI screen synchronization on WinCC Unified PC Runtime. [WinCCML screen exchange](WINCCML_SCREEN_EXCHANGE.md)
 
 ## Testing Guidance
 

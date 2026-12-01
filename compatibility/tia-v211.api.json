@@ -1,0 +1,69 @@
+{
+  "SchemaVersion": "1.0",
+  "TiaVersion": "V21.1",
+  "CapturedAtUtc": "2026-11-30T22:16:00.6782415+00:00",
+  "Assemblies": [
+    {
+      "Name": "Siemens.Engineering.Base.dll",
+      "Version": "21.1.0.0",
+      "Sha256": "fed50d0891ef30727ccc3d16649ce8dbb00c7bca17c4ec0da06baeac506c9bf0",
+      "PublicTypeCount": 1559,
+      "PublicMemberCount": 21754,
+      "PublicSurfaceSha256": "644faee0ad4a1f24bd6cf4e2ae836714b7e94ee943a6121c8232aa7616f91022"
+    },
+    {
+      "Name": "Siemens.Engineering.Step7.dll",
+      "Version": "21.1.0.0",
+      "Sha256": "bed96dd446e778c0d5f317ce31a0f5e2f9cc923165400d1b4e4d3b22ae6fc44b",
+      "PublicTypeCount": 268,
+      "PublicMemberCount": 4006,
+      "PublicSurfaceSha256": "f32546e2bcb754ac943258370e314a9e7a8f76986492ac30bccfdcd979dd2519"
+    },
+    {
+      "Name": "Siemens.Engineering.WinCCUnified.dll",
+      "Version": "21.1.0.0",
+      "Sha256": "feda118a61debf395cdba6f284f798932da615674d39af73fc5e886e70c9286a",
+      "PublicTypeCount": 580,
+      "PublicMemberCount": 9686,
+      "PublicSurfaceSha256": "730f20e5d7e26708d0727264721ea5a2dc912ff9d49506aac93307ca2c799377"
+    },
+    {
+      "Name": "Siemens.Engineering.Startdrive.dll",
+      "Version": "21.1.0.0",
+      "Sha256": "b210c84a1e4d360e035be0a569f61621ce878907a9b34ef2460e6bf01ec53f87",
+      "PublicTypeCount": 81,
+      "PublicMemberCount": 1183,
+      "PublicSurfaceSha256": "e02b8fb3420882cf3642d41226b8d9836b729cca7e1d9453b8a1e019159dc652"
+    },
+    {
+      "Name": "Siemens.Engineering.Safety.dll",
+      "Version": "21.1.0.0",
+      "Sha256": "131e670072b426435f4c3d8c14ab9e72c92939e0796ec09376efbdba83b7ad63",
+      "PublicTypeCount": 34,
+      "PublicMemberCount": 593,
+      "PublicSurfaceSha256": "5028ed25fc7de9a773674c7f0a5042a8eff9d38b3ca0e7a7827d1300897a547e"
+    },
+    {
+      "Name": "Siemens.Engineering.SafetyValidation.dll",
+      "Version": "21.1.0.0",
+      "Sha256": "e880281042179091a158339ce032011c8c08750b4058cc5e3a3007fe3b7ff117",
+      "PublicTypeCount": 27,
+      "PublicMemberCount": 461,
+      "PublicSurfaceSha256": "078d2cbd88874d438ff6614fff8c70cd4ea2a4235e1e70da3896c90e2a5a1fcb"
+    }
+  ],
+  "FeatureProbes": {
+    "unified-alarms": true,
+    "unified-runtime-settings": true,
+    "unified-text-lists": true,
+    "startdrive-telegrams": true,
+    "safety-administration": true,
+    "multiuser": true,
+    "project-security": true,
+    "plc-watch-tables": true,
+    "plc-technology-objects": true,
+    "plc-alarm-text-lists": true,
+    "unified-discrete-alarm-write": true
+  },
+  "AggregateSurfaceSha256": "1f8314e11696232ab7d48e412e8e568e2c949da6e096817ca3a48692ad10e8fe"
+}

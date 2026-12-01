@@ -65,7 +65,7 @@ public sealed partial class ToolkitSession : IToolkitClient, IDisposable
             installation = requested;
         }
 
-        var session = await StartWorkerAsync(workerExecutablePath, auditJournalPath,
+        var session = await StartWorkerAsync(WorkerPackageResolver.SelectForPortal(workerExecutablePath, installation), auditJournalPath,
             rootPinned ? Path.GetFullPath(root!) : installation?.Root, cancellationToken).ConfigureAwait(false);
         session._workerPath = workerExecutablePath;
         session._auditPath = auditJournalPath;

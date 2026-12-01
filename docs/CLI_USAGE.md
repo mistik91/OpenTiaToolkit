@@ -1446,6 +1446,10 @@ OpenTiaToolkit.CLI.exe sync-vci-plc --workspace-name="PLC_Repo" --plc-name="PLC_
 - VCI accepts `DB` and `GlobalDB` for global DBs. SIMATIC SD PLC block status and sync results expose `SiemensStatus` and independent document evidence in `Verified`. A reported `Equal` requires a fresh target comparison for these blocks. Other formats retain the Siemens comparison state.
 - A mapping with compare state `Equal` is already synchronized; the toolkit treats it as a successful no-op because Siemens rejects invoking synchronization on equal content.
 
+### Standalone WinCCML screen exchange
+
+Use the native V21.1 worker to export a portable Unified screen package or create and verify one screen from a package. [Standalone WinCCML screen exchange](WINCCML_SCREEN_EXCHANGE.md)
+
 ### V21.1 VCI object packages
 
 Use the [V21.1 VCI object workflow](VCI_OBJECT_WORKFLOW.md) for the full capability matrix, exact selectors, package requirements, verified sync, and MCP file policy.

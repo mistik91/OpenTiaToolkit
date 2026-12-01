@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0",
+  "workerId": "opentia-worker-v211",
+  "executable": "OpenTiaToolkit.Worker.V211.exe",
+  "protocolVersion": "1.0",
+  "supportedTiaVersions": [ "V21.1" ],
+  "compatibilityProfile": "compatibility/tia-v211.json"
+}

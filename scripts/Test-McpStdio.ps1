@@ -110,6 +110,7 @@ $startInfo.EnvironmentVariables['OPEN_TIA_MCP_LOG_LEVEL'] = 'InvalidForStdioSepa
 if ($DiscoverWorkerFromLayout) {
     $startInfo.EnvironmentVariables.Remove('OPEN_TIA_WORKER_V21_EXE')
     $startInfo.EnvironmentVariables.Remove('OPEN_TIA_WORKER_EXE')
+    $startInfo.EnvironmentVariables.Remove('OPEN_TIA_WORKER_V211_EXE')
 } elseif (-not [string]::IsNullOrWhiteSpace($stagedWorker)) {
     $startInfo.EnvironmentVariables['OPEN_TIA_WORKER_V21_EXE'] = $stagedWorker
     $startInfo.EnvironmentVariables['OPEN_TIA_WORKER_EXE'] = $stagedWorker
@@ -364,8 +365,12 @@ function Get-RuntimeCommandCatalog {
     $catalogStartInfo.CreateNoWindow = $true
     $catalogStartInfo.RedirectStandardOutput = $true
     $catalogStartInfo.RedirectStandardError = $true
-    if (Test-Path -LiteralPath $stagedWorker -PathType Leaf) {
-        $catalogStartInfo.EnvironmentVariables['OPEN_TIA_WORKER_EXE'] = $stagedWorker
+    foreach ($variable in @('OPEN_TIA_WORKER_V21_EXE', 'OPEN_TIA_WORKER_EXE', 'OPEN_TIA_WORKER_V211_EXE')) {
+        if ($startInfo.EnvironmentVariables.ContainsKey($variable)) {
+            $catalogStartInfo.EnvironmentVariables[$variable] = $startInfo.EnvironmentVariables[$variable]
+        } else {
+            $catalogStartInfo.EnvironmentVariables.Remove($variable)
+        }
     }
 
     $catalogProcess = [System.Diagnostics.Process]::new()

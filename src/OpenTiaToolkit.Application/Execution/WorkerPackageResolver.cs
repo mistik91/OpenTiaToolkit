@@ -27,6 +27,25 @@ public static class WorkerPackageResolver
         throw new FileNotFoundException($"No worker package supporting TIA {normalized} was found. Set OPEN_TIA_WORKER_{normalized.ToUpperInvariant()}_EXE.");
     }
 
+    internal static string SelectForPortal(string compatibilityWorker, PortalInstallation? installation)
+    {
+        if (installation?.Release != "V21.1" ||
+            !File.Exists(Path.Combine(installation.Root, "PublicAPI", "V21.1", "net48", "Siemens.Engineering.WinCCUnified.dll")))
+            return compatibilityWorker;
+
+        string? configured = Environment.GetEnvironmentVariable("OPEN_TIA_WORKER_V211_EXE");
+        if (!string.IsNullOrWhiteSpace(configured))
+            return ValidateExecutable(configured!, installation.Release);
+
+        string? product = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(compatibilityWorker)));
+        if (product != null)
+        {
+            string sibling = Path.Combine(product, "worker-v211", "OpenTiaToolkit.Worker.V211.exe");
+            if (File.Exists(sibling)) return ValidateExecutable(sibling, installation.Release);
+        }
+        return compatibilityWorker;
+    }
+
     public static WorkerPackageManifest? ReadManifestForExecutable(string executablePath)
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(executablePath))!;

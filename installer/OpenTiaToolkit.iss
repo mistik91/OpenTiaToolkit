@@ -9,6 +9,8 @@
 #ifndef StageDir
   #define StageDir "..\artifacts\installer\stage"
 #endif
+#define NativeWorkerExe "worker-v211\OpenTiaToolkit.Worker.V211.exe"
+#define IncludesNativeWorker FileExists(AddBackslash(StageDir) + NativeWorkerExe)
 
 [Setup]
 AppId={{C8F39502-DB8E-4C50-B882-5C6681E0C9E2}
@@ -35,7 +37,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "registerworker"; Description: "Register the isolated OpenTiaToolkit V21 worker with Siemens Openness"; GroupDescription: "Siemens Openness registration:"; Flags: checkedonce
+Name: "registerworker"; Description: "Register the packaged OpenTiaToolkit workers with Siemens Openness"; GroupDescription: "Siemens Openness registration:"; Flags: checkedonce
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -52,6 +54,14 @@ Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environmen
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Register-OpennessAllowList.ps1"" -ExecutablePath ""{app}\worker-v21\OpenTiaToolkit.Worker.V21.exe"""; StatusMsg: "Registering isolated OpenTiaToolkit V21 worker with Siemens Openness..."; Flags: runhidden; Tasks: registerworker
+
+#if IncludesNativeWorker
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\Register-OpennessAllowList.ps1"" -ExecutablePath ""{app}\{#NativeWorkerExe}"" -PortalVersion 21.1"; StatusMsg: "Registering the native OpenTiaToolkit V21.1 worker with Siemens Openness..."; Flags: runhidden; Tasks: registerworker
+#else
+[InstallDelete]
+; Disable discovery of an older native worker when this installer omits it.
+Type: files; Name: "{app}\{#NativeWorkerExe}"
+#endif
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\plugins"

@@ -83,6 +83,7 @@ namespace OpenTiaToolkit.Core
                     serviceProvider.GetRequiredService<PlcService>(),
                     serviceProvider.GetRequiredService<EngineeringSessionContext>()));
 
+            services.AddSingleton<HmiScreenWinCcMlExchange>();
             services.AddSingleton<HmiService>(serviceProvider =>
                 new HmiService(
                     serviceProvider.GetRequiredService<IPortalService>(),

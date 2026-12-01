@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 197,
+  "commandCount": 199,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -2844,6 +2844,36 @@
       ]
     },
     {
+      "name": "export-hmi-screen-winccml",
+      "description": "Exports one Unified screen and its WinCCML companions using the native V21.1 API",
+      "category": "Unified HMI",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name"
+        },
+        {
+          "name": "screen-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Screen name or path through its groups"
+        },
+        {
+          "name": "output-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "New destination directory for the complete package"
+        }
+      ]
+    },
+    {
       "name": "export-hmi-tags",
       "description": "Exports one Unified HMI tag table as native WinCCML",
       "category": "Unified HMI",
@@ -4883,6 +4913,57 @@
           "required": false,
           "defaultValue": null,
           "description": "Optional comma-separated property paths"
+        }
+      ]
+    },
+    {
+      "name": "import-hmi-screen-winccml",
+      "description": "Previews or creates and verifies one new Unified screen from a native WinCCML package",
+      "category": "Unified HMI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name"
+        },
+        {
+          "name": "input-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Primary .screen.hmi.yml file beside its companions"
+        },
+        {
+          "name": "target-screen-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Existing group path and the exact screen name declared in the YAML"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review the package and target without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize creation after reviewing the dry run"
         }
       ]
     },

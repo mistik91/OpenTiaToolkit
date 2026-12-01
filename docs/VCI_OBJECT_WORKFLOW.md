@@ -55,7 +55,7 @@ The library package contains `Motor.def.hmi.yml`, `Motor.def.hmi.libinfo`, and `
 
 ## Preview, apply, and verify a sync
 
-For Unified screens maintained in Git, use the [WinCCML screen editing reference](../skills/hmi-unified-agent-editing/references/winccml-screens.md). For a targeted edit directly in TIA, use the [screen JSON patch workflow](CLI_USAGE.md#apply-hmi-screen-json-patch).
+For Unified screens maintained in Git, use the [mapped WinCCML editing reference](../skills/hmi-unified-agent-editing/references/winccml-screens.md#mapped-vci-screen-editing). For a one-time transfer into a new screen, use [standalone WinCCML screen exchange](WINCCML_SCREEN_EXCHANGE.md). For a targeted edit directly in TIA, use the [screen JSON patch workflow](CLI_USAGE.md#apply-hmi-screen-json-patch).
 
 1. Review the package diff and run `sync-vci-object` with the exact target, direction, and `dry-run=true`. Review `Changes` and `PreviewSha256`. Package previews report changed files and hashes. Named Value Type previews report changed member values.
 2. Apply only the reviewed changes with the same arguments, `dry-run=false`, `confirm=true`, and `preview-sha256` set to the exact value returned by the preview. Run a fresh preview when the source, target, mapping or session changes.
