@@ -52,7 +52,7 @@ Use Tier 3 when a change touches the V21 worker, Siemens adapters, project disco
 Minimum gates:
 
 1. Run Tier 2 first.
-2. If the V21 worker was rebuilt, register that exact worker executable in the Siemens Openness allow-list. Do not register vendor-free CLI or MCP hosts.
+2. Check the exact worker's Siemens Openness registration before live TIA calls. For a missing match, follow the [Openness allow-list workflow](../SKILL.md#openness-allow-list-refresh) and verify the registration.
 3. Start with `list-instances`, connect to the intended instance, and verify the selected project independently.
 4. Run a read-only domain smoke test before mutation.
 5. Use a disposable project or a test object inside a disposable unsaved session for mutations.

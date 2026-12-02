@@ -107,15 +107,9 @@ dotnet build OpenTiaToolkit.sln /p:TiaPortalPublicApiPath="D:\Siemens\Portal V21
 
 ## Register A Rebuilt Worker (contributors)
 
-Siemens Openness allow-list entries are tied to executable path and hash. Register the exact rebuilt V21 worker you plan to launch.
+An Openness registration belongs to the selected worker's absolute path, UTC modification time, and SHA-256.
 
-Run PowerShell as Administrator:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Register-OpennessAllowList.ps1 -ExecutablePath .\src\OpenTiaToolkit.Worker.V21\bin\Debug\net48\OpenTiaToolkit.Worker.V21.exe
-```
-
-Pass `-PortalVersion 21.1` when using V21.1. Repeat registration after rebuilding or signing the worker.
+Check the selected worker and request elevation for the registration helper when needed. [Openness registration guide](CLI_TESTING.md#openness-registration)
 
 ## Run The Development CLI (contributors)
 

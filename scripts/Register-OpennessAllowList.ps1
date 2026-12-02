@@ -5,7 +5,9 @@ param(
 
     [string]$PortalVersion = '21.0',
 
-    [switch]$SkipVersionedWhitelist
+    [switch]$SkipVersionedWhitelist,
+
+    [switch]$CheckOnly
 )
 
 Set-StrictMode -Version Latest
@@ -38,7 +40,7 @@ function Get-FileHashBase64 {
 function Get-FileTimestampUtc {
     param([string]$Path)
 
-    return (Get-Item -LiteralPath $Path).LastWriteTimeUtc.ToString('yyyy/MM/dd HH:mm:ss.fff')
+    return (Get-Item -LiteralPath $Path).LastWriteTimeUtc.ToString('yyyy/MM/dd HH:mm:ss.fff', [Globalization.CultureInfo]::InvariantCulture)
 }
 
 function Get-NextEntryName {
@@ -75,15 +77,15 @@ function Find-MatchingEntry {
         return $null
     }
 
-    foreach ($entry in Get-ChildItem -LiteralPath $ParentRegistryPath -ErrorAction SilentlyContinue) {
-        $props = Get-ItemProperty -LiteralPath $entry.PSPath -ErrorAction SilentlyContinue
-        if ($null -eq $props) {
-            continue
-        }
-
-        if ($props.Path -eq $ExecutablePath -and
-            $props.DateModified -eq $DateModified -and
-            $props.FileHash -eq $FileHash) {
+    $options = [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
+    foreach ($entry in Get-ChildItem -LiteralPath $ParentRegistryPath) {
+        $path = $entry.GetValue('Path', $null, $options)
+        $date = $entry.GetValue('DateModified', $null, $options)
+        $hash = $entry.GetValue('FileHash', $null, $options)
+        if ($path -is [string] -and $date -is [string] -and $hash -is [string] -and
+            [string]::Equals($path, $ExecutablePath, [StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals($date, $DateModified, [StringComparison]::Ordinal) -and
+            [string]::Equals($hash, $FileHash, [StringComparison]::Ordinal)) {
             return $entry.PSChildName
         }
     }
@@ -140,7 +142,7 @@ if (-not (Test-Path -LiteralPath $resolvedExecutablePath -PathType Leaf)) {
     throw "Executable not found: $ExecutablePath"
 }
 
-if (-not (Test-IsAdministrator)) {
+if (-not $CheckOnly -and -not (Test-IsAdministrator)) {
     throw 'Administrator rights are required to write Siemens Openness allowlist entries under HKLM.'
 }
 
@@ -160,6 +162,28 @@ if (-not $SkipVersionedWhitelist) {
         Name = 'VersionedWhitelist'
         Path = "HKLM:\SOFTWARE\Siemens\Automation\Openness\$PortalVersion\Whitelist\$fileName"
     }
+}
+
+if ($CheckOnly) {
+    foreach ($target in $targets) {
+        $entryName = Find-MatchingEntry `
+            -ParentRegistryPath $target.Path `
+            -ExecutablePath $resolvedExecutablePath `
+            -DateModified $dateModified `
+            -FileHash $fileHash
+
+        [pscustomobject]@{
+            Target     = $target.Name
+            Registry   = $target.Path
+            EntryName  = $entryName
+            Registered = $null -ne $entryName
+            Path       = $resolvedExecutablePath
+            DateUtc    = $dateModified
+            FileHash   = $fileHash
+        }
+    }
+
+    return
 }
 
 $results = @()
