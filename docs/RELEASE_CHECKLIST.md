@@ -4,7 +4,7 @@ Use this checklist before publishing a public preview or stable release. Stable 
 
 ## Release Positioning
 
-- Confirm the stated support against the exact candidate and tested workflows. Preview.11 targets V21 and scoped V21.1 workflows through the V21 Openness compatibility API.
+- Confirm the stated support against the exact candidate and tested workflows. Preview.11 targets V21 and scoped V21.1 workflows through the V21 compatibility worker. Use the optional native V21.1 worker for the release-gated workflows that require the native API.
 - Keep the README status section aligned with the exact public release version and signing state.
 - For preview.8, use the [qualification matrix](PREVIEW8_ACCEPTANCE.md) and release `VALIDATION_PREVIEW8.md`; the planned scoped acceptance gates are complete. Review their explicit limits without claiming exhaustive feature qualification.
 - For preview.9, use the [release notes](RELEASE_NOTES_1.0.0-preview.9.md) and release `VALIDATION_PREVIEW9.md` for the new binary identity and applicable packaged/live retests. Preview.8 independent acceptance remains historical evidence for its original artifacts.

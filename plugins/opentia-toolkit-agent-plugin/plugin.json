@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "opentia-toolkit",
-  "version": "1.0.0-preview.10",
-  "description": "Portable Agent Skills and MCP configuration for safe Siemens TIA Portal V21 automation with OpenTiaToolkit.",
+  "version": "1.0.0-preview.11",
+  "description": "Portable OpenTiaToolkit skills and MCP configuration for Siemens TIA Portal V21 and scoped V21.1 workflows, including VCI object packages.",
   "author": {
     "name": "OpenTiaToolkit Contributors",
     "url": "https://github.com/mistik91/OpenTiaToolkit"

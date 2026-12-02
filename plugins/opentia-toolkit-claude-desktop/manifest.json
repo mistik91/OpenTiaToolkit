@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "opentia-toolkit",
   "display_name": "OpenTiaToolkit",
-  "version": "1.0.0-preview.10",
-  "description": "Claude Desktop extension for Siemens TIA Portal automation with OpenTiaToolkit.",
-  "long_description": "Provides the OpenTiaToolkit local MCP server for Claude Desktop. The server runs on the user's Windows machine and exposes TIA Portal, PLC, and Unified HMI automation tools over stdio.",
+  "version": "1.0.0-preview.11",
+  "description": "Claude Desktop MCP extension for Siemens TIA Portal V21 and scoped V21.1 workflows with OpenTiaToolkit.",
+  "long_description": "Provides the OpenTiaToolkit local MCP server for Claude Desktop on Windows. The server exposes PLC and Unified HMI automation plus release-gated VCI object workflows over stdio through the V21 Openness compatibility worker.",
   "author": {
     "name": "OpenTiaToolkit Contributors",
     "url": "https://github.com/mistik91/OpenTiaToolkit"

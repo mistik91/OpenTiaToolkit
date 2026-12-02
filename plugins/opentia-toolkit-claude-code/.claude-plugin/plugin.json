@@ -1,7 +1,7 @@
 {
   "name": "opentia-toolkit",
-  "version": "1.0.0-preview.8",
-  "description": "Claude Code workflows, MCP server configuration, TIA Portal session guidance, and HMI Unified editing skills for Siemens TIA Portal automation with OpenTiaToolkit.",
+  "version": "1.0.0-preview.11",
+  "description": "OpenTiaToolkit skills and MCP configuration for Siemens TIA Portal V21 and scoped V21.1 workflows in Claude Code.",
   "author": {
     "name": "OpenTiaToolkit Contributors",
     "email": "maintainers@opentiatoolkit.local",

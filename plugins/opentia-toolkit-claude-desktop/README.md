@@ -2,6 +2,8 @@
 
 This folder is the source for a Claude Desktop MCPB extension package.
 
+Preview.11 supports TIA Portal V21 and scoped V21.1 workflows through the V21 compatibility worker. Use `doctor` to confirm the selected release and `get-vci-object-capabilities` for the selected object and workspace.
+
 MCPB packages are zip archives containing a local MCP server and a `manifest.json`. Because OpenTiaToolkit build outputs are not committed to this repository, use the repository pack script to stage the built MCP executable and its dependencies before creating the `.mcpb` file.
 
 Claude Desktop MCPB packages expose the `opentia` MCP server, but they do not currently bundle Codex/Claude Code/OpenCode-style skill folders. For agent guidance equivalent to the packaged skills, keep the relevant prompt or project instructions available to Claude Desktop, especially the `basic-tia-interaction` rule: discover running TIA instances, verify the open project after connecting, and select the matching instance automatically when the project was specified.

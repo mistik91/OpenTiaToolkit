@@ -5,13 +5,13 @@
     "email": "maintainers@opentiatoolkit.local"
   },
   "description": "Local Claude Code marketplace for OpenTiaToolkit plugins.",
-  "version": "1.0.0-preview.8",
+  "version": "1.0.0-preview.11",
   "plugins": [
     {
       "name": "opentia-toolkit",
       "source": "./plugins/opentia-toolkit-claude-code",
-      "description": "TIA Portal MCP tools and HMI Unified editing workflows for Claude Code.",
-      "version": "1.0.0-preview.8",
+      "description": "MCP tools and workflow skills for Siemens TIA Portal V21 and scoped V21.1 engineering in Claude Code.",
+      "version": "1.0.0-preview.11",
       "author": {
         "name": "OpenTiaToolkit Contributors",
         "email": "maintainers@opentiatoolkit.local"

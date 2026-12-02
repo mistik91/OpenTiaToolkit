@@ -1,6 +1,6 @@
 # OpenTiaToolkit 1.0.0-preview.11
 
-Unsigned preview candidate for **TIA Portal V21 and scoped V21.1 workflows**. The Windows CLI and MCP server use the same V21 compatibility worker on both releases. The V21.1 workflows are available from source while the preview.11 installer is pending acceptance. [Build for V21.1](../README.md#build-from-source) · [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases)
+Unsigned preview candidate for **TIA Portal V21 and scoped V21.1 workflows**. The V21 compatibility worker runs on both releases. A package built with the optional native V21.1 worker also supports the release-gated workflows listed below. The V21.1 workflows are available from source while the preview.11 installer is pending acceptance. [Build for V21.1](../README.md#build-from-source) · [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases)
 
 ## Changes since preview.10
 
@@ -8,19 +8,20 @@ Unsigned preview candidate for **TIA Portal V21 and scoped V21.1 workflows**. Th
 - **Project lifecycle.** Open and retrieve V21-line projects without migration by default. Recognized earlier formats use the Siemens upgrade path by default. An ordinary save that would raise the minimum project version is rejected. Save As can create a newer-format copy. [Version and save rules](TIA_PORTAL_VERSION_SUPPORT.md#assembly-loading)
 - **VCI packages on V21.1.** Export Unified screens, Unified tag tables, Unified library UDTs, Named Value Types and PLC user alarm text lists. Connect matching Unified screen and library UDT packages, preview and apply supported inbound changes, and refresh an existing Unified screen package from TIA. Library UDT imports create an `InWork` revision. [VCI capability matrix](VCI_OBJECT_WORKFLOW.md#choose-the-operation)
 - **HMI agent workflows.** Use JSON patches for targeted edits directly in TIA. For screens maintained in Git, use the Siemens WinCCML package and keep its text, font and JavaScript companions together. The guide walks through preview, verification and reversal. [WinCCML editing guide](../skills/hmi-unified-agent-editing/references/winccml-screens.md)
-- **Verification and recovery.** VCI object sync binds apply to the reviewed preview and verifies independent readback. MCP applies its file policy to resolved package paths. For Unified alarm writes, the committed result remains available when verification or the MCP response fails after commit. [VCI file policy](VCI_OBJECT_WORKFLOW.md#configure-mcp-file-access)
+- **Native V21.1 workflows.** Exchange standalone Unified screens as WinCCML, validate projects and PLC tags, work with Unified master copies and recipes, and transfer PLC user alarm text lists and library translations. Check `capabilities` in the target session. [Screen exchange](WINCCML_SCREEN_EXCHANGE.md) · [Project and tag validation](PROJECT_AND_PLC_TAG_VALIDATION.md) · [Master copies and recipes](UNIFIED_MASTER_COPIES_AND_RECIPES.md) · [Portable texts](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md)
+- **Verification and recovery.** VCI object sync binds apply to the reviewed preview and verifies independent readback. MCP applies its file policy to resolved package paths. Unified alarm apply verifies the requested alarms after commit. If MCP times out, it reports the last confirmed transaction status and marks readback as unconfirmed. [VCI file policy](VCI_OBJECT_WORKFLOW.md#configure-mcp-file-access)
 
 ## Compatibility
 
 | Portal release | Candidate scope |
 | --- | --- |
 | V21 | Supported V21-line baseline. Existing CLI and MCP workflows remain available. Capability discovery reports the release requirement for the new VCI object operations. |
-| V21.1 | Scoped validation of release routing, project lifecycle and VCI object workflows through the V21 compatibility API. Check `doctor` for `portalRelease`, the worker path and assembly version. |
+| V21.1 | Scoped validation of routing, project lifecycle and VCI workflows through the V21 compatibility worker. The optional native worker adds the release-gated workflows above. Check `doctor` for `portalRelease`, worker path and assembly version. |
 
-CLI and MCP expose the same 197 commands, with three additional MCP session-management tools. The new VCI object operations check the selected Portal release at runtime. Native Hardware Declaration Data (HWL) exchange is a separate follow-up. The preview includes the existing AutomationML workflows for supported hardware exchange. [Command reference](generated/COMMAND_REFERENCE.md) · [MCP reference](generated/MCP_TOOL_REFERENCE.md) · [AutomationML workflow](AUTOMATIONML.md)
+CLI and MCP expose the same 211 commands, with three additional MCP session-management tools. The new VCI object operations check the selected Portal release at runtime. Native Hardware Declaration Data (HWL) exchange is a separate follow-up. The preview includes the existing AutomationML workflows for supported hardware exchange. [Command reference](generated/COMMAND_REFERENCE.md) · [MCP reference](generated/MCP_TOOL_REFERENCE.md) · [AutomationML workflow](AUTOMATIONML.md)
 
 ## Validation and limits
 
 Source validation covered CLI/MCP parity, API checks and release gating on V21 and V21.1. On disposable V21.1 projects, VCI tests exercised verified export, connection, sync and rollback. A scripted Unified screen passed width, translation and JavaScript comment edits and their reversals with independent TIA readback. Earlier preview results apply to their original artifacts. [V21.1 compatibility validation](TIA_PORTAL_VERSION_SUPPORT.md#v211-compatibility-validation)
 
-Installer acceptance is pending for the exact preview.11 artifact. It covers the packaged CLI, MCP host and worker, release selection on V21 and V21.1, and a reversible V21.1 WinCCML edit through the installed worker. Verify SHA-256 checksums and use a disposable project for write testing. [Release checklist](RELEASE_CHECKLIST.md)
+Installer acceptance is pending for the exact preview.11 artifact. It covers the packaged CLI, MCP host and worker profiles, release selection on V21 and V21.1, and a reversible V21.1 WinCCML edit through the installed native worker. Verify SHA-256 checksums and use a disposable project for write testing. [Release checklist](RELEASE_CHECKLIST.md)

@@ -1,7 +1,7 @@
 {
   "name": "opentia-toolkit",
-  "version": "1.0.0-preview.8",
-  "description": "Codex workflows, skills, and MCP configuration for Siemens TIA Portal automation with OpenTiaToolkit.",
+  "version": "1.0.0-preview.11",
+  "description": "OpenTiaToolkit skills and MCP configuration for Siemens TIA Portal V21 and scoped V21.1 workflows in Codex.",
   "author": {
     "name": "OpenTiaToolkit Contributors",
     "url": "https://github.com/mistik91/OpenTiaToolkit"
@@ -21,8 +21,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "OpenTiaToolkit",
-    "shortDescription": "TIA Portal MCP tools for HMI and hardware workflows.",
-    "longDescription": "Provides MCP server configuration, TIA Portal session guidance, HMI Unified editing skills, and generic hardware engineering operations for OpenTiaToolkit. Install the MCP host and register the exact isolated V21 worker with Siemens Openness before use.",
+    "shortDescription": "MCP tools for TIA Portal V21 and scoped V21.1 workflows.",
+    "longDescription": "Provides session guidance, Unified HMI editing, VCI object workflows, and generic hardware engineering for TIA Portal V21 and documented V21.1 workflows. Install OpenTiaToolkit and register the exact isolated V21 worker with Siemens Openness before use.",
     "developerName": "OpenTiaToolkit Contributors",
     "category": "Developer Tools",
     "capabilities": [
