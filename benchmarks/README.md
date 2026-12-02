@@ -2,9 +2,14 @@
 
 Public documentation uses portable example roots (`C:/OpenTiaBench`, `C:/src/OpenTiaToolkit`, and the illustrative `Coordinator`/`Agent` accounts). Historical evidence remains at its original dates and hashes; substitute your own paths and identities. Archived raw traces and licensed TIA fixtures are kept outside this public source repository.
 
-This directory contains the executable OpenTiaToolkit agent benchmark slice. Twenty-nine cases cover discovery, guarded PLC and HMI mutation, constrained PLC code editing, native SCL multi-object authoring, structured S7DCL data authoring, brownfield LAD interlock and timer editing, independent PLCSIM Advanced temporal behavior, engineering-blueprint orchestration, bidirectional VCI synchronization, library reuse, hardware relocation and rollback behavior, computed multi-row planning, cross-domain remapping and transfer, catalog-driven Siemens and third-party GSDML topology provisioning, brownfield modernization, discrete-alarm and trend-logging reconciliation, guarded retirement, and an unsupported Multiuser boundary.
+This directory contains the executable OpenTiaToolkit agent benchmark suite. Cases cover discovery, guarded PLC and HMI mutation, native SCL and SIMATIC SD authoring, PLCSIM Advanced temporal behavior, engineering blueprints, VCI synchronization, library reuse, hardware and PLC tag reconciliation, Siemens and third-party GSDML topology, AutomationML handoffs, alarm and trend-logging workflows, and Multiuser boundaries.
 
 The benchmark is in this repository because the cases, skills, command contracts, and fixtures must evolve together. Large TIA project artifacts stay outside Git; only their identity and integrity hashes are versioned here.
+
+OTT-39 stages two synthetic AR APC exports and restores a two-controller fixture.
+It scores the native additive previews, the exact confirmed apply, preservation
+and fresh readback, and a repeat no-op. The [fixture builder](fixtures/builders/ott-39/README.md)
+records how to regenerate and qualify the inputs.
 
 The first formal 3-trial model campaign is summarized in
 [`reports/initial-model-qualification-20260731.md`](reports/initial-model-qualification-20260731.md).

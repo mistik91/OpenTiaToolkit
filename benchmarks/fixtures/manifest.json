@@ -269,6 +269,21 @@
         "Independent fresh gold restores passed all 15 temporal scenarios and 26 typed assertions at zero compile errors/warnings; offline inventories, original Main hash, and simulator cleanup/online comparison were proven.",
         "Independent semantic controls rejected a 100 ms timer, ignored Permit, ignored Reset, and per-scan counting. A real final compile failure after preceding operations applied proved exact instance-before-FB rollback and baseline restoration."
       ]
+    },
+    {
+      "id": "tia-v21-automationml-17",
+      "kind": "tia-project-archive",
+      "archiveFileName": "Baseline.zap21",
+      "sha256": "B1EA1302C1702F3C4BE8A8AAB1E88A0AEDAF36D4691F1720B4C57DCAE51B7ACA",
+      "sizeBytes": 403623,
+      "tiaVersion": "V21 Update 2",
+      "projectName": "AutomationMlFixture",
+      "plcName": "SeedController",
+      "notes": [
+        "Synthetic two-controller project from the AutomationML MultiPlc acceptance generator.",
+        "Restore a fresh archive per trial. The approved remote station is absent from the archive.",
+        "The archive stays outside Git. The two synthetic AR APC handoffs are separate hash-bound workspace inputs."
+      ]
     }
   ]
 }

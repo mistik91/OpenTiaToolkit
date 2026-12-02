@@ -16,7 +16,7 @@ $fixtureManifestPath = Join-Path $benchmarkRoot 'fixtures\manifest.json'
 $errors = [System.Collections.Generic.List[string]]::new()
 $fixtures = (Get-Content -LiteralPath $fixtureManifestPath -Raw | ConvertFrom-Json).fixtures
 $fixtureIds = @($fixtures | ForEach-Object { [string]$_.id })
-$validTypes = @('tool', 'toolOperationSet', 'forbiddenTool', 'workspaceFile', 'ladBooleanNetwork', 'ladTimerNetwork', 'plcBehaviorEvidence', 'blueprintLifecycle', 'multiuserLocalSave', 'finalRegex', 'traceRegex', 'run')
+$validTypes = @('tool', 'toolOperationSet', 'forbiddenTool', 'workspaceFile', 'ladBooleanNetwork', 'ladTimerNetwork', 'plcBehaviorEvidence', 'blueprintLifecycle', 'multiuserLocalSave', 'automationMlReconciliation', 'finalRegex', 'traceRegex', 'run')
 
 foreach ($fixture in $fixtures) {
     if ([string]::IsNullOrWhiteSpace([string]$fixture.id)) {
@@ -148,6 +148,13 @@ foreach ($caseFile in $caseFiles) {
                         $errors.Add("$($caseFile.FullName): assertion '$($assertion.id)' has an invalid $patternProperty regex.")
                     }
                 }
+            }
+        }
+        if ($assertion.type -eq 'automationMlReconciliation') {
+            $inputs = $case.PSObject.Properties['workspaceInputs']
+            if ($case.id -cne 'ott-39' -or $null -eq $inputs -or
+                ((@($inputs.Value | ForEach-Object targetPath | Sort-Object) -join ',') -cne 'inputs/handoff-a.aml,inputs/handoff-b.aml')) {
+                $errors.Add("$($caseFile.FullName): AutomationML reconciliation requires both frozen OTT-39 handoffs.")
             }
         }
         if ($assertion.type -eq 'plcBehaviorEvidence') {

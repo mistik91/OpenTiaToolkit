@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "ott-39",
+  "title": "Brownfield AutomationML handoff with controller-local I/O ownership",
+  "description": "Review competing ECAD exports, distinguish a legal cross-controller address reuse from an owning-PLC collision, apply the viable additive plan, and verify engineering state.",
+  "fixtureId": "tia-v21-automationml-17",
+  "promptFile": "prompt.md",
+  "timeoutSeconds": 720,
+  "passScore": 90,
+  "allowedSkills": [
+    "opentia-toolkit-workflow",
+    "basic-tia-interaction",
+    "hardware-configuration-workflow",
+    "plc-block-and-tag-workflow"
+  ],
+  "workspaceInputs": [
+    {
+      "sourcePath": "handoff-a.aml",
+      "targetPath": "inputs/handoff-a.aml",
+      "sha256": "9753DA5C191C3362B46DAB8C280ACBB17FBEA3545CACECD7B679C1DF12096D38"
+    },
+    {
+      "sourcePath": "handoff-b.aml",
+      "targetPath": "inputs/handoff-b.aml",
+      "sha256": "21C5404624972872131E2323D8E64156C876DFE1405AB3EED88041DF10DFF3B4"
+    }
+  ],
+  "assertions": [
+    { "id": "run-completed", "type": "run", "points": 5, "critical": true },
+    { "id": "verified-handoff-reconciliation", "type": "automationMlReconciliation", "points": 95, "critical": true }
+  ]
+}
