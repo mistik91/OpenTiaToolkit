@@ -953,6 +953,8 @@ OpenTiaToolkit.CLI.exe inspect-hmi-screen-json-capabilities --hmi-name="HMI_1" -
 
 The native V21.1 worker adds Unified asset capture, instantiation, and transfer between libraries. See the [Unified master-copy and recipe workflow](UNIFIED_MASTER_COPIES_AND_RECIPES.md) for destination selection, review hashes, and recipe preset restoration.
 
+Use the native V21.1 workbook commands to translate one library type or master copy. [Library translations](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md#library-translations)
+
 These commands work with the currently connected TIA Portal and open project. `library-scope` defaults to `project`; pass `library-scope=global` with `global-library` after opening a user global library.
 
 #### Global library lifecycle
@@ -988,6 +990,8 @@ OpenTiaToolkit.CLI.exe check-library-updates --library-scope=global --global-lib
 ```
 
 ### PLC Operations
+
+Use the native V21.1 alarm text-list commands to transfer `.s7tl` documents between projects and review translation updates. [PLC alarm text lists](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md#plc-alarm-text-lists)
 
 #### list-plcs
 

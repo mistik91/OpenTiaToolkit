@@ -94,6 +94,35 @@ namespace OpenTiaToolkit.Tests.Integration
             }
         }
 
+        [DataTestMethod]
+        [DataRow("export-plc-alarm-text-list", "plcAlarmTextDocuments", false, "output-path")]
+        [DataRow("import-plc-alarm-text-list", "plcAlarmTextDocuments", true, "input-path")]
+        [DataRow("export-library-texts", "libraryTextExchange", false, "output-path")]
+        [DataRow("import-library-texts", "libraryTextExchange", true, "input-path")]
+        public async Task Worker_V21PortableTextsAdvertiseResolvedPathsAndRequireTheNativeApi(
+            string name, string capability, bool import, string artifactParameter)
+        {
+            using var transport = await WorkerProcessTransport.StartAsync(
+                ResolveWorkerPath(), TimeSpan.FromSeconds(20), CancellationToken.None);
+            var commands = await transport.GetCommandsAsync(CancellationToken.None);
+            var command = commands.Single(item => item.Name == name);
+            Assert.AreEqual(import ? CommandRisk.Mutating : CommandRisk.ReadOnly, command.Risk);
+            Assert.AreEqual(import, command.SupportsPreview);
+            Assert.IsTrue(command.EnforcesResolvedFilePolicy);
+            Assert.AreEqual(CommandParameterKind.Path, command.Parameters.Single(parameter => parameter.Name == artifactParameter).Kind);
+            if (name == "import-library-texts")
+                Assert.AreEqual(CommandParameterKind.Path, command.Parameters.Single(parameter => parameter.Name == "manifest-path").Kind);
+
+            var capabilities = await transport.ExecuteAsync(new CommandInvocation { CommandName = "capabilities" }, CancellationToken.None);
+            Assert.IsTrue(capabilities.Success, capabilities.Message);
+            Assert.IsFalse(capabilities.Data!.Value.GetProperty(capability).GetProperty("available").GetBoolean());
+
+            var result = await transport.ExecuteAsync(new CommandInvocation { CommandName = name }, CancellationToken.None);
+            Assert.IsFalse(result.Success);
+            Assert.IsFalse(result.Data!.Value.GetProperty("available").GetBoolean());
+            StringAssert.Contains(result.Message, "native V21.1 worker");
+        }
+
         [TestMethod]
         public async Task Worker_DiagnosticsUseLegacyOverrideToReadV21CompatibilityApiFromV211()
         {

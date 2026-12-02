@@ -141,6 +141,7 @@ internal sealed class VciPackageSnapshot
             rows.Children.Count != after.Children.Count)
             throw new InvalidOperationException("Alarm sync requires the existing list with the same entry ranges.");
         var translations = new YamlScalarNode("entry");
+        var maskedRows = new YamlSequenceNode { Tag = after.Tag };
         for (var index = 0; index < rows.Children.Count; index++)
         {
             if (rows.Children[index] is not YamlMappingNode row || after.Children[index] is not YamlMappingNode changed ||
@@ -149,9 +150,13 @@ internal sealed class VciPackageSnapshot
                 oldLanguages.Children.Count != newLanguages.Children.Count ||
                 !oldLanguages.Children.Keys.All(key => newLanguages.Children.TryGetValue(key, out var value) && value is YamlScalarNode))
                 throw new InvalidOperationException("Alarm sync permits edits to text in existing entry languages.");
-            changed.Children[translations] = oldLanguages;
+            var maskedRow = new YamlMappingNode(changed.Children) { Tag = changed.Tag };
+            maskedRow.Children[translations] = oldLanguages;
+            maskedRows.Add(maskedRow);
         }
-        if (CanonicalHash(baseline) != CanonicalHash(next))
+        var masked = new YamlMappingNode(next.Children) { Tag = next.Tag };
+        masked.Children[new YamlScalarNode("entries")] = maskedRows;
+        if (CanonicalHash(baseline) != CanonicalHash(masked))
             throw new InvalidOperationException("Alarm sync requires the same list identity, metadata and entry ranges as the exact project list.");
     }
 

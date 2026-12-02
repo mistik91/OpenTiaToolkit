@@ -162,6 +162,8 @@ The native worker loads the `21.1.0.0` Openness assemblies from `PublicAPI\V21.1
 
 For project integrity and existing PLC tag checks, use the native V21.1 worker and review the separate entries under `capabilities.validation`. [Project and PLC tag validation](PROJECT_AND_PLC_TAG_VALIDATION.md)
 
+Standalone PLC alarm text documents and library translation workbooks use the native V21.1 worker. Check `capabilities.plcAlarmTextDocuments` and `capabilities.libraryTextExchange` after selecting a Portal instance. Mapped alarm text lists use the VCI capability checks. [Portable alarm texts and library translations](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md)
+
 ## Testing Guidance
 
 Integration tests are designed for a locally installed TIA environment and a real test project.

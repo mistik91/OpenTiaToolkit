@@ -86,6 +86,8 @@ namespace OpenTiaToolkit.Core
             services.AddSingleton<HmiScreenWinCcMlExchange>();
             services.AddSingleton<HmiParameterSets>();
             services.AddSingleton<HmiMasterCopies>();
+            services.AddSingleton<PlcAlarmTextExchange>();
+            services.AddSingleton<LibraryTextExchange>();
             services.AddSingleton<EngineeringValidationService>();
             services.AddSingleton<HmiService>(serviceProvider =>
                 new HmiService(

@@ -1,6 +1,6 @@
 ---
 name: library-workflow
-description: Use for OpenTiaToolkit Siemens TIA Portal library workflows, including browsing and reusing project or global library master copies, capturing and placing V21.1 Unified HMI assets, listing type versions, and checking library updates.
+description: Use for OpenTiaToolkit Siemens TIA Portal library workflows, including project or global library master copies, native V21.1 library translation workbooks, Unified HMI assets, type versions, and library update checks.
 ---
 
 # Library Workflow
@@ -90,6 +90,14 @@ Before changing a project that already contains library-managed instances, run:
 ```text
 check-library-updates --library-scope=global --global-library="<name>" --include-up-to-date=false
 ```
+
+## Library translation workbooks
+
+1. Check `capabilities.libraryTextExchange.available` on the native V21.1 worker. Resolve the exact library, object kind and path. For a type, check its released default version with `get-library-type-versions`.
+2. Run `export-library-texts` for one `object-kind=type` or `object-kind=master-copy`. Pass `object-path`, the active `source-culture` and `target-cultures`, and a new `output-path` directory. Keep `LibraryTexts.xlsx` beside `manifest.json`.
+3. Edit a copy of the workbook. Preserve both sheets, internal IDs, paths, source text and substitution metadata. Edit literal target-language cells in **User Texts**. Retain placeholders and leave unchanged translations intact.
+4. Preview `import-library-texts` with the exact same library object, the original `manifest-path`, and the edited `input-path`. Use a writable user global library for global import. On a stale baseline, get a fresh export and reconcile the edits.
+5. Apply with `dry-run=false`, `confirm=true`, and the reviewed `preview-sha256` in the same session. Check `verified` and re-export the exact object. Run `save-project` for a project library or save the user global library in TIA Portal. Version increment and updating placed instances use separate library operations.
 
 ## Artifacts
 

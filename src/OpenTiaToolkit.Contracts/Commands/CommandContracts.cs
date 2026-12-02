@@ -67,6 +67,10 @@ public sealed class CommandFilePolicy
         string.Equals(command, "sync-vci-object", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "export-hmi-screen-winccml", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "import-hmi-screen-winccml", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "export-plc-alarm-text-list", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "import-plc-alarm-text-list", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "export-library-texts", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "import-library-texts", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "validate-plc-tags", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "apply-blueprint", StringComparison.OrdinalIgnoreCase);
 }

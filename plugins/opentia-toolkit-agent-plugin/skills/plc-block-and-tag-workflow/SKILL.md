@@ -63,9 +63,19 @@ Use the newer PLC surface commands instead of scraping broad tree output:
 - `list-external-sources` shows imported PLC source files.
 - `list-watch-tables` shows PLC watch and force tables.
 - `list-technology-objects` shows motion/technology objects.
-- `list-plc-alarm-text-lists` shows PLC alarm/text-list surface items.
+- `list-plc-alarm-text-lists` shows user and system lists at the PLC root and in software units, including their IDs and range kinds.
 
 Treat cross-reference output as impact-analysis evidence, not as permission to mutate by itself. If it returns many rows, prefer `output-path` and summarize the key blocks/tables before proceeding.
+
+## Portable PLC alarm text lists
+
+1. Verify the project and run `list-plcs` and `list-plc-alarm-text-lists`. Choose an exact user list with `plc-name` and `text-list-name`. Add `unit-name` for a software-unit list.
+2. Use `export-plc-alarm-text-list` to write the native `.s7tl` file. Check `capabilities.plcAlarmTextDocuments.available` on the native V21.1 worker. Export all cultures for translation updates.
+3. Keep the list name, ID, range kind, comments, entry ranges and culture keys. Edit values in the `entry` maps and preserve Siemens substitution tokens.
+4. Preview `import-plc-alarm-text-list` on the exact destination. `mode=create` checks name and ID conflicts. `mode=update-translations` reviews text changes on the matching list. All document cultures must be active in the destination.
+5. Apply with `confirm=true`, `dry-run=false` and the same session's `preview-sha256`. Include the preview's `review.baseHash` as `base-hash` for updates. Re-export and compile the PLC to verify the change. Save explicitly when requested.
+
+Use [the VCI workflow](../vci-sync-workflow/SKILL.md) when the user asks to synchronize an existing mapping. The standalone document can be used after reconnecting with a fresh preview.
 
 ## Verification Loop
 

@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 207,
+  "commandCount": 211,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -3206,6 +3206,64 @@
       ]
     },
     {
+      "name": "export-library-texts",
+      "description": "Exports one native V21.1 library text workbook with its baseline manifest",
+      "category": "Project Texts",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "library-scope",
+          "type": "String",
+          "required": false,
+          "defaultValue": "project",
+          "description": "Project or global library"
+        },
+        {
+          "name": "global-library",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Name or path of the exact open user global library"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Type or master-copy"
+        },
+        {
+          "name": "object-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact path relative to Types or Master copies"
+        },
+        {
+          "name": "output-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "New directory for LibraryTexts.xlsx and manifest.json"
+        },
+        {
+          "name": "source-culture",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact active source culture"
+        },
+        {
+          "name": "target-cultures",
+          "type": "StringArray",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact active target cultures"
+        }
+      ]
+    },
+    {
       "name": "export-plc",
       "description": "Exports all PLC blocks to XML files",
       "category": "PLC",
@@ -3225,6 +3283,50 @@
           "required": true,
           "defaultValue": null,
           "description": "The directory path for XML export"
+        }
+      ]
+    },
+    {
+      "name": "export-plc-alarm-text-list",
+      "description": "Exports a standalone Siemens PLC user alarm text document with the native V21.1 API",
+      "category": "Project Texts",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact PLC software name"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit name. Omit for a PLC root list"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text-list name"
+        },
+        {
+          "name": "output-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "New .s7tl output file"
+        },
+        {
+          "name": "cultures",
+          "type": "StringArray",
+          "required": false,
+          "defaultValue": null,
+          "description": "Active cultures to export. Defaults to all cultures"
         }
       ]
     },
@@ -5333,6 +5435,150 @@
           "required": false,
           "defaultValue": false,
           "description": "Allow replacement of matching tags in the destination table"
+        }
+      ]
+    },
+    {
+      "name": "import-library-texts",
+      "description": "Previews or applies target-language edits from one reviewed Siemens library workbook",
+      "category": "Project Texts",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "library-scope",
+          "type": "String",
+          "required": false,
+          "defaultValue": "project",
+          "description": "Project or global library"
+        },
+        {
+          "name": "global-library",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Name or path of the exact open user global library"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Type or master-copy"
+        },
+        {
+          "name": "object-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact path relative to Types or Master copies"
+        },
+        {
+          "name": "manifest-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Export manifest beside the original LibraryTexts.xlsx"
+        },
+        {
+          "name": "input-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Translated copy of the exact exported .xlsx workbook"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review workbook changes without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize the reviewed import"
+        }
+      ]
+    },
+    {
+      "name": "import-plc-alarm-text-list",
+      "description": "Previews or applies one standalone Siemens PLC user alarm text document",
+      "category": "Project Texts",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "plc-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact PLC software name"
+        },
+        {
+          "name": "unit-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact software unit name. Omit for a PLC root list"
+        },
+        {
+          "name": "text-list-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact PLC user alarm text-list name"
+        },
+        {
+          "name": "input-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Siemens .s7tl document declaring the exact list name"
+        },
+        {
+          "name": "mode",
+          "type": "String",
+          "required": false,
+          "defaultValue": "create",
+          "description": "create or update-translations"
+        },
+        {
+          "name": "base-hash",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Destination baseHash from the preview for a translation update"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review the document and target without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize the reviewed import"
         }
       ]
     },
