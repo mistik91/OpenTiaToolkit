@@ -97,6 +97,7 @@ Select the cases applicable to the changed contract:
 - stale base hash, stale plan, or changed target is rejected;
 - one-use plan or blueprint token replay is rejected;
 - ambiguous selection and duplicate-name collisions fail closed;
+- When a mutation requires independent selectors to identify the same target, start with individually valid selectors for different targets. The initial request must reject the mismatch before issuing a usable preview or writing state. Use a fresh read to confirm both targets are unchanged.
 - partial success followed by a later failure rolls back the whole transaction;
 - restored canonical hash or fresh exported state matches the pre-transaction state;
 - worker crash, reset, reconnect, and cancellation do not corrupt the host session;
