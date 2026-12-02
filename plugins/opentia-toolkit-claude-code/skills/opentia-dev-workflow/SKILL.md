@@ -11,6 +11,8 @@ Use this skill for repo work on OpenTiaToolkit itself. Preserve the shared comma
 
 ## Code Change Workflow
 
+Before editing behavior, derive and record a few pass/fail cases from the agreed plan in the goal or first work update. For each, name the concrete inputs or starting state, the entry point, the expected result, and where any rejection must happen. When deriving cases for a mutation, read the [adversarial coverage](references/validation-ladder.md#adversarial-coverage) and select the checks that apply. Include what must remain unchanged and use fresh readback to prove any applicable rollback. Resolve routine cases from context and clarify only unresolved behavior that could change the implementation. Use the same cases for verification and review.
+
 1. Inspect the existing command/service/test pattern and the current diff before editing.
 2. Classify the change by the highest affected validation tier below.
 3. Keep command names and arguments kebab-case for CLI-shaped APIs.
