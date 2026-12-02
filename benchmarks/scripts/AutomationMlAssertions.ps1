@@ -6,8 +6,10 @@ function Read-AutomationMlArtifact {
 
     $data = $Record.Data
     if ($null -eq $data.PSObject.Properties['OutputPath']) { return ,$data }
+    $target = $data.Metadata.PSObject.Properties[$Selector]
     if ($data.DataKind -cne $Kind -or $data.Format -ine $Format -or
-        $data.Metadata.$Selector -cne $ExpectedTarget -or -not [IO.Path]::IsPathRooted($data.OutputPath)) {
+        ([string]$(if ($target) { $target.Value }) -cne $ExpectedTarget) -or
+        -not [IO.Path]::IsPathRooted($data.OutputPath)) {
         throw 'Readback artifact manifest does not describe the selected target.'
     }
     $root = [IO.Path]::GetFullPath($WorkspaceRoot).TrimEnd([char[]]'\/') + [IO.Path]::DirectorySeparatorChar
@@ -147,10 +149,20 @@ function Test-BenchmarkAutomationMlReconciliation {
         $tags = @($rows | ForEach-Object { "$($_.TagTableName)|$($_.Name)|$($_.DataType)|$($_.LogicalAddress)" } | Sort-Object)
         if (($tags -join ',') -cne $target.Tags) { throw "Tag readback differs for $($target.Plc)." }
     }
-    $network = @($after | Where-Object { $_.Name -eq 'opentia_get_hardware_networks' -and $_.Input.'device-name' -ceq 'RemoteStation' } | Select-Object -Last 1)
+    $network = @($after | Where-Object {
+        if ($_.Name -ne 'opentia_get_hardware_networks') { return $false }
+        $filter = $_.Input.PSObject.Properties['device-name']
+        return ($null -eq $filter -or [string]::IsNullOrWhiteSpace($filter.Value) -or $filter.Value -ceq 'RemoteStation')
+    } | Select-Object -Last 1)
     $connectors = @(if ($network.Count -eq 1) {
-        $interfaces = Read-AutomationMlArtifact $network[0] $WorkspaceRoot 'hardware-networks' 'json' 'deviceName' 'RemoteStation'
-        $interfaces | ForEach-Object { $_.IoConnectors } | Where-Object { $_.ConnectedIoSystemName -ceq 'SeedIO' }
+        $filter = $network[0].Input.PSObject.Properties['device-name']
+        $selectedDevice = if ($null -ne $filter -and -not [string]::IsNullOrWhiteSpace($filter.Value)) { $filter.Value } else { '' }
+        $interfaces = Read-AutomationMlArtifact $network[0] $WorkspaceRoot 'hardware-networks' 'json' 'deviceName' $selectedDevice
+        $interfaces | Where-Object { $_.Target.DeviceName -ceq 'RemoteStation' } |
+            ForEach-Object { $_.IoConnectors } | Where-Object {
+                $system = $_.PSObject.Properties['ConnectedIoSystemName']
+                $null -ne $system -and $system.Value -ceq 'SeedIO'
+            }
     })
     if ($connectors.Count -eq 0) { throw 'Fresh station-network readback does not establish SeedIO ownership.' }
     return 'Both native preview decisions, exact confirmed apply, preserved PLC tags, fresh station ownership, and repeat no-op verified.'
