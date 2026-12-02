@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **207**
+Commands: **211**
 
 ## Devices
 
@@ -1436,6 +1436,32 @@ Runs the native V21.1 project integrity check in validation-only mode
 
 ## Project Texts
 
+### export-library-texts
+
+Exports one native V21.1 library text workbook with its baseline manifest
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `library-scope` | String | no | project | Project or global library |
+| `global-library` | String | no |  | Name or path of the exact open user global library |
+| `object-kind` | String | yes |  | Type or master-copy |
+| `object-path` | String | yes |  | Exact path relative to Types or Master copies |
+| `output-path` | Path | yes |  | New directory for LibraryTexts.xlsx and manifest.json |
+| `source-culture` | String | yes |  | Exact active source culture |
+| `target-cultures` | StringArray | yes |  | Exact active target cultures |
+
+### export-plc-alarm-text-list
+
+Exports a standalone Siemens PLC user alarm text document with the native V21.1 API
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `plc-name` | String | yes |  | Exact PLC software name |
+| `unit-name` | String | no |  | Exact software unit name. Omit for a PLC root list |
+| `text-list-name` | String | yes |  | Exact PLC user alarm text-list name |
+| `output-path` | Path | yes |  | New .s7tl output file |
+| `cultures` | StringArray | no |  | Active cultures to export. Defaults to all cultures |
+
 ### export-texts
 
 Exports project texts to a Siemens project text workbook
@@ -1447,6 +1473,38 @@ Exports project texts to a Siemens project text workbook
 | `target-cultures` | StringArray | yes |  | Target language culture names |
 | `categories` | StringArray | no |  | Optional project text category identifiers |
 | `objects` | StringArray | yes |  | Top-level device or device-item names to export |
+
+### import-library-texts
+
+Previews or applies target-language edits from one reviewed Siemens library workbook
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `library-scope` | String | no | project | Project or global library |
+| `global-library` | String | no |  | Name or path of the exact open user global library |
+| `object-kind` | String | yes |  | Type or master-copy |
+| `object-path` | String | yes |  | Exact path relative to Types or Master copies |
+| `manifest-path` | Path | yes |  | Export manifest beside the original LibraryTexts.xlsx |
+| `input-path` | Path | yes |  | Translated copy of the exact exported .xlsx workbook |
+| `dry-run` | Boolean | no | True | Review workbook changes without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize the reviewed import |
+
+### import-plc-alarm-text-list
+
+Previews or applies one standalone Siemens PLC user alarm text document
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `plc-name` | String | yes |  | Exact PLC software name |
+| `unit-name` | String | no |  | Exact software unit name. Omit for a PLC root list |
+| `text-list-name` | String | yes |  | Exact PLC user alarm text-list name |
+| `input-path` | Path | yes |  | Siemens .s7tl document declaring the exact list name |
+| `mode` | String | no | create | create or update-translations |
+| `base-hash` | String | no |  | Destination baseHash from the preview for a translation update |
+| `dry-run` | Boolean | no | True | Review the document and target without writing to TIA |
+| `preview-sha256` | String | no |  | Hash returned by the reviewed dry run |
+| `confirm` | Boolean | no | False | Authorize the reviewed import |
 
 ### import-texts
 

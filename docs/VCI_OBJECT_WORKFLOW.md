@@ -73,7 +73,10 @@ sync-vci-object --workspace-name="Alarm_Repo" --object-kind=plc-user-alarm-text-
 - **Named Value Type.** Edit decimal values of existing members in one unpublished UTF-8 `.nvt` document. Preserve the name, namespace, integer base type, attributes, member names and order, and default. The toolkit compiles the selected software unit and independently verifies the original document if it rolls back after a compiler failure.
 - **Tag table.** Keep the complete exported representation, including defaults. Siemens may add defaults to abbreviated definitions or retain a tag omitted from the file. A readback mismatch triggers rollback.
 - **PLC alarm text list.** Export the exact list into a dedicated empty workspace in the same toolkit session before import. Retrieve the `.s7tl` mapping path through `list-vci-mappings` and pass it relative to the workspace root. Change existing translations and preserve the list identity, metadata, languages and ranges. Openness can leave the mapped object name blank. `MappingIdentityUnavailable` is expected even when the toolkit has the same-session export binding it needs for import. If that binding is lost after a reset or restart, export to a new dedicated workspace and review the edits against that fresh package before applying.
+
 - **Unified library UDT.** Edit the definition YAML and preserve the metadata and integrity companions. The toolkit verifies the new `InWork` revision and the existing committed default. Siemens can report `Unequal` while the draft is open. Review or release the draft in Portal as a separate action. Resolve an existing draft before importing again.
+
+Use the native V21.1 document commands to transfer an alarm list between projects or import one without a VCI workspace. [Standalone PLC alarm text lists](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md#plc-alarm-text-lists)
 
 ### Refresh a Unified screen from TIA
 

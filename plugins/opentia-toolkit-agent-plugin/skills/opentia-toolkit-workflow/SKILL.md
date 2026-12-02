@@ -22,7 +22,7 @@ Keep this skill thin. After routing, follow the specialized skill or the MCP too
    - PLC code generation or modification in LAD, SCL, S7DCL/S7RES, external source, or SimaticML: use `plc-code-engineering` after target discovery.
    - WinCC Unified discrete-alarm discovery, exact reads, create/update JSON applies, or guarded deletion: use `hmi-discrete-alarm-workflow`.
    - Unified HMI trend logging, logging tags, data logs, or bulk logging configs: use `hmi-trend-logging-workflow`.
-   - Project/global library browsing, master copies, library types, UDT versions, update checks, or approved asset reuse: use `library-workflow`.
+   - Project/global library browsing, master copies, library translation workbooks, library types, UDT versions, update checks, or approved asset reuse: use `library-workflow`.
    - Version Control Interface workspace, mapping, status, export/connect/sync work: use `vci-sync-workflow`.
    - Project Server, Multiuser local sessions, markings, conflicts, save/check-in, or stale-session recreation: use `multiuser-collaboration-workflow`.
    - Project languages, internationalization, translation export/import, project text workbooks, `list-project-languages`, `export-texts`, or `import-texts`: use this skill plus `basic-tia-interaction`.
@@ -59,6 +59,7 @@ Use dry-runs, previews, or status reads before applying changes when the command
 - `create-hmi-trends`, `remove-hmi-logging-tags`, `delete-hmi-data-logs`: start with `dry-run=true`.
 - `apply-unified-discrete-alarms` and `delete-unified-discrete-alarm`: start with `dry-run=true`, retain exact names and fresh canonical hashes, and follow `hmi-discrete-alarm-workflow` before applying.
 - `import-texts`: start with the default `dry-run=true`; apply project text workbook changes only with explicit user intent and `dry-run=false`.
+- `import-plc-alarm-text-list` and `import-library-texts`: check the native V21.1 capability and preview the exact target. Apply with `dry-run=false`, `confirm=true`, and the same session's reviewed `preview-sha256`.
 - `copy-from-master-copy`: start with `dry-run=true`; apply only with `dry-run=false` and `confirm=true` after confirming the master copy matches the target domain.
 - `create-hmi-master-copy`, `copy-hmi-from-master-copy`, `copy-library-master-copy`, and `apply-hmi-parameter-set-patch`: check the native V21.1 capability and preview first. Apply with `dry-run=false`, `confirm=true`, and the reviewed `preview-sha256` in the same session.
 - `import-source`, `generate-blocks-from-source`: start with `dry-run=true`; apply only with `dry-run=false` and `confirm=true`, then verify with `get-block-info`/`get-blocks` and `compile-software`.

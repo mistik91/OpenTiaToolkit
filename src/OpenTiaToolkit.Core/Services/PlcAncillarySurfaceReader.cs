@@ -27,8 +27,7 @@ namespace OpenTiaToolkit.Core.Services
                 Enumerate("TechnologicalObjectGroup", new[] { "TechnologicalObjects", "TechnologicalInstances", "TechnologyObjects" }, "TechnologyObject", "Technology Objects"));
 
         public Task<IReadOnlyList<PlcSurfaceItem>> ListPlcAlarmTextListsAsync() =>
-            Task.Run<IReadOnlyList<PlcSurfaceItem>>(() =>
-                Enumerate("PlcAlarmTextlistGroup", new[] { "TextLists", "AlarmTextLists", "PlcAlarms", "Alarms" }, "AlarmTextList", "PLC Alarms & Text Lists"));
+            Task.Run(() => PlcAlarmTextListInventory.ListSurfaces(_sessionContext.PlcSoftware));
 
         private List<PlcSurfaceItem> Enumerate(
             string groupProperty,

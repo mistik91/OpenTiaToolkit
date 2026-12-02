@@ -23,6 +23,10 @@ namespace OpenTiaToolkit.Tests.Server
         [DataRow("export-vci-object")]
         [DataRow("connect-vci-object")]
         [DataRow("sync-vci-object")]
+        [DataRow("export-plc-alarm-text-list")]
+        [DataRow("import-plc-alarm-text-list")]
+        [DataRow("export-library-texts")]
+        [DataRow("import-library-texts")]
         [DataRow("apply-blueprint")]
         public async Task ResolvedPolicyCommands_DenyWorkersWithoutEnforcement(string name)
         {
