@@ -84,6 +84,8 @@ namespace OpenTiaToolkit.Core
                     serviceProvider.GetRequiredService<EngineeringSessionContext>()));
 
             services.AddSingleton<HmiScreenWinCcMlExchange>();
+            services.AddSingleton<HmiParameterSets>();
+            services.AddSingleton<HmiMasterCopies>();
             services.AddSingleton<EngineeringValidationService>();
             services.AddSingleton<HmiService>(serviceProvider =>
                 new HmiService(

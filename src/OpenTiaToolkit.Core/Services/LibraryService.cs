@@ -3,6 +3,7 @@ using OpenTiaToolkit.Core.Abstractions;
 using OpenTiaToolkit.Core.Models;
 using Siemens.Engineering;
 using Siemens.Engineering.Library;
+using Siemens.Engineering.Library.MasterCopies;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -376,7 +377,7 @@ public sealed class LibraryService : ILibraryService
             ?? throw new InvalidOperationException($"{source.GetType().Name}.{propertyName} is not available.");
     }
 
-    private static object NavigateFolder(object rootFolder, string? folderPath, string targetKind)
+    internal static object NavigateFolder(object rootFolder, string? folderPath, string targetKind)
     {
         var current = rootFolder;
         foreach (var segment in SplitPath(folderPath))
@@ -426,7 +427,14 @@ public sealed class LibraryService : ILibraryService
                 Path = CombinePath(folderPath, name),
                 Author = TiaReflectionHelper.GetProperty(masterCopy, "Author")?.ToString(),
                 CreationDate = TiaReflectionHelper.GetProperty(masterCopy, "CreationDate") as DateTime?,
-                ObjectType = TiaReflectionHelper.GetTypeName(masterCopy)
+                ObjectType = TiaReflectionHelper.GetTypeName(masterCopy),
+                Contents = masterCopy is MasterCopy copy
+                    ? copy.ContentDescriptions.Select(content => new LibraryMasterCopyContent
+                    {
+                        Name = content.ContentName,
+                        ObjectType = content.ContentType?.FullName
+                    }).ToArray()
+                    : Array.Empty<LibraryMasterCopyContent>()
             };
         }
 

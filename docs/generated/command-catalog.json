@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 201,
+  "commandCount": 207,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -454,6 +454,64 @@
           "required": false,
           "defaultValue": false,
           "description": "Explicitly authorizes this state-changing command after review of its target and impact."
+        }
+      ]
+    },
+    {
+      "name": "apply-hmi-parameter-set-patch",
+      "description": "Previews or applies a reviewed patch to one Unified HMI parameter set type and its engineering presets",
+      "category": "Unified HMI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name or device path from list-hmis"
+        },
+        {
+          "name": "type-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact existing type path or new name in an existing group"
+        },
+        {
+          "name": "patch",
+          "type": "Object",
+          "required": true,
+          "defaultValue": null,
+          "description": "Version 1 patch object with mode, fields and presets"
+        },
+        {
+          "name": "base-hash",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Inspection hash returned by get-hmi-parameter-set-type for updates"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review changes without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize the reviewed patch"
         }
       ]
     },
@@ -1605,6 +1663,85 @@
       ]
     },
     {
+      "name": "copy-hmi-from-master-copy",
+      "description": "Instantiates a supported Unified HMI master copy in an exact engineering collection",
+      "category": "Unified HMI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "library-scope",
+          "type": "String",
+          "required": false,
+          "defaultValue": "project",
+          "description": "Select the project or global library"
+        },
+        {
+          "name": "global-library",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Name or path of the exact open global library"
+        },
+        {
+          "name": "master-copy-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact entry path from list-master-copies"
+        },
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name or device path from list-hmis. Omit for a project graphic"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "One of screen, screen-group, tag, tag-table, tag-table-group, parameter-set-type, parameter-set-type-group, script-module, script-function, scheduled-task, text-list, graphic-list, system-text-list, project-graphic"
+        },
+        {
+          "name": "target-parent-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Existing group path, tag table or script module for the copied object"
+        },
+        {
+          "name": "expected-tag-bindings",
+          "type": "ObjectArray",
+          "required": false,
+          "defaultValue": null,
+          "description": "Expected referenced tags as objects with path, connection and address"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review the source and destination without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize the reviewed copy"
+        }
+      ]
+    },
+    {
       "name": "copy-hmi-screen-from-template",
       "description": "Copies a Unified HMI screen from a template screen with optional find/replace",
       "category": "Unified HMI",
@@ -1652,6 +1789,85 @@
           "required": false,
           "defaultValue": false,
           "description": "Explicitly authorizes this state-changing command after review of its target and impact."
+        }
+      ]
+    },
+    {
+      "name": "copy-library-master-copy",
+      "description": "Copies and verifies a master-copy entry between TIA project and open user global libraries",
+      "category": "Unified HMI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "source-library-scope",
+          "type": "String",
+          "required": false,
+          "defaultValue": "project",
+          "description": "Select the project or global source library"
+        },
+        {
+          "name": "source-global-library",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact name or path of the open global source library"
+        },
+        {
+          "name": "master-copy-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact source entry path from list-master-copies"
+        },
+        {
+          "name": "target-library-scope",
+          "type": "String",
+          "required": false,
+          "defaultValue": "project",
+          "description": "Select the project or global destination library"
+        },
+        {
+          "name": "target-global-library",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact name or path of the open writable global destination library"
+        },
+        {
+          "name": "target-folder-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Existing destination folder path under Master copies"
+        },
+        {
+          "name": "target-master-copy-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "New library entry name. Defaults to the source entry name"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review the source and destination without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize the reviewed copy"
         }
       ]
     },
@@ -1782,6 +1998,85 @@
           "required": false,
           "defaultValue": false,
           "description": "Explicitly authorizes this state-changing command after review of its target and impact."
+        }
+      ]
+    },
+    {
+      "name": "create-hmi-master-copy",
+      "description": "Captures one Unified HMI object into a TIA project or writable user global library",
+      "category": "Unified HMI",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name or device path from list-hmis. Omit for a project graphic"
+        },
+        {
+          "name": "object-kind",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "One of screen, screen-group, tag, tag-table, tag-table-group, parameter-set-type, parameter-set-type-group, script-module, script-function, scheduled-task, text-list, graphic-list, system-text-list, project-graphic"
+        },
+        {
+          "name": "source-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact path through existing groups or the parent table or script module"
+        },
+        {
+          "name": "library-scope",
+          "type": "String",
+          "required": false,
+          "defaultValue": "project",
+          "description": "Select the project or global library"
+        },
+        {
+          "name": "global-library",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Name or path of the exact open global library"
+        },
+        {
+          "name": "folder-path",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Existing destination folder path under Master copies"
+        },
+        {
+          "name": "master-copy-name",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Name of the new library entry. Defaults to the name of its source object"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Review the source and destination without writing to TIA"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Hash returned by the reviewed dry run"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Authorize the reviewed copy"
         }
       ]
     },
@@ -4038,6 +4333,29 @@
       ]
     },
     {
+      "name": "get-hmi-parameter-set-type",
+      "description": "Reads one Unified HMI parameter set type, its fields and engineering preset values",
+      "category": "Unified HMI",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name or device path from list-hmis"
+        },
+        {
+          "name": "type-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact parameter set type path from list-hmi-parameter-set-types"
+        }
+      ]
+    },
+    {
       "name": "get-hmi-screen-info",
       "description": "Gets detailed information about a Unified HMI screen",
       "category": "Unified HMI",
@@ -5365,6 +5683,36 @@
           "required": false,
           "defaultValue": null,
           "description": "Optional text filter"
+        },
+        {
+          "name": "page-size",
+          "type": "Integer",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional maximum number of rows returned in this page (1-1000)."
+        },
+        {
+          "name": "continuation-token",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Opaque continuation token returned by a previous page."
+        }
+      ]
+    },
+    {
+      "name": "list-hmi-parameter-set-types",
+      "description": "Lists Unified HMI parameter set types in the native V21.1 engineering project",
+      "category": "Unified HMI",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "hmi-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact Unified HMI software name or device path from list-hmis"
         },
         {
           "name": "page-size",

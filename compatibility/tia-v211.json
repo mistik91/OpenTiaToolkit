@@ -29,6 +29,11 @@
       "sha256": "bed96dd446e778c0d5f317ce31a0f5e2f9cc923165400d1b4e4d3b22ae6fc44b"
     },
     {
+      "name": "Siemens.Engineering.WinCC.dll",
+      "fileVersion": "2101.0.147.1",
+      "sha256": "72d4634db60c06069d753d4bc04481cae1fe32cc7c3a29ea1d2942a3d320c84b"
+    },
+    {
       "name": "Siemens.Engineering.WinCCUnified.dll",
       "fileVersion": "2101.0.147.1",
       "sha256": "feda118a61debf395cdba6f284f798932da615674d39af73fc5e886e70c9286a"
