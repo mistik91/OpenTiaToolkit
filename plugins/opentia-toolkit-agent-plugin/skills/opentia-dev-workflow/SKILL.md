@@ -49,34 +49,11 @@ For Phase 3 compatibility changes, also run the architecture worker-package cont
 
 ## Openness Allow-List Refresh
 
-For live TIA CLI or MCP work, register the isolated V21 worker after rebuilding it. CLI and MCP are vendor-free hosts and no longer belong in the Siemens allow-list. The allow-list is tied to the exact worker path, UTC timestamp, and SHA-256 hash.
+Before a live TIA call, use `doctor` to confirm the intended `workerPath` and `portalRelease`. Register only that isolated worker. V21-line releases use the shared Siemens `AllowList` with `-SkipVersionedWhitelist`.
 
-First verify whether the current shell is elevated:
-
-```powershell
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$principal = [Security.Principal.WindowsPrincipal]::new($identity)
-$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-```
-
-If it returns `False`, say that the rebuild can continue but the allow-list write requires an elevated Codex/session or an elevated shell. If it returns `True`, register the exact rebuilt executable before running live TIA validation.
-
-For the V21 worker Debug build:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Register-OpennessAllowList.ps1 -ExecutablePath .\src\OpenTiaToolkit.Worker.V21\bin\Debug\net48\OpenTiaToolkit.Worker.V21.exe
-```
-
-Pass `-PortalVersion 21.0` when validating against TIA Portal V21. If the active TIA version differs, use the matching version-specific key, such as `22.0` for V22.
-
-After registration, run a read-only smoke test before deeper live validation. Good CLI checks are:
-
-```powershell
-.\src\OpenTiaToolkit.CLI\bin\Debug\net48\OpenTiaToolkit.CLI.exe list-instances
-.\src\OpenTiaToolkit.CLI\bin\Debug\net48\OpenTiaToolkit.CLI.exe connect-instance --instance-id <pid>
-```
-
-For MCP, use `portal-status`, `list-instances`, and then `connect-instance` through the OpenTia MCP tools.
+1. Check the worker from the ordinary test shell with `scripts/Register-OpennessAllowList.ps1 -CheckOnly -ExecutablePath <worker> -SkipVersionedWhitelist`. An exact match uses the absolute path, UTC modification timestamp, and SHA-256. On older checkouts without `-CheckOnly`, compare `Path`, `DateModified` (UTC `yyyy/MM/dd HH:mm:ss.fff`), and the Base64 `FileHash` under `HKLM:\SOFTWARE\Siemens\Automation\Openness\AllowList\<worker-filename>`.
+2. Reuse a matching entry. For a missing match, when registration is authorized, use Windows `RunAs` to elevate the registration helper alone and check the exact entry again after it completes. `docs/CLI_TESTING.md` contains the commands when available in the checkout. Windows may require consent under its current policy. If consent is unavailable or elevation fails, report the unmatched worker as the live-test blocker and continue independent vendor-free checks.
+3. Run the CLI or MCP and TIA smoke test in the ordinary session. For an existing instance, use `list-instances` and `connect-instance`, then verify the project independently. For a new headless instance, check `portal-status` and `list-projects`, then close the instance created by the run.
 
 ## Skill And Plugin Packaging
 

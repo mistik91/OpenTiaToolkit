@@ -31,14 +31,45 @@ The Unified HMI integration tests skip cleanly when `OPEN_TIA_TEST_HMI_PROJECT_P
 
 The [WinCCML validation record](HMI_TAG_WINCCML_VALIDATION.md) covers reconciling a real grouped tag table and preserving native companion files. For a repeat run, restore an independent archive, export before the import, check collision preview and verified apply, and compare a fresh export before closing without saving.
 
-Register the exact V21 worker build used by the CLI and MCP from an elevated PowerShell session.
+## Openness Registration
+
+Before live validation, check the exact worker that the test run will launch. Use a standard 64-bit PowerShell session.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Register-OpennessAllowList.ps1 `
-  -ExecutablePath .\src\OpenTiaToolkit.Worker.V21\bin\Debug\net48\OpenTiaToolkit.Worker.V21.exe `
-  -PortalVersion 21.0 `
-  -SkipVersionedWhitelist
+$worker = '.\src\OpenTiaToolkit.Worker.V21\bin\Debug\net48\OpenTiaToolkit.Worker.V21.exe'
+$approval = & .\scripts\Register-OpennessAllowList.ps1 `
+  -ExecutablePath $worker -SkipVersionedWhitelist -CheckOnly
+if (-not $approval.Registered) {
+    throw "Openness registration required for $($approval.Path)."
+}
 ```
+
+`-CheckOnly` reads the Openness allow-list and reports `Registered` for each checked key. A match uses the worker's absolute path, UTC modification timestamp, and SHA-256. For V21.1 native commands, pass the exact `OpenTiaToolkit.Worker.V211.exe` that the host will select. Keep the executable at that path through the live run.
+
+### Request elevation for one registration
+
+When registration is authorized and missing, use the exact trusted worker at its final staging path. From the ordinary test shell, use `RunAs` to elevate just the registration helper. Windows decides whether consent is required based on the workstation policy and the current account.
+
+```powershell
+$worker = (Resolve-Path -LiteralPath $worker).Path
+$register = (Resolve-Path -LiteralPath '.\scripts\Register-OpennessAllowList.ps1').Path
+$approval = & $register -ExecutablePath $worker -SkipVersionedWhitelist -CheckOnly
+if (-not $approval.Registered) {
+    $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -ExecutablePath "{1}" -SkipVersionedWhitelist' -f $register, $worker
+    $helper = Start-Process -FilePath $windowsPowerShell -ArgumentList $arguments -Verb RunAs `
+      -WindowStyle Hidden -WorkingDirectory (Split-Path -Parent $windowsPowerShell) -PassThru
+    if (-not $helper.WaitForExit(30000) -or $helper.ExitCode -ne 0) {
+        throw "Openness registration helper did not complete successfully for $worker."
+    }
+    $approval = & $register -ExecutablePath $worker -SkipVersionedWhitelist -CheckOnly
+    if (-not $approval.Registered) { throw "Openness registration did not match $worker." }
+}
+```
+
+For direct registration from an administrator PowerShell session, run `.\scripts\Register-OpennessAllowList.ps1 -ExecutablePath $worker -SkipVersionedWhitelist`. Verify the registration with the read-only check.
+
+Run the CLI or MCP test in the original shell. Use `doctor` to confirm `workerPath` and `portalRelease` before the headless smoke test.
 
 Run build and test serially in the same workspace on Windows. Parallel build/test runs can leave `testhost` holding copied binaries and cause temporary file-lock warnings.
 
@@ -101,7 +132,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Test-CLI.ps1 `
 Optional harness switches:
 
 - `-BuildFirst`: builds `OpenTiaToolkit.sln` before the suite
-- `-RegisterAllowList`: runs the Openness allowlist helper before the suite
+- `-RegisterAllowList`: targets the configured CLI executable. Use the worker procedure above for the isolated V21-line worker.
 - `-CliPath`: points the harness at a different built executable
 - `-OutputRoot`: overrides the default `artifacts/cli-tests` root
 
