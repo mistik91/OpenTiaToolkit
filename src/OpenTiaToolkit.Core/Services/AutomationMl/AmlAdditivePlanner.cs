@@ -23,7 +23,7 @@ internal sealed class AmlIoAddress(string direction, int start, int? length)
 
 internal sealed class AmlStationAddition(string name, string deviceType, AmlModuleAddition head,
     IReadOnlyList<AmlModuleAddition> modules, string label, string subnet, string ioSystem, string controller,
-    string address, string? subnetMask)
+    string address, string? subnetMask, string? controllerInterface, int? ioSystemNumber)
 {
     public string Name { get; } = name;
     public string DeviceType { get; } = deviceType;
@@ -33,6 +33,8 @@ internal sealed class AmlStationAddition(string name, string deviceType, AmlModu
     public string Subnet { get; } = subnet;
     public string IoSystem { get; } = ioSystem;
     public string Controller { get; } = controller;
+    public string? ControllerInterface { get; } = controllerInterface;
+    public int? IoSystemNumber { get; } = ioSystemNumber;
     public string Address { get; } = address;
     public string? SubnetMask { get; } = subnetMask;
 }
@@ -177,8 +179,18 @@ internal static class AmlAdditivePlanner
         if (HasAddressConflict(current, plan, controller, plcOwners, siblings.Concat(new[] { head.Module! })))
             return Block(plan, device.Key, "A requested module I/O range overlaps a range on this PLC or a range whose PLC ownership is unknown.");
 
+        var controllerInterface = current.Objects.FirstOrDefault(item =>
+            item.Key == Parent(system.Key) && item.Kind == "CommunicationInterface");
+        int? systemNumber = null;
+        if (Property(system, "Number") is string number)
+        {
+            if (!TryPosition(number, out var parsed))
+                return Block(plan, system.Key, $"I/O system '{system.Name}' has an invalid number '{number}'.");
+            systemNumber = parsed;
+        }
+
         plan.Stations.Add(new AmlStationAddition(device.Name, deviceType, head.Module!, siblings, label,
-            subnet!.Name, system.Name, controller.Name, address, mask));
+            subnet!.Name, system.Name, controller.Name, address, mask, controllerInterface?.Name, systemNumber));
         supportedLinks.Add(subnetLink!.Identity);
         supportedLinks.Add(systemLink!.Identity);
         return true;

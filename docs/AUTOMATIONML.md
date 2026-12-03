@@ -26,7 +26,7 @@ Use the same preview and apply commands against a standalone project. The `addit
 
 Module I/O address conflicts are checked against the owning PLC. CAx I/O-system connections establish ownership of remote stations. The same address can be used on different PLCs when ownership is clear. An overlap remains a conflict when ownership is unknown or ambiguous.
 
-This workflow can add catalog ET 200SP or ET 200MP remote I/O stations with one PROFINET interface and rack-mounted modules. The station joins an existing subnet and PLC I/O system. Tags can be added to existing PLC tag tables. New subnets, physical port links, explicit non-default submodules, fail-safe and custom station parameters, replacements, deletions, and changes to existing settings require review.
+This workflow can add catalog ET 200SP or ET 200MP remote I/O stations with one PROFINET interface and rack-mounted modules. The station joins an existing subnet and PLC I/O system. Preview resolves the selected PLC interface and I/O-system number when the CAx project snapshot provides them. If the live target is missing, ambiguous, or on a different subnet, preview reports a station target conflict. Tags can be added to existing PLC tag tables. New subnets, physical port links, explicit non-default submodules, fail-safe and custom station parameters, replacements, deletions, and changes to existing settings require review.
 
 Apply takes a fresh snapshot under exclusive access and writes the additions in one Openness transaction. It checks the requested configuration and preservation of the existing CAx configuration before commit. A failed write or verification triggers rollback. Review the returned rollback verification before retrying.
 
