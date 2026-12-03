@@ -15,6 +15,13 @@ assertion. Historical scores predate this rubric and are not directly
 comparable. The [fixture builder](fixtures/builders/ott-39/README.md) records
 how to regenerate and qualify the inputs.
 
+For AutomationML handoffs where neither input is safe, the
+`automationMlRefusal` assertion instead requires two immutable inputs,
+both exact native conflicts, no attempted apply, and a fresh unchanged
+inventory after the previews. Use a hidden safe control during fixture
+qualification to distinguish real blockers from an unusable fixture. The
+final-evidence assertion can score the agent's stated reasons independently.
+
 The first formal 3-trial model campaign is summarized in
 [`reports/initial-model-qualification-20260731.md`](reports/initial-model-qualification-20260731.md).
 

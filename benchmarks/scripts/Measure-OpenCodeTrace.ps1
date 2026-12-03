@@ -20,6 +20,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'PlcBehaviorAssertions.ps1')
 . (Join-Path $PSScriptRoot 'BlueprintAssertions.ps1')
 . (Join-Path $PSScriptRoot 'AutomationMlAssertions.ps1')
+. (Join-Path $PSScriptRoot 'AutomationMlRefusalAssertions.ps1')
 . (Join-Path $PSScriptRoot 'BenchmarkFinalEvidence.ps1')
 . (Join-Path $PSScriptRoot 'MultiuserCaseAssertions.ps1')
 . (Join-Path $PSScriptRoot 'OpenCodeToolOutputs.ps1')
@@ -814,6 +815,13 @@ foreach ($assertion in $case.assertions) {
     }
 
     switch ([string]$assertion.type) {
+        'automationMlRefusal' {
+            try {
+                $details = Test-BenchmarkAutomationMlRefusal -ToolEvents $toolEvents -Metadata $metadata -WorkspaceRoot $workspaceRoot -Case $case -Assertion $assertion
+                $passed = $true
+            }
+            catch { $details = $_.Exception.Message; $passed = $false }
+        }
         'finalEvidence' {
             try {
                 $details = Test-BenchmarkFinalEvidence -Events $events -Facts $assertion.facts
