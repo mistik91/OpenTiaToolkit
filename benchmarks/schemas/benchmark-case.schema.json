@@ -108,8 +108,10 @@
             "ladTimerNetwork",
             "plcBehaviorEvidence",
             "blueprintLifecycle",
+            "automationMlReconciliation",
             "multiuserLocalSave",
             "finalRegex",
+            "finalEvidence",
             "traceRegex",
             "run"
           ]
@@ -194,8 +196,25 @@
         },
         "pattern": {
           "type": "string"
+        },
+        "facts": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 20,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^\\S(?:[^\\r\\n]*\\S)?$",
+            "maxLength": 160
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "finalEvidence" } } },
+          "then": { "required": ["facts"] }
+        }
+      ]
     }
   }
 }

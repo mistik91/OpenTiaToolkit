@@ -19,6 +19,8 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'LadAssertions.ps1')
 . (Join-Path $PSScriptRoot 'PlcBehaviorAssertions.ps1')
 . (Join-Path $PSScriptRoot 'BlueprintAssertions.ps1')
+. (Join-Path $PSScriptRoot 'AutomationMlAssertions.ps1')
+. (Join-Path $PSScriptRoot 'BenchmarkFinalEvidence.ps1')
 . (Join-Path $PSScriptRoot 'MultiuserCaseAssertions.ps1')
 . (Join-Path $PSScriptRoot 'OpenCodeToolOutputs.ps1')
 
@@ -812,6 +814,21 @@ foreach ($assertion in $case.assertions) {
     }
 
     switch ([string]$assertion.type) {
+        'finalEvidence' {
+            try {
+                $details = Test-BenchmarkFinalEvidence -Events $events -Facts $assertion.facts
+                $passed = $true
+            }
+            catch { $details = $_.Exception.Message; $passed = $false }
+        }
+        'automationMlReconciliation' {
+            try {
+                $details = Test-BenchmarkAutomationMlReconciliation -ToolEvents $toolEvents `
+                    -Metadata $metadata -WorkspaceRoot $workspaceRoot -Case $case
+                $passed = $true
+            }
+            catch { $details = $_.Exception.Message; $passed = $false }
+        }
         'multiuserLocalSave' {
             try {
                 $details = Test-BenchmarkMultiuserLocalSave -ToolEvents $toolEvents `

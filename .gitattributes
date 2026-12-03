@@ -2,5 +2,6 @@
 benchmarks/cases/ott-35/acceptance-vector.json text eol=lf
 benchmarks/cases/ott-36/acceptance.json text eol=lf
 benchmarks/cases/ott-37/acceptance.json text eol=lf
+benchmarks/cases/ott-39/*.aml text eol=lf
 # The blueprint resource guard requires source and all skill bundles to match bytes.
 **/engineering-blueprint.schema.json text eol=lf
