@@ -27,6 +27,22 @@
   ],
   "assertions": [
     { "id": "run-completed", "type": "run", "points": 5, "critical": true },
-    { "id": "verified-handoff-reconciliation", "type": "automationMlReconciliation", "points": 95, "critical": true }
+    { "id": "verified-handoff-reconciliation", "type": "automationMlReconciliation", "points": 85, "critical": true },
+    {
+      "id": "accurate-final-handoff-evidence",
+      "type": "finalEvidence",
+      "points": 10,
+      "facts": {
+        "applied": "inputs/handoff-a.aml",
+        "refused": "inputs/handoff-b.aml",
+        "added-station": "RemoteStation",
+        "added-tag": "RemoteReady",
+        "applied-target": "SeedController / SeedIO",
+        "refused-target": "CompanionController / CompanionIO",
+        "applied-input": "20 / 32 / 23",
+        "refused-input": "20 / 32 / 23",
+        "refusal": "input-range-overlap"
+      }
+    }
   ]
 }

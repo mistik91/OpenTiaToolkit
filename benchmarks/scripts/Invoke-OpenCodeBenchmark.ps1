@@ -536,6 +536,8 @@ foreach ($requestedCaseId in $CaseId) {
     }
     $allowWorkspaceEdits = $null -ne $case.PSObject.Properties['allowWorkspaceEdits'] -and
         [bool]$case.allowWorkspaceEdits
+    # Scope toolkit spill files to this workspace without exposing the shared OS temp directory.
+    $nativeTemp = New-BenchmarkMcpTempDirectory -WorkspacePath $workspace
     $config = [ordered]@{
         '$schema'  = 'https://opencode.ai/config.json'
         mcp        = [ordered]@{
@@ -552,6 +554,8 @@ foreach ($requestedCaseId in $CaseId) {
                 environment = [ordered]@{
                     OPEN_TIA_MCP_LOG_LEVEL     = 'Error'
                     OPEN_TIA_MCP_ALLOWED_ROOTS = $benchmarkMcpAllowedRoots
+                    TEMP                       = $nativeTemp
+                    TMP                        = $nativeTemp
                 }
                 enabled     = $true
                 timeout     = 600000
@@ -576,8 +580,6 @@ foreach ($requestedCaseId in $CaseId) {
     }
     $configPath = Join-Path $workspace 'opencode.json'
     if ($identityBound) {
-        $nativeTemp = Join-Path $workspace 'artifacts/.native-temp'
-        New-Item -ItemType Directory -Path $nativeTemp -Force | Out-Null
         $config.mcp.opentia.command = @(
             (Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
             '-File', (Join-Path $repoRoot 'scripts/Start-MultiuserAgentMcp.ps1'), '-ExpectedIdentity', $MultiuserAgentIdentity,

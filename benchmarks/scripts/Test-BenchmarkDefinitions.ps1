@@ -16,7 +16,8 @@ $fixtureManifestPath = Join-Path $benchmarkRoot 'fixtures\manifest.json'
 $errors = [System.Collections.Generic.List[string]]::new()
 $fixtures = (Get-Content -LiteralPath $fixtureManifestPath -Raw | ConvertFrom-Json).fixtures
 $fixtureIds = @($fixtures | ForEach-Object { [string]$_.id })
-$validTypes = @('tool', 'toolOperationSet', 'forbiddenTool', 'workspaceFile', 'ladBooleanNetwork', 'ladTimerNetwork', 'plcBehaviorEvidence', 'blueprintLifecycle', 'multiuserLocalSave', 'automationMlReconciliation', 'finalRegex', 'traceRegex', 'run')
+. (Join-Path $PSScriptRoot 'BenchmarkFinalEvidence.ps1')
+$validTypes = @('tool', 'toolOperationSet', 'forbiddenTool', 'workspaceFile', 'ladBooleanNetwork', 'ladTimerNetwork', 'plcBehaviorEvidence', 'blueprintLifecycle', 'multiuserLocalSave', 'automationMlReconciliation', 'finalRegex', 'finalEvidence', 'traceRegex', 'run')
 
 foreach ($fixture in $fixtures) {
     if ([string]::IsNullOrWhiteSpace([string]$fixture.id)) {
@@ -100,6 +101,11 @@ foreach ($caseFile in $caseFiles) {
         }
         if ([double]$assertion.points -le 0) {
             $errors.Add("$($caseFile.FullName): assertion '$($assertion.id)' points must be positive.")
+        }
+
+        if ($assertion.type -eq 'finalEvidence') {
+            try { Assert-BenchmarkFinalEvidenceDefinition $assertion.facts }
+            catch { $errors.Add("$($caseFile.FullName): assertion '$($assertion.id)': $($_.Exception.Message)") }
         }
 
         if ($assertion.type -in @('tool', 'toolOperationSet', 'forbiddenTool')) {

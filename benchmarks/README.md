@@ -8,8 +8,12 @@ The benchmark is in this repository because the cases, skills, command contracts
 
 OTT-39 stages two synthetic AR APC exports and restores a two-controller fixture.
 It scores the native additive previews, the exact confirmed apply, preservation
-and fresh readback, and a repeat no-op. The [fixture builder](fixtures/builders/ott-39/README.md)
-records how to regenerate and qualify the inputs.
+and fresh readback, and a repeat no-op. A separate 10-point final-evidence
+assertion checks the closing handoff report, including each I/O input start,
+width in bits, and inclusive last byte. Earlier commentary cannot satisfy the
+assertion. Historical scores predate this rubric and are not directly
+comparable. The [fixture builder](fixtures/builders/ott-39/README.md) records
+how to regenerate and qualify the inputs.
 
 The first formal 3-trial model campaign is summarized in
 [`reports/initial-model-qualification-20260731.md`](reports/initial-model-qualification-20260731.md).
@@ -731,9 +735,14 @@ consuming the remainder of the batch. Paired skill-evaluation arms remain on
 the existing campaign runner and are intentionally rejected by the batch
 driver for now.
 
-Each trial scopes `OPEN_TIA_MCP_ALLOWED_ROOTS` to its exact isolated workspace
-and the OpenTiaToolkit temporary staging directory. Before model inference, a
-raw MCP policy probe validates a workspace artifact. A rejection of that exact
+Each trial scopes `OPEN_TIA_MCP_ALLOWED_ROOTS` to the exact workspace and, when
+needed for fixture selection, the specific disposable restore or session
+root. The MCP child uses per-trial `TEMP` and `TMP` under
+`workspace/artifacts/.native-temp` so automatic Toolkit artifact paths are
+readable without granting access to Windows' shared temp directory. For
+explicit readback exports, prefer a new path under `workspace/artifacts`.
+Before model inference, a raw MCP policy probe validates a workspace artifact.
+A rejection of that exact
 workspace is classified as `harness-error`, excluded from model comparison,
 and pauses a checkpoint batch as `paused-harness-error`; a model-selected path
 outside the declared workspace remains an ordinary model outcome.

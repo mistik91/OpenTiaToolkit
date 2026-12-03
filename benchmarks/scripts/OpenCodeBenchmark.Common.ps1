@@ -33,10 +33,7 @@ function Get-BenchmarkMcpAllowedRoots {
     param([Parameter(Mandatory = $true)][string]$WorkspacePath, [switch]$IncludeDisposableRestore)
 
     $workspaceRoot = [System.IO.Path]::GetFullPath($WorkspacePath).TrimEnd([char[]]'\/')
-    $toolkitTempRoot = [System.IO.Path]::GetFullPath(
-        (Join-Path ([System.IO.Path]::GetTempPath()) 'OpenTiaToolkit')
-    ).TrimEnd([char[]]'\/')
-    $roots=@($workspaceRoot, $toolkitTempRoot)
+    $roots=@($workspaceRoot)
     if($IncludeDisposableRestore){
         # Permit reopening only the harness-created sibling restore, never an
         # arbitrary repository/user root. Resolve also rejects ancestor junctions.
@@ -44,6 +41,15 @@ function Get-BenchmarkMcpAllowedRoots {
     }
     return ($roots |
             Select-Object -Unique) -join ';'
+}
+
+function New-BenchmarkMcpTempDirectory {
+    param([Parameter(Mandatory = $true)][string]$WorkspacePath)
+
+    $nativeTemp = Resolve-BenchmarkRelativePath -Root $WorkspacePath -RelativePath 'artifacts/.native-temp'
+    if (Test-Path -LiteralPath $nativeTemp) { throw 'Benchmark MCP temporary directory must be fresh.' }
+    New-Item -ItemType Directory -Path $nativeTemp | Out-Null
+    return $nativeTemp
 }
 
 function Get-OpenCodeModelProvider {

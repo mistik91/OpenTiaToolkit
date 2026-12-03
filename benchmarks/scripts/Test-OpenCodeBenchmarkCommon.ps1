@@ -33,14 +33,16 @@ try {
     New-Item -ItemType Directory -Path $workspacePath | Out-Null
     $allowedRoots = @((Get-BenchmarkMcpAllowedRoots -WorkspacePath $workspacePath) -split ';')
     $expectedWorkspaceRoot = [System.IO.Path]::GetFullPath($workspacePath).TrimEnd([char[]]'\/')
-    $expectedTempRoot = [System.IO.Path]::GetFullPath(
-        (Join-Path ([System.IO.Path]::GetTempPath()) 'OpenTiaToolkit')
-    ).TrimEnd([char[]]'\/')
-    if ($allowedRoots.Count -ne 2 -or
-        [string]$allowedRoots[0] -cne $expectedWorkspaceRoot -or
-        [string]$allowedRoots[1] -cne $expectedTempRoot) {
-        throw "Benchmark MCP allowed roots were not scoped to the workspace and toolkit temp root: $($allowedRoots -join ';')"
+    if ($allowedRoots.Count -ne 1 -or [string]$allowedRoots[0] -cne $expectedWorkspaceRoot) {
+        throw "Benchmark MCP allowed roots were not scoped to the workspace: $($allowedRoots -join ';')"
     }
+    $nativeTemp = New-BenchmarkMcpTempDirectory -WorkspacePath $workspacePath
+    if ($nativeTemp -ine (Join-Path $workspacePath 'artifacts/.native-temp') -or
+        -not (Test-Path -LiteralPath $nativeTemp -PathType Container)) { throw 'Toolkit spill directory escaped the workspace.' }
+    $reusedSpillDirectory = $true
+    try { [void](New-BenchmarkMcpTempDirectory -WorkspacePath $workspacePath) }
+    catch { $reusedSpillDirectory = $false }
+    if ($reusedSpillDirectory) { throw 'Toolkit spill directory was reused.' }
 
     if ((Get-OpenCodeModelProvider -Model 'openrouter/example/model') -cne 'openrouter') {
         throw 'Provider parsing did not preserve the OpenCode provider id.'
@@ -321,7 +323,7 @@ try {
     $defaultRoots=@((Get-BenchmarkMcpAllowedRoots -WorkspacePath $workspace) -split ';')
     $fixtureRoots=@((Get-BenchmarkMcpAllowedRoots -WorkspacePath $workspace -IncludeDisposableRestore) -split ';')
     $exactRestore=[IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $workspace) 'restored'))
-    if($defaultRoots.Count -ne 2 -or $fixtureRoots.Count -ne 3 -or $fixtureRoots[2] -ine $exactRestore){throw 'Disposable restore policy widened unexpected roots.'}
+    if($defaultRoots.Count -ne 1 -or $fixtureRoots.Count -ne 2 -or $fixtureRoots[1] -ine $exactRestore){throw 'Disposable restore policy widened unexpected roots.'}
     if(@($fixtureRoots | Where-Object {$_ -ieq $testRoot -or $_ -ieq (Split-Path -Parent $workspace)}).Count){throw 'Parent execution/user root must not be allowed.'}
     Write-Host 'OpenCode benchmark common helper tests passed.'
 }
