@@ -42,8 +42,9 @@ internal sealed class V21AutomationMlAdditions(V21HardwareNetworkAccess networks
     {
         // Resolve and validate existing PLC tables before any equipment is created.
         var tagTargets = plan.Tags.Select(tag => (Tag: tag, Table: ResolveTagTable(project, tag))).ToArray();
-        foreach (var station in plan.Stations)
-            AddStation(project, station, catalogSelection);
+        var stationTargets = plan.Stations.Select(station => (Station: station, Network: ResolveStationNetwork(project, station))).ToArray();
+        foreach (var (station, network) in stationTargets)
+            AddStation(project, station, catalogSelection, network.Subnet, network.IoSystem);
 
         foreach (var (tag, table) in tagTargets)
         {
@@ -52,19 +53,32 @@ internal sealed class V21AutomationMlAdditions(V21HardwareNetworkAccess networks
         }
     }
 
-    private void AddStation(ProjectBase project, AmlStationAddition station, IReadOnlyDictionary<string, string> catalogSelection)
+    public static (Subnet Subnet, IoSystem IoSystem) ResolveStationNetwork(ProjectBase project, AmlStationAddition station)
     {
-        if (Devices(project).Any(item => Equal(item.Name, station.Name)))
-            throw new InvalidOperationException($"Station '{station.Name}' already exists.");
-
         var subnet = FindOne(project.Subnets.Where(item => Equal(item.Name, station.Subnet)),
             $"subnet '{station.Subnet}'");
         var controller = FindOne(Devices(project).Where(item => Equal(item.Name, station.Controller)),
             $"PLC station '{station.Controller}'");
-        var ioSystem = FindOne(Items(controller.DeviceItems).Distinct().Select(item => item.GetService<NetworkInterface>())
-            .OfType<NetworkInterface>().SelectMany(feature => feature.IoControllers)
-            .Select(item => item.IoSystem).OfType<IoSystem>().Where(item => Equal(item.Name, station.IoSystem)),
-            $"I/O system '{station.IoSystem}' on '{station.Controller}'");
+        var interfaceDescription = station.ControllerInterface == null ? "" : $" interface '{station.ControllerInterface}'";
+        var numberDescription = station.IoSystemNumber.HasValue ? $" (number {station.IoSystemNumber})" : "";
+        var ioSystem = FindOne(Items(controller.DeviceItems).Distinct()
+            .Where(item => station.ControllerInterface == null || Equal(item.Name, station.ControllerInterface))
+            .Select(item => item.GetService<NetworkInterface>()).OfType<NetworkInterface>()
+            .SelectMany(feature => feature.IoControllers).Select(item => item.IoSystem).OfType<IoSystem>()
+            .Where(item => Equal(item.Name, station.IoSystem) &&
+                (!station.IoSystemNumber.HasValue || item.Number == station.IoSystemNumber.Value)),
+            $"I/O system '{station.IoSystem}'{numberDescription} on '{station.Controller}'{interfaceDescription}");
+        if (!Equal(ioSystem.Subnet?.Name, subnet.Name))
+            throw new InvalidOperationException(
+                $"I/O system '{station.IoSystem}'{numberDescription} on '{station.Controller}'{interfaceDescription} does not belong to subnet '{station.Subnet}'.");
+        return (subnet, ioSystem);
+    }
+
+    private void AddStation(ProjectBase project, AmlStationAddition station,
+        IReadOnlyDictionary<string, string> catalogSelection, Subnet subnet, IoSystem ioSystem)
+    {
+        if (Devices(project).Any(item => Equal(item.Name, station.Name)))
+            throw new InvalidOperationException($"Station '{station.Name}' already exists.");
 
         var device = project.Devices.CreateWithItem(catalogSelection[station.Head.TypeIdentifier], station.Head.Name, station.Name);
         if (!Equal(device.TypeIdentifier, station.DeviceType))

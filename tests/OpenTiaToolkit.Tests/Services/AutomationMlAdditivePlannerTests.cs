@@ -26,6 +26,33 @@ public class AutomationMlAdditivePlannerTests
     }
 
     [TestMethod]
+    [DataRow(100, true)]
+    [DataRow(101, false)]
+    public void UsesTheLinkedControllerInterfaceAndRequiresItsSystemNumber(int requestedNumber, bool canApply)
+    {
+        const string x1 = "Device:PLC/CommunicationInterface:X1";
+        const string x2 = "Device:PLC/CommunicationInterface:X2";
+        const string system = x2 + "/IoSystem:IO";
+        var firstInterface = Obj(x1, "CommunicationInterface", "PROFINET interface_1", ("Label", "X1"));
+        var secondInterface = Obj(x2, "CommunicationInterface", "PROFINET interface_2", ("Label", "X2"));
+        var firstSystem = Obj(x1 + "/IoSystem:IO", "IoSystem", "IO", ("Number", "101"));
+        var remaining = Existing().Objects.Where(item => item.Kind != "IoSystem")
+            .Concat(new[] { firstInterface, secondInterface, firstSystem }).ToArray();
+        var current = Model(remaining.Concat(new[] { Obj(system, "IoSystem", "IO", ("Number", "100")) }));
+        var handoff = Model(remaining.Concat(new[] { Obj(system, "IoSystem", "IO", ("Number", requestedNumber.ToString())) }));
+        var source = Desired(handoff, system);
+
+        var plan = AmlAdditivePlanner.Create(source, current, AmlComparer.Compare(source, current));
+
+        Assert.AreEqual(canApply, plan.CanApply);
+        var station = plan.Stations.Single();
+        Assert.AreEqual("PROFINET interface_2", station.ControllerInterface);
+        Assert.AreEqual(100, station.IoSystemNumber);
+        Assert.AreEqual(!canApply, plan.Conflicts.Any(item => item.Change == "DifferentProperty" &&
+            item.Target == system && item.Property == "Number"));
+    }
+
+    [TestMethod]
     [DataRow("name", "tag name or address")]
     [DataRow("address", "tag name or address")]
     [DataRow("hardware range", "module I/O range")]
@@ -108,7 +135,7 @@ public class AutomationMlAdditivePlannerTests
         Obj("Subnet:PN", "Subnet", "PN")
     });
 
-    private static AmlModel Desired(AmlModel baseline)
+    private static AmlModel Desired(AmlModel baseline, string ioSystem = "Device:PLC/IoSystem:IO")
     {
         const string device = "Device:Remote";
         const string rack = device + "/DeviceItem:Rack";
@@ -129,7 +156,7 @@ public class AutomationMlAdditivePlannerTests
             Obj("Device:PLC/TagTable:Default/Tag:RemoteReady", "Tag", "RemoteReady", ("LogicalAddress", "I20.0"), ("DataType", "Bool"))
         }), new[]
         {
-            new AmlConnection("NetworkConnection", "Device:PLC/IoSystem:IO" + endpoint, port + endpoint),
+            new AmlConnection("NetworkConnection", ioSystem + endpoint, port + endpoint),
             new AmlConnection("NetworkConnection", node + endpoint, "Subnet:PN" + endpoint)
         });
     }
