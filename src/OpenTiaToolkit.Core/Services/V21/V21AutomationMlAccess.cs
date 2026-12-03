@@ -47,6 +47,18 @@ internal sealed class V21AutomationMlAccess(EngineeringSessionContext session, V
             var current = empty ? AmlModel.Empty : Snapshot(project, provider, snapshotPath);
             var plan = AmlComparer.Compare(source, current);
             var additive = empty ? null : AmlAdditivePlanner.Create(source, current, plan);
+            if (additive?.CanApply == true)
+            {
+                foreach (var station in additive.Stations)
+                {
+                    try { V21AutomationMlAdditions.ResolveStationNetwork(project, station); }
+                    catch (Exception ex)
+                    {
+                        additive.Conflicts.Add(new AmlDifference("StationTargetConflict", station.Name, actual: EngineeringFailure.Describe(ex)));
+                    }
+                }
+            }
+
             IReadOnlyDictionary<string, string>? catalog = null;
             if (additive?.CanApply == true)
             {
