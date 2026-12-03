@@ -109,6 +109,7 @@
             "plcBehaviorEvidence",
             "blueprintLifecycle",
             "automationMlReconciliation",
+            "automationMlRefusal",
             "multiuserLocalSave",
             "finalRegex",
             "finalEvidence",
@@ -207,12 +208,32 @@
             "pattern": "^\\S(?:[^\\r\\n]*\\S)?$",
             "maxLength": 160
           }
+        },
+        "projectRelativePath": { "type": "string", "pattern": "\\.ap21(?:_1)?$" },
+        "blockedHandoffs": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["targetPath", "change", "actual"],
+            "properties": {
+              "targetPath": { "type": "string", "pattern": "\\.(?:aml|xml)$" },
+              "change": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+              "actual": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       },
       "allOf": [
         {
           "if": { "properties": { "type": { "const": "finalEvidence" } } },
           "then": { "required": ["facts"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "automationMlRefusal" } } },
+          "then": { "required": ["projectRelativePath", "blockedHandoffs"] }
         }
       ]
     }

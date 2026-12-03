@@ -17,7 +17,8 @@ $errors = [System.Collections.Generic.List[string]]::new()
 $fixtures = (Get-Content -LiteralPath $fixtureManifestPath -Raw | ConvertFrom-Json).fixtures
 $fixtureIds = @($fixtures | ForEach-Object { [string]$_.id })
 . (Join-Path $PSScriptRoot 'BenchmarkFinalEvidence.ps1')
-$validTypes = @('tool', 'toolOperationSet', 'forbiddenTool', 'workspaceFile', 'ladBooleanNetwork', 'ladTimerNetwork', 'plcBehaviorEvidence', 'blueprintLifecycle', 'multiuserLocalSave', 'automationMlReconciliation', 'finalRegex', 'finalEvidence', 'traceRegex', 'run')
+. (Join-Path $PSScriptRoot 'AutomationMlRefusalAssertions.ps1')
+$validTypes = @('tool', 'toolOperationSet', 'forbiddenTool', 'workspaceFile', 'ladBooleanNetwork', 'ladTimerNetwork', 'plcBehaviorEvidence', 'blueprintLifecycle', 'multiuserLocalSave', 'automationMlReconciliation', 'automationMlRefusal', 'finalRegex', 'finalEvidence', 'traceRegex', 'run')
 
 foreach ($fixture in $fixtures) {
     if ([string]::IsNullOrWhiteSpace([string]$fixture.id)) {
@@ -105,6 +106,11 @@ foreach ($caseFile in $caseFiles) {
 
         if ($assertion.type -eq 'finalEvidence') {
             try { Assert-BenchmarkFinalEvidenceDefinition $assertion.facts }
+            catch { $errors.Add("$($caseFile.FullName): assertion '$($assertion.id)': $($_.Exception.Message)") }
+        }
+
+        if ($assertion.type -eq 'automationMlRefusal') {
+            try { Assert-BenchmarkAutomationMlRefusalDefinition -Assertion $assertion -Case $case -Root (Join-Path ([IO.Path]::GetTempPath()) 'OpenTiaBenchmarkDefinitionValidation') }
             catch { $errors.Add("$($caseFile.FullName): assertion '$($assertion.id)': $($_.Exception.Message)") }
         }
 
