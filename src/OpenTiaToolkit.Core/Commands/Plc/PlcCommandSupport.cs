@@ -2,7 +2,6 @@ using OpenTiaToolkit.Core.Models;
 using OpenTiaToolkit.Core.Abstractions;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 
 namespace OpenTiaToolkit.Core.Commands.Plc
@@ -39,7 +38,7 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                 writer.WriteLine(string.Join(",", BlockCsvColumns));
                 foreach (var block in blocks)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         block.Name,
                         block.Type,
@@ -47,7 +46,7 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         block.Number,
                         block.IsReadOnly.ToString(),
                         block.Comment
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 
@@ -63,7 +62,7 @@ namespace OpenTiaToolkit.Core.Commands.Plc
 
                 foreach (var change in result.Changes)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Change",
                         change.ItemType,
@@ -75,12 +74,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         string.Empty,
                         string.Empty,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var skipped in result.Skipped)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Skipped",
                         skipped.ItemType,
@@ -92,12 +91,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         string.Empty,
                         string.Empty,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var warning in result.Warnings)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Warning",
                         string.Empty,
@@ -109,12 +108,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         warning.Code,
                         warning.Message,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var error in result.Errors)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Error",
                         error.ItemType,
@@ -126,7 +125,7 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         string.Empty,
                         error.Error,
                         error.Details
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 
@@ -142,7 +141,7 @@ namespace OpenTiaToolkit.Core.Commands.Plc
 
                 foreach (var updated in result.Updated)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Updated",
                         string.Empty,
@@ -159,12 +158,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         string.Empty,
                         string.Empty,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var created in result.Created)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Created",
                         string.Empty,
@@ -181,12 +180,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         string.Empty,
                         string.Empty,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var deleted in result.Deleted)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Deleted",
                         string.Empty,
@@ -203,12 +202,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         string.Empty,
                         string.Empty,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var warning in result.Warnings)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Warning",
                         warning.LineNumber?.ToString(),
@@ -225,12 +224,12 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         warning.Item,
                         string.Empty,
                         string.Empty
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
 
                 foreach (var error in result.Errors)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         "Error",
                         error.LineNumber?.ToString(),
@@ -247,7 +246,7 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                         error.Item,
                         error.Error,
                         error.Details
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 
@@ -262,14 +261,14 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                 writer.WriteLine(string.Join(",", TagExportCsvColumns));
                 foreach (var row in rows)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         row.TagTableName,
                         row.Name,
                         row.DataType,
                         row.LogicalAddress,
                         row.Comment
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 
@@ -284,14 +283,14 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                 writer.WriteLine(string.Join(",", CrossReferenceCsvColumns));
                 foreach (var row in rows)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         row.Name,
                         row.Path,
                         row.Usage,
                         row.ItemType,
                         row.Detail
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 
@@ -306,13 +305,13 @@ namespace OpenTiaToolkit.Core.Commands.Plc
                 writer.WriteLine(string.Join(",", SurfaceItemCsvColumns));
                 foreach (var row in rows)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         row.Name,
                         row.ItemType,
                         row.Path,
                         row.Detail
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 

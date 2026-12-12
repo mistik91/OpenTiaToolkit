@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace OpenTiaToolkit.Tests.Commands
@@ -69,7 +70,8 @@ namespace OpenTiaToolkit.Tests.Commands
                     .ReturnsAsync(new[]
                     {
                         new BlockInfo("Motor_FB", "FB", "SCL", "12", comment: "Main motor"),
-                        new BlockInfo("Motor_DB", "DB", null, "21", isReadOnly: true, comment: "Data, with comma")
+                        new BlockInfo("Motor_DB", "DB", null, "21", isReadOnly: true, comment: "Data, with comma"),
+                        new BlockInfo("温度", "FB", "SCL", "22", comment: "=A1,\"test\"\r\nsecond line")
                     });
                 var command = new GetBlocksCommand(service.Object);
 
@@ -84,12 +86,17 @@ namespace OpenTiaToolkit.Tests.Commands
                 Assert.AreEqual(outputPath, artifact!.OutputPath);
                 Assert.AreEqual("csv", artifact.Format);
                 Assert.AreEqual("plc-blocks", artifact.DataKind);
-                Assert.AreEqual(2, artifact.ItemCount);
-                Assert.IsTrue(File.Exists(outputPath));
-                var csv = File.ReadAllText(outputPath);
-                StringAssert.Contains(csv, "Name,Type,Language,Number,IsReadOnly,Comment");
-                StringAssert.Contains(csv, "Motor_FB,FB,SCL,12,False,Main motor");
-                StringAssert.Contains(csv, "Motor_DB,DB,,21,True,\"Data, with comma\"");
+                Assert.AreEqual(3, artifact.ItemCount);
+                var expected = Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, new[]
+                {
+                    "Name,Type,Language,Number,IsReadOnly,Comment",
+                    "Motor_FB,FB,SCL,12,False,Main motor",
+                    "Motor_DB,DB,,21,True,\"Data, with comma\"",
+                    "温度,FB,SCL,22,False,\"'=A1,\"\"test\"\"\r\nsecond line\"",
+                    string.Empty
+                }));
+                Assert.AreEqual(expected.LongLength, artifact.BytesWritten);
+                CollectionAssert.AreEqual(expected, File.ReadAllBytes(outputPath));
             }
             finally
             {
@@ -117,11 +124,16 @@ namespace OpenTiaToolkit.Tests.Commands
             Assert.IsTrue(result.Success, result.Error);
             var artifact = result.Data as CommandArtifactResult;
             Assert.IsNotNull(artifact);
-            Assert.AreEqual("csv", artifact!.Format);
-            Assert.AreEqual("plc-blocks", artifact.DataKind);
-            Assert.IsTrue(artifact.InlineOutputSuppressed);
-            Assert.IsTrue(File.Exists(artifact.OutputPath));
-            File.Delete(artifact.OutputPath);
+            try
+            {
+                Assert.AreEqual("csv", artifact!.Format);
+                Assert.AreEqual("plc-blocks", artifact.DataKind);
+                Assert.IsTrue(artifact.InlineOutputSuppressed);
+                var lines = File.ReadAllLines(artifact.OutputPath);
+                Assert.AreEqual(701, lines.Length);
+                StringAssert.StartsWith(lines[700], "Block_699,FB,SCL,699,False,");
+            }
+            finally { File.Delete(artifact!.OutputPath); }
         }
 
         [TestMethod]
