@@ -5,6 +5,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{E57A7750-C4F8-4A40-AA97-B13D94EB189C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Contracts", "src\OpenTiaToolkit.Contracts\OpenTiaToolkit.Contracts.csproj", "{7AA0F058-41AB-4301-A714-627C30CFEFEB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Application", "src\OpenTiaToolkit.Application\OpenTiaToolkit.Application.csproj", "{AB8EB2C3-AB62-4AD3-A692-9BC50AA1FF03}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.CLI", "src\OpenTiaToolkit.CLI\OpenTiaToolkit.CLI.csproj", "{C4CC865F-E781-4508-BC09-2F258DF0CB7D}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Core", "src\OpenTiaToolkit.Core\OpenTiaToolkit.Core.csproj", "{8505D835-1834-4FCF-9B78-A3EFD9BD2A79}"
@@ -14,10 +18,6 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{332E412D-B105-4A40-8C61-CB9E7EDAD1D1}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Tests", "tests\OpenTiaToolkit.Tests\OpenTiaToolkit.Tests.csproj", "{54EE5C7D-4F61-4812-8479-64559DFA0039}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Contracts", "src\OpenTiaToolkit.Contracts\OpenTiaToolkit.Contracts.csproj", "{7AA0F058-41AB-4301-A714-627C30CFEFEB}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Application", "src\OpenTiaToolkit.Application\OpenTiaToolkit.Application.csproj", "{AB8EB2C3-AB62-4AD3-A692-9BC50AA1FF03}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenTiaToolkit.Worker.V21", "src\OpenTiaToolkit.Worker.V21\OpenTiaToolkit.Worker.V21.csproj", "{EBA98D1D-6B07-447D-BF6E-5129FA0B63E8}"
 EndProject
