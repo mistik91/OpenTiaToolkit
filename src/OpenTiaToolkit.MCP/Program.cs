@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using OpenTiaToolkit.Application.Execution;
 using OpenTiaToolkit.MCP.Server;
@@ -91,7 +92,14 @@ namespace OpenTiaToolkit.MCP
                                 : new Dictionary<string, System.Text.Json.JsonElement>(
                                     request.Params.Arguments,
                                     StringComparer.OrdinalIgnoreCase);
-                        return toolRegistry.CallToolAsync(request.Params?.Name, arguments, cancellationToken);
+                        return toolRegistry.CallToolAsync(request.Params?.Name, arguments, cancellationToken,
+                            request.Params?.ProgressToken is { } token
+                                ? async progress => await request.Server.NotifyProgressAsync(token, new ProgressNotificationValue
+                                {
+                                    Progress = progress.Scanned,
+                                    Message = $"Scanned {progress.Scanned} Unified HMI tags, matched {progress.Matched}."
+                                }, cancellationToken: cancellationToken).ConfigureAwait(false)
+                                : null);
                     });
             });
 
@@ -240,7 +248,7 @@ namespace OpenTiaToolkit.MCP
                 "",
                 "Built-in MCP tools:",
                 "  operation-status                    Reports active operation details.",
-                "  cancel-operation                    Requests cancellation, then terminates and replaces the active worker.",
+                "  cancel-operation                    Stops tag listing cooperatively. Other active commands replace the worker.",
                 "  reset-session                       Requests cancellation and waits for quiescence before replacing the worker; fails closed after the grace period.",
                 "",
                 "Register only the exact isolated V21 worker path/hash with Siemens Openness. Do not register this vendor-free MCP host."

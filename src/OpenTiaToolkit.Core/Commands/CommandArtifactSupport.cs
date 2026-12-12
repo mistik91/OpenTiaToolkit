@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -16,6 +17,7 @@ namespace OpenTiaToolkit.Core.Commands
         public const int InlineResultThresholdBytes = 32 * 1024;
         private const int DefaultArtifactRetentionDays = 7;
         private const string ArtifactRetentionDaysVariable = "OPEN_TIA_ARTIFACT_RETENTION_DAYS";
+        private static readonly char[] CsvSpecialCharacters = { ',', '"', '\r', '\n' };
         private static readonly object PruneLock = new object();
         private static DateTime _lastPruneUtc = DateTime.MinValue;
 
@@ -30,6 +32,12 @@ namespace OpenTiaToolkit.Core.Commands
 
         public static int EstimateCommandResultBytes(object? data, string message)
         {
+            using var counter = new JsonByteCounter();
+            return CountResultBytes(counter, data, message);
+        }
+
+        private static int CountResultBytes(JsonByteCounter counter, object? data, string message)
+        {
             var resultObj = new
             {
                 success = true,
@@ -38,12 +46,44 @@ namespace OpenTiaToolkit.Core.Commands
                 data
             };
 
-            return Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(resultObj, JsonOptions));
+            JsonSerializer.Serialize(counter, resultObj, JsonOptions);
+            return checked((int)counter.Length);
         }
 
         public static bool ExceedsInlineThreshold(object? data, string message)
         {
             return EstimateCommandResultBytes(data, message) > InlineResultThresholdBytes;
+        }
+
+        internal static bool ExceedsInlineThreshold<T>(IReadOnlyList<T> rows, string message)
+        {
+            // Only project ordinary JSON arrays. Byte arrays, covariant lists and custom
+            // collections can have a different wire representation as IEnumerable<T>.
+            if (rows == null || rows is byte[] || (rows.GetType() != typeof(List<T>) && rows.GetType() != typeof(T[])))
+            {
+                return ExceedsInlineThreshold((object?)rows, message);
+            }
+
+            using var counter = new JsonByteCounter();
+            // Stop between rows once the serializer has flushed enough UTF-8 bytes.
+            // Only the size probe is shortened. The artifact writer receives every row.
+            var prefix = rows.TakeWhile(_ => counter.Length <= InlineResultThresholdBytes);
+            return CountResultBytes(counter, prefix, message) > InlineResultThresholdBytes;
+        }
+
+        private sealed class JsonByteCounter : Stream
+        {
+            private long _length;
+            public override long Length => _length;
+            public override bool CanWrite => true;
+            public override bool CanRead => false;
+            public override bool CanSeek => false;
+            public override long Position { get => _length; set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override void Write(byte[] buffer, int offset, int count) => _length += count;
+            public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
         }
 
         public static string InlineResultExceededReason()
@@ -124,8 +164,23 @@ namespace OpenTiaToolkit.Core.Commands
         public static long SaveJsonArtifact(object data, string outputPath)
         {
             EnsureParentDirectory(outputPath);
-            File.WriteAllText(outputPath, JsonSerializer.Serialize(data, JsonOptions), Encoding.UTF8);
-            return new FileInfo(outputPath).Length;
+            // Finish serialization before truncating an existing output file.
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(data, JsonOptions);
+            var preamble = Encoding.UTF8.GetPreamble();
+            using var file = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+            file.Write(preamble, 0, preamble.Length);
+            file.Write(bytes, 0, bytes.Length);
+            return file.Position;
+        }
+
+        internal static void WriteCsvRow(TextWriter writer, string?[] fields)
+        {
+            for (var index = 0; index < fields.Length; index++)
+            {
+                if (index > 0) writer.Write(',');
+                writer.Write(EscapeCsv(fields[index]));
+            }
+            writer.WriteLine();
         }
 
         public static string EscapeCsv(string? value)
@@ -137,9 +192,9 @@ namespace OpenTiaToolkit.Core.Commands
 
             var nonNullValue = value!;
             var spreadsheetSafeValue = IsSpreadsheetFormula(nonNullValue) ? "'" + nonNullValue : nonNullValue;
-            var mustQuote = spreadsheetSafeValue.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0;
-            var escaped = spreadsheetSafeValue.Replace("\"", "\"\"");
-            return mustQuote ? "\"" + escaped + "\"" : escaped;
+            return spreadsheetSafeValue.IndexOfAny(CsvSpecialCharacters) < 0
+                ? spreadsheetSafeValue
+                : "\"" + spreadsheetSafeValue.Replace("\"", "\"\"") + "\"";
         }
 
         private static bool IsSpreadsheetFormula(string value)

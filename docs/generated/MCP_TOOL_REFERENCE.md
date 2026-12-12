@@ -155,7 +155,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `list-hmi-parameter-set-types` | Unified HMI | `hmi-name`, `page-size`, `continuation-token` | Lists Unified HMI parameter set types in the native V21.1 engineering project |
 | `list-hmis` | Unified HMI | `page-size`, `continuation-token` | Lists all HMI devices found in the project |
 | `list-hmi-screens` | Unified HMI | `hmi-name`, `group-path`, `recursive`, `page-size`, `continuation-token` | Lists screens in a Unified HMI |
-| `list-hmi-tags` | Unified HMI | `hmi-name`, `filter`, `root-path`, `allow-full-scan`, `max-results`, `max-depth`, `include-details`, `include-logging-counts`, `output-path`, `page-size`, `continuation-token` | Lists tags in a Unified HMI |
+| `list-hmi-tags` | Unified HMI | `hmi-name`, `filter`, `root-path`, `allow-full-scan`, `max-results`, `max-scanned`, `snapshot-mode`, `max-depth`, `include-details`, `include-display-names`, `include-logging-counts`, `output-path`, `page-size`, `continuation-token` | Lists tags in a Unified HMI |
 | `list-instances` | Portal | `page-size`, `continuation-token` | Lists all running TIA Portal instances |
 | `list-library-types` | Libraries | `library-scope`, `global-library`, `folder-path`, `recursive`, `output-path`, `page-size`, `continuation-token` | Lists library types in the project library or an open global library |
 | `list-master-copies` | Libraries | `library-scope`, `global-library`, `folder-path`, `recursive`, `output-path`, `page-size`, `continuation-token` | Lists master copies in the project library or an open global library |
@@ -220,8 +220,8 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 
 | Tool | Description |
 |---|---|
-| `operation-status` | Reports the active serialized operation. |
-| `cancel-operation` | Requests cancellation, then terminates and replaces the worker running the active operation. |
+| `operation-status` | Reports the active operation and scanned and matched counts for list-hmi-tags. |
+| `cancel-operation` | Requests a cooperative stop for list-hmi-tags. For other active operations it terminates and replaces the worker. |
 | `reset-session` | Requests cancellation and waits for quiescence, then replaces the worker; fails closed after the configured grace period. |
 
 MCP path parameters are restricted by `OPEN_TIA_MCP_ALLOWED_ROOTS`, input size by `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`, and explicit output overwrite by `OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE`.

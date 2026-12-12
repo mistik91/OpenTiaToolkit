@@ -687,6 +687,60 @@ namespace OpenTiaToolkit.Tests.Server
             }
         }
 
+        [TestMethod]
+        public async Task TagScan_StatusAndCancellationKeepTheWorkerAndWaitForTheTerminalResponse()
+        {
+            var session = new FakeToolSession(Descriptor("list-hmi-tags"), Descriptor("version"));
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            session.Execute = async (invocation, token) =>
+            {
+                if (invocation.CommandName == "version") return Outcome(true, "same session");
+                await invocation.ReportTagProgress!(new TagScanProgress { Scanned = 725, Matched = 4 });
+                await release.Task;
+                token.ThrowIfCancellationRequested();
+                return Outcome(true, "unexpected");
+            };
+            using var registry = CreateRegistry(() => session);
+            TagScanProgress? observed = null;
+            var active = registry.CallToolAsync("list-hmi-tags", null, CancellationToken.None, progress =>
+            {
+                observed = progress;
+                return Task.CompletedTask;
+            }).AsTask();
+            var status = (await registry.CallToolAsync("operation-status", null, CancellationToken.None))
+                .StructuredContent!.Value.GetProperty("data").GetProperty("TagProgress");
+            Assert.AreEqual(725, status.GetProperty("Scanned").GetInt32());
+            Assert.AreEqual(4, status.GetProperty("Matched").GetInt32());
+            Assert.AreEqual(725, observed!.Scanned);
+            var stop = await registry.CallToolAsync("cancel-operation", null, CancellationToken.None);
+            Assert.IsFalse(stop.IsError);
+            Assert.IsTrue(session.LastCancellationToken.IsCancellationRequested);
+            Assert.IsTrue((await registry.CallToolAsync("version", null, CancellationToken.None)).IsError);
+            release.SetResult(true);
+            var result = await active;
+            Assert.AreEqual("Cancelled", result.StructuredContent!.Value.GetProperty("error").GetProperty("code").GetString());
+            Assert.IsFalse((await registry.CallToolAsync("version", null, CancellationToken.None)).IsError);
+            Assert.IsFalse(session.Terminated);
+            Assert.IsFalse(session.Disposed);
+            Assert.AreEqual(2, session.ExecutionCount);
+        }
+
+        [TestMethod]
+        public async Task TagScan_TimeoutAllowsGracefulStopWithoutReplacingWorker()
+        {
+            var session = new FakeToolSession(Descriptor("list-hmi-tags"));
+            session.Execute = async (_, token) =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return Outcome(true, "unexpected");
+            };
+            using var registry = CreateRegistry(() => session, new McpRuntimeOptions { ToolTimeout = TimeSpan.FromMilliseconds(50) });
+            var result = await registry.CallToolAsync("list-hmi-tags", null, CancellationToken.None);
+            Assert.AreEqual("TimedOut", result.StructuredContent!.Value.GetProperty("error").GetProperty("code").GetString());
+            Assert.IsTrue(session.LastCancellationToken.IsCancellationRequested);
+            Assert.IsFalse(session.Terminated);
+        }
+
         private static ToolRegistry CreateRegistry(
             Func<IToolSession> startSession,
             McpRuntimeOptions? options = null)

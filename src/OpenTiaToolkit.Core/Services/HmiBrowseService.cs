@@ -78,14 +78,20 @@ namespace OpenTiaToolkit.Core.Services
         {
             return await Task.Run(() =>
             {
+                var snapshots = _sessionContext.TagSnapshots;
                 var software = _sessionContext.HmiSoftware;
                 if (software == null)
                 {
+                    if (options.SnapshotMode != HmiTagSnapshotMode.Live)
+                        throw new HmiTagSnapshotException("Tag snapshots require an open HMI.");
                     _logger?.LogWarning("No Unified HMI is currently open");
                     return (IReadOnlyList<HmiTagInfo>)Array.Empty<HmiTagInfo>();
                 }
 
-                return _adapter.ListTags(software, options);
+                var result = _adapter.ListTags(software, options, snapshots);
+                if (!ReferenceEquals(snapshots, _sessionContext.TagSnapshots))
+                    throw new HmiTagSnapshotException("The selected HMI changed while reading tags. Retry in the intended session.");
+                return result;
             });
         }
 

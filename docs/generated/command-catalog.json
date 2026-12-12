@@ -6063,6 +6063,20 @@
           "description": "Maximum number of tags to return during enumeration"
         },
         {
+          "name": "max-scanned",
+          "type": "Integer",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional positive limit on tags inspected, including nonmatches. An incomplete scan fails without writing partial results."
+        },
+        {
+          "name": "snapshot-mode",
+          "type": "String",
+          "required": false,
+          "defaultValue": "live",
+          "description": "live reads current tags. capture reads the entire scope up to max-scanned, even after max-results, and stores one snapshot. reuse searches it in this HMI session. Recapture after edits."
+        },
+        {
           "name": "max-depth",
           "type": "Integer",
           "required": false,
@@ -6075,6 +6089,13 @@
           "required": false,
           "defaultValue": true,
           "description": "Read detailed tag metadata such as display name and data type"
+        },
+        {
+          "name": "include-display-names",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Read and search multilingual display names when details are enabled. Disable to keep type and table metadata without reading labels."
         },
         {
           "name": "include-logging-counts",

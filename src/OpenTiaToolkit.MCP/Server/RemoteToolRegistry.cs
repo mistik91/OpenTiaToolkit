@@ -20,6 +20,7 @@ namespace OpenTiaToolkit.MCP.Server;
 public sealed class ToolRegistry : IDisposable
 {
     private const string ApplyAlarmTool = "apply-unified-discrete-alarms";
+    private const string ListTagsTool = "list-hmi-tags";
     private static readonly HashSet<string> InfrastructureToolNames =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -80,7 +81,7 @@ public sealed class ToolRegistry : IDisposable
     {
         var tools = _commands.Values.Select(ToTool).ToList();
         tools.Add(BuiltIn("operation-status", "Reports the active isolated worker operation."));
-        tools.Add(BuiltIn("cancel-operation", "Requests cancellation and terminates the worker if necessary."));
+        tools.Add(BuiltIn("cancel-operation", "Stops list-hmi-tags at its next scan checkpoint. Other active commands terminate and replace their worker."));
         tools.Add(BuiltIn("reset-session", "Replaces the isolated V21 worker and its Siemens session."));
         return tools.OrderBy(tool => tool.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -88,7 +89,8 @@ public sealed class ToolRegistry : IDisposable
     public async ValueTask<CallToolResult> CallToolAsync(
         string? toolName,
         IReadOnlyDictionary<string, JsonElement>? arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<TagScanProgress, Task>? reportTagProgress = null)
     {
         if (string.IsNullOrWhiteSpace(toolName))
             throw new McpProtocolException("Tool name is required.", McpErrorCode.InvalidParams);
@@ -131,6 +133,14 @@ public sealed class ToolRegistry : IDisposable
                 Arguments = arguments ?? new Dictionary<string, JsonElement>(),
                 FilePolicy = _filePolicy.Settings
             };
+            if (operation.IsTagScan)
+            {
+                invocation.ReportTagProgress = progress =>
+                {
+                    lock (_sync) operation.TagProgress = progress;
+                    return reportTagProgress?.Invoke(progress) ?? Task.CompletedTask;
+                };
+            }
             Action<WorkerMilestone>? reportMilestone = null;
             if (string.Equals(toolName, ApplyAlarmTool, StringComparison.OrdinalIgnoreCase))
             {
@@ -154,6 +164,17 @@ public sealed class ToolRegistry : IDisposable
                     }
                     TryCancel(operationCancellation);
                     var message = $"Tool '{toolName}' exceeded {_options.ToolTimeout.Value.TotalSeconds:0.###} seconds.";
+                    if (operation.IsTagScan &&
+                        await Task.WhenAny(execution, Task.Delay(_options.SessionResetGracePeriod)).ConfigureAwait(false) == execution)
+                    {
+                        try
+                        {
+                            var completedScan = await execution.ConfigureAwait(false);
+                            if (completedScan.Error?.Code != ErrorCode.Cancelled) return Result(completedScan);
+                        }
+                        catch (OperationCanceledException) { }
+                        return Result(InterruptedOutcome(operation, message + " The scan stopped and the session was preserved.", ErrorCode.TimedOut));
+                    }
                     try
                     {
                         ReplaceWorker(force: true);
@@ -210,6 +231,8 @@ public sealed class ToolRegistry : IDisposable
         }
         if (active == null) return Result(Success("No operation is active."));
         TryCancel(activeCancellation);
+        if (active.IsTagScan)
+            return Result(Success("Requested cancellation of list-hmi-tags at the next scan checkpoint. Wait for the active call to finish."));
         ReplaceWorker(force: true);
         await Task.Yield();
         return Result(Success($"Terminated the isolated worker running '{active.ToolName}'."));
@@ -499,6 +522,9 @@ public sealed class ToolRegistry : IDisposable
         public DateTimeOffset StartedAtUtc { get; set; }
         public bool CancelRequested { get; set; }
         public bool TimedOut { get; set; }
+        internal bool IsTagScan => string.Equals(ToolName, ListTagsTool, StringComparison.OrdinalIgnoreCase);
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public TagScanProgress? TagProgress { get; set; }
         internal WorkerMilestone? TransactionMilestone { get; set; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string? TransactionStatus => TransactionMilestone switch

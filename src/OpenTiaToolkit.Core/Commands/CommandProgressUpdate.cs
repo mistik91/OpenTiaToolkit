@@ -5,11 +5,14 @@ namespace OpenTiaToolkit.Core.Commands
     /// </summary>
     public sealed class CommandProgressUpdate
     {
-        public CommandProgressUpdate(string message, double? percentage = null, string? stage = null)
+        public CommandProgressUpdate(string message, double? percentage = null, string? stage = null,
+            int? scanned = null, int? matched = null)
         {
             Message = message;
             Percentage = percentage;
             Stage = stage;
+            Scanned = scanned;
+            Matched = matched;
         }
 
         public string Message { get; }
@@ -17,5 +20,7 @@ namespace OpenTiaToolkit.Core.Commands
         public double? Percentage { get; }
 
         public string? Stage { get; }
+        public int? Scanned { get; }
+        public int? Matched { get; }
     }
 }

@@ -118,6 +118,8 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
         {
             Operation = WorkerOperation.Execute,
             Invocation = invocation,
+            ReportTagProgress = string.Equals(invocation.CommandName, "list-hmi-tags", StringComparison.OrdinalIgnoreCase) &&
+                (invocation.ReportTagProgress != null || cancellationToken.CanBeCanceled),
             ReportMilestones = reportMilestone != null
         }, cancellationToken, reportMilestone).ConfigureAwait(false);
         return response.Outcome ?? new CommandOutcome
@@ -154,12 +156,35 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
             while (true)
             {
                 string? responseJson = await _reader.ReadLineAsync().ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
+                // A cancelled scan must still acknowledge its checkpoint and drain its terminal
+                // outcome before the next request can use the same session.
+                if (!request.ReportTagProgress) cancellationToken.ThrowIfCancellationRequested();
                 if (responseJson == null)
                     throw new EndOfStreamException("V21 worker closed the IPC channel without a response.");
 
                 WorkerResponse response = JsonSerializer.Deserialize<WorkerResponse>(responseJson, JsonOptions)
                     ?? throw new InvalidDataException("V21 worker returned an empty response.");
+                if (response.TagProgress is { } progress)
+                {
+                    if (!request.ReportTagProgress || response.RequestId != request.RequestId ||
+                        response.ProtocolVersion != ProtocolConstants.Version)
+                        throw new InvalidDataException("Unexpected tag scan checkpoint.");
+                    if (!cancellationToken.IsCancellationRequested && request.Invocation?.ReportTagProgress is { } report)
+                    {
+                        try { await report(progress).ConfigureAwait(false); }
+                        catch (Exception ex)
+                        {
+                            // A disconnected observer must not leave the worker waiting for a reply.
+                            Trace.TraceWarning("Tag scan progress could not be delivered: {0}", ex.Message);
+                        }
+                    }
+                    await _writer.WriteLineAsync(JsonSerializer.Serialize(new TagScanAcknowledgement
+                    {
+                        RequestId = request.RequestId,
+                        CancelRequested = cancellationToken.IsCancellationRequested
+                    }, JsonOptions)).ConfigureAwait(false);
+                    continue;
+                }
                 if (!response.Milestone.HasValue)
                     return response;
 
