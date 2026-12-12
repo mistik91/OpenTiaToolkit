@@ -60,7 +60,9 @@ public class AutomationMlAdditiveAcceptanceTests
         {
             await Call("retrieve-project", new()
             {
-                ["archive-path"] = archive, ["target-directory"] = Path.Combine(root, folder), ["confirm"] = true
+                ["archive-path"] = archive,
+                ["target-directory"] = Path.Combine(root, folder),
+                ["confirm"] = true
             });
             var project = await Call("get-project-info");
             Assert.IsTrue(project.GetProperty("IsToolkitOwned").GetBoolean());

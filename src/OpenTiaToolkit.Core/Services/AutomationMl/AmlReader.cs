@@ -26,6 +26,19 @@ internal sealed class AmlConnection(string kind, string first, string second)
 internal sealed class AmlModel(string? apcVersion, IReadOnlyList<AmlObject> objects,
     IReadOnlyList<AmlConnection> connections, IReadOnlyList<string> diagnostics)
 {
+    private IReadOnlyDictionary<string, AmlObject>? _byKey;
+
+    // Retain the reader's unique keys for comparison and planning on this snapshot.
+    internal AmlModel(string? apcVersion, Dictionary<string, AmlObject> objects,
+        IReadOnlyList<AmlConnection> connections, IReadOnlyList<string> diagnostics)
+        : this(apcVersion, objects.Values.OrderBy(item => item.Key, StringComparer.Ordinal).ToArray(), connections, diagnostics)
+    {
+        _byKey = objects;
+    }
+
+    internal IReadOnlyDictionary<string, AmlObject> ObjectsByKey =>
+        _byKey ??= Objects.ToDictionary(item => item.Key, StringComparer.Ordinal);
+
     public string? ApcVersion { get; } = apcVersion;
     public IReadOnlyList<AmlObject> Objects { get; } = objects;
     public IReadOnlyList<AmlConnection> Connections { get; } = connections;
@@ -138,8 +151,7 @@ internal static class AmlReader
             connections[connection.Identity] = connection;
         }
 
-        return new AmlModel(version == null ? null : Value(version, "Version"),
-            objects.Values.OrderBy(item => item.Key, StringComparer.Ordinal).ToArray(),
+        return new AmlModel(version == null ? null : Value(version, "Version"), objects,
             connections.Values.OrderBy(link => link.Kind, StringComparer.Ordinal)
                 .ThenBy(link => link.First, StringComparer.Ordinal).ThenBy(link => link.Second, StringComparer.Ordinal).ToArray(),
             diagnostics.Distinct(StringComparer.Ordinal).ToArray());

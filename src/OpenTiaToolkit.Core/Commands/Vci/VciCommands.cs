@@ -4,7 +4,6 @@ using OpenTiaToolkit.Core.Abstractions;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -120,7 +119,7 @@ namespace OpenTiaToolkit.Core.Commands.Vci
                 writer.WriteLine(string.Join(",", MappingCsvColumns));
                 foreach (var mapping in mappings)
                 {
-                    writer.WriteLine(string.Join(",", new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         mapping.WorkspaceName,
                         mapping.ObjectName,
@@ -129,7 +128,7 @@ namespace OpenTiaToolkit.Core.Commands.Vci
                         mapping.FileNameWithoutExtension,
                         mapping.FileFormat,
                         mapping.Status
-                    }.Select(CommandArtifactSupport.EscapeCsv)));
+                    });
                 }
             }
 

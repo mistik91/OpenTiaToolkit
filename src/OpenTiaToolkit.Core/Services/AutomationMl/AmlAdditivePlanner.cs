@@ -64,12 +64,12 @@ internal static class AmlAdditivePlanner
     public static AmlAdditivePlan Create(AmlModel source, AmlModel project, AmlPlan comparison)
     {
         var plan = new AmlAdditivePlan();
-        var sourceObjects = source.Objects.ToDictionary(item => item.Key, StringComparer.Ordinal);
         var missing = new HashSet<string>(comparison.Differences.Where(item => item.Change == "MissingObject")
             .Select(item => item.Target), StringComparer.Ordinal);
         var plcOwners = ReadPlcOwnership(project);
         var addedStations = new HashSet<string>(StringComparer.Ordinal);
         var addedTags = new HashSet<string>(StringComparer.Ordinal);
+        var tags = new TagInventory(project, singleMissingObject: missing.Count == 1);
         var supportedLinks = new HashSet<(string, string, string)>();
 
         var matcher = new AmlObjectMatcher(source, project);
@@ -83,10 +83,10 @@ internal static class AmlAdditivePlanner
         foreach (var item in source.Objects.Where(item => missing.Contains(item.Key)))
         {
             if (item.Kind == "Device" &&
-                TryPlanStation(item, source, sourceObjects, matched, project, plan, supportedLinks, plcOwners))
+                TryPlanStation(item, source, matched, project, plan, supportedLinks, plcOwners))
                 addedStations.Add(item.Key);
 
-            if (item.Kind == "Tag" && TryPlanTag(item, sourceObjects, matched, project, plan))
+            if (item.Kind == "Tag" && TryPlanTag(item, source, matched, tags, plan))
                 addedTags.Add(item.Key);
         }
 
@@ -111,7 +111,7 @@ internal static class AmlAdditivePlanner
         return plan;
     }
 
-    private static bool TryPlanStation(AmlObject device, AmlModel source, Dictionary<string, AmlObject> objects,
+    private static bool TryPlanStation(AmlObject device, AmlModel source,
         Dictionary<string, AmlObject> matched, AmlModel current, AmlAdditivePlan plan,
         HashSet<(string, string, string)> supportedLinks, ILookup<string, string> plcOwners)
     {
@@ -169,8 +169,8 @@ internal static class AmlAdditivePlanner
             plan.Stations.Any(station => station.Address == address))
             return Block(plan, node.Key, "The requested IP address is already in use.");
 
-        if (!TryFindNetwork(source, objects, matched, node.Key, "Subnet", out var subnet, out var subnetLink) ||
-            !TryFindNetwork(source, objects, matched, interfaces[0].Key, "IoSystem", out var system, out var systemLink) ||
+        if (!TryFindNetwork(source, matched, node.Key, "Subnet", out var subnet, out var subnetLink) ||
+            !TryFindNetwork(source, matched, interfaces[0].Key, "IoSystem", out var system, out var systemLink) ||
             !matched.TryGetValue(Root(system!.Key), out var controller) || controller.Kind != "Device")
             return Block(plan, device.Key, "The station must join an existing subnet and an existing PLC I/O system.");
 
@@ -290,7 +290,7 @@ internal static class AmlAdditivePlanner
         return false;
     }
 
-    private static bool TryFindNetwork(AmlModel source, Dictionary<string, AmlObject> objects,
+    private static bool TryFindNetwork(AmlModel source,
         Dictionary<string, AmlObject> matched, string owner, string kind, out AmlObject? target, out AmlConnection? link)
     {
         target = null;
@@ -299,7 +299,7 @@ internal static class AmlAdditivePlanner
         {
             var other = Parent(candidate.First) == owner ? Parent(candidate.Second)
                 : Parent(candidate.Second) == owner ? Parent(candidate.First) : null;
-            if (other == null || !objects.TryGetValue(other, out var expected) || expected.Kind != kind)
+            if (other == null || !source.ObjectsByKey.TryGetValue(other, out var expected) || expected.Kind != kind)
                 continue;
             if (link != null || !matched.TryGetValue(other, out target))
                 return false;
@@ -308,10 +308,10 @@ internal static class AmlAdditivePlanner
         return link != null;
     }
 
-    private static bool TryPlanTag(AmlObject tag, Dictionary<string, AmlObject> sourceObjects,
-        Dictionary<string, AmlObject> matched, AmlModel current, AmlAdditivePlan plan)
+    private static bool TryPlanTag(AmlObject tag, AmlModel source,
+        Dictionary<string, AmlObject> matched, TagInventory tags, AmlAdditivePlan plan)
     {
-        if (!sourceObjects.TryGetValue(Parent(tag.Key), out var sourceTable) ||
+        if (!source.ObjectsByKey.TryGetValue(Parent(tag.Key), out var sourceTable) ||
             !matched.TryGetValue(sourceTable.Key, out var targetTable) ||
             !matched.TryGetValue(Root(tag.Key), out var targetPlc))
             return Block(plan, tag.Key, "Adding a tag requires an existing PLC and tag table.");
@@ -321,20 +321,14 @@ internal static class AmlAdditivePlanner
         if (address == null || !TryTagRange(address, out var range) || Property(tag, "DataType") is not string dataType)
             return Block(plan, tag.Key, "Adding a tag requires a data type and a supported absolute PLC address.");
 
-        var existing = current.Objects.Where(item => item.Kind == "Tag" && Root(item.Key) == targetPlc.Key);
-        foreach (var other in existing)
-        {
-            var raw = Property(other, "LogicalAddress");
-            var otherAddress = raw == null ? null : AmlComparer.AbsoluteAddress(raw, other);
-            if (IgnoreCase.Equals(other.Name, tag.Name) || otherAddress != null &&
-                TryTagRange(otherAddress, out var otherRange) && range.Overlaps(otherRange))
-                return Block(plan, tag.Key, "The tag name or address conflicts with an existing PLC tag.");
-        }
+        if (tags.ConflictsWithExisting(targetPlc.Key, tag.Name, range))
+            return Block(plan, tag.Key, "The tag name or address conflicts with an existing PLC tag.");
 
-        if (plan.Tags.Any(other => IgnoreCase.Equals(other.Device, targetPlc.Name) &&
-            (IgnoreCase.Equals(other.Name, tag.Name) || TryTagRange(other.Address, out var otherRange) && range.Overlaps(otherRange))))
+        var planned = tags.Planned(targetPlc.Name);
+        if (planned.Conflicts(tag.Name, range))
             return Block(plan, tag.Key, "The tag name or address conflicts with another planned PLC tag.");
 
+        planned.Add(tag.Name, range);
         plan.Tags.Add(new AmlTagAddition(targetPlc.Name, targetTable.Name, Property(sourceTable, "AssignToDefault") == "true",
             tag.Name, dataType, "%" + address));
         return true;
@@ -355,6 +349,80 @@ internal static class AmlAdditivePlanner
 
     internal static bool Overlaps(this (char Area, long First, long End) range, (char Area, long First, long End) other) =>
         range.Area == other.Area && range.First <= other.End && other.First <= range.End;
+
+    // Keep indexes local to one plan. Project keys are ordinal, while proposed
+    // additions identify a device by its case-insensitive name.
+    private sealed class TagInventory(AmlModel project, bool singleMissingObject)
+    {
+        private readonly Dictionary<string, TagIndex> _existing = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, TagIndex> _planned = new(IgnoreCase);
+        private ILookup<string, AmlObject>? _tagsByPlc;
+
+        public bool ConflictsWithExisting(string plcKey, string name, (char Area, long First, long End) range)
+        {
+            // A single lookup cannot reuse an index and may stop at the very first conflict.
+            if (singleMissingObject)
+                return project.Objects.Any(tag => tag.Kind == "Tag" && Root(tag.Key) == plcKey &&
+                    (IgnoreCase.Equals(name, tag.Name) || ReadRange(tag) is { } used && range.Overlaps(used)));
+
+            if (_existing.TryGetValue(plcKey, out var index)) return index.Conflicts(name, range);
+            _tagsByPlc ??= project.Objects.Where(item => item.Kind == "Tag")
+                .ToLookup(item => Root(item.Key), StringComparer.Ordinal);
+            index = new TagIndex();
+            foreach (var tag in _tagsByPlc[plcKey])
+                index.Add(tag.Name, ReadRange(tag));
+            _existing.Add(plcKey, index);
+            return index.Conflicts(name, range);
+        }
+
+        private static (char Area, long First, long End)? ReadRange(AmlObject tag)
+        {
+            var raw = Property(tag, "LogicalAddress");
+            var address = raw == null ? null : AmlComparer.AbsoluteAddress(raw, tag);
+            return address != null && TryTagRange(address, out var range) ? range : null;
+        }
+
+        public TagIndex Planned(string deviceName)
+        {
+            if (_planned.TryGetValue(deviceName, out var index)) return index;
+            index = new TagIndex();
+            _planned.Add(deviceName, index);
+            return index;
+        }
+    }
+
+    private sealed class TagIndex
+    {
+        private readonly HashSet<string> _names = new(IgnoreCase);
+        private readonly Dictionary<(char Area, long Offset), byte> _occupied = new();
+
+        // TryTagRange accepts a single bit or one to four whole bytes.
+        private static byte Mask((char Area, long First, long End) range) =>
+            range.First == range.End ? (byte)(1 << (int)(range.First % 8)) : byte.MaxValue;
+
+        public void Add(string name, (char Area, long First, long End)? range)
+        {
+            _names.Add(name);
+            if (range is not { } address) return;
+            var mask = Mask(address);
+            for (var offset = address.First / 8; offset <= address.End / 8; offset++)
+            {
+                var key = (address.Area, offset);
+                _occupied.TryGetValue(key, out var occupied);
+                _occupied[key] = (byte)(occupied | mask);
+            }
+        }
+
+        public bool Conflicts(string name, (char Area, long First, long End) range)
+        {
+            if (_names.Contains(name)) return true;
+            var mask = Mask(range);
+            for (var offset = range.First / 8; offset <= range.End / 8; offset++)
+                if (_occupied.TryGetValue((range.Area, offset), out var occupied) && (occupied & mask) != 0)
+                    return true;
+            return false;
+        }
+    }
 
     private static bool IsIpv4(string value) => value.Split('.').Length == 4 &&
         System.Net.IPAddress.TryParse(value, out var address) && address.ToString() == value;

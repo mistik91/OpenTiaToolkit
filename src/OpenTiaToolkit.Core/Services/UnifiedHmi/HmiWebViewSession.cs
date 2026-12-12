@@ -14,7 +14,8 @@ public sealed class HmiWebViewSession
 
     public HmiWebViewSession() : this(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "OpenTiaToolkit", "hmi-webview", "v1")) { }
+        "OpenTiaToolkit", "hmi-webview", "v1"))
+    { }
 
     internal HmiWebViewSession(string root) => _root = root;
 

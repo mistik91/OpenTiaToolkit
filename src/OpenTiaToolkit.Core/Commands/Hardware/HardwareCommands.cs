@@ -128,11 +128,6 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
                 ? string.Empty
                 : string.Join("/", target.ItemPath);
         }
-
-        public static void WriteCsvRow(StreamWriter writer, IEnumerable<string?> values)
-        {
-            writer.WriteLine(string.Join(",", values.Select(CommandArtifactSupport.EscapeCsv)));
-        }
     }
 
     public sealed class GetHardwareTreeCommand : IContextualCommand
@@ -283,7 +278,7 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
                 {
                     if (address.Attributes.Count == 0)
                     {
-                        HardwareCommandSupport.WriteCsvRow(writer, new[]
+                        CommandArtifactSupport.WriteCsvRow(writer, new[]
                         {
                             address.Target.DeviceName,
                             HardwareCommandSupport.FormatTargetItemPath(address.Target),
@@ -298,7 +293,7 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
 
                     foreach (var attribute in address.Attributes)
                     {
-                        HardwareCommandSupport.WriteCsvRow(writer, new[]
+                        CommandArtifactSupport.WriteCsvRow(writer, new[]
                         {
                             address.Target.DeviceName,
                             HardwareCommandSupport.FormatTargetItemPath(address.Target),
@@ -443,7 +438,7 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
             HardwareIoAddressInfo? address,
             HardwareAttributeInfo? attribute)
         {
-            HardwareCommandSupport.WriteCsvRow(writer, new[]
+            CommandArtifactSupport.WriteCsvRow(writer, new[]
             {
                 telegram.Target.DeviceName,
                 HardwareCommandSupport.FormatTargetItemPath(telegram.Target),
@@ -579,7 +574,7 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
                 writer.WriteLine(string.Join(",", UnmatchedTagsCsvColumns));
                 foreach (var tag in result.UnmatchedTags)
                 {
-                    HardwareCommandSupport.WriteCsvRow(writer, new[]
+                    CommandArtifactSupport.WriteCsvRow(writer, new[]
                     {
                         tag.TagTableName,
                         tag.TagName,
