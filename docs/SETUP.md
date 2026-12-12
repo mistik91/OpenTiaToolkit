@@ -1,6 +1,6 @@
 # Setup
 
-This guide covers OpenTiaToolkit on Windows. The current source supports TIA Portal V21 and the documented V21.1 workflows through the V21 Openness compatibility API. Check the release notes for the Portal versions covered by an installer. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build for V21.1](../README.md#build-from-source)
+OpenTiaToolkit runs on Windows. The unsigned [preview.12 installer](RELEASE_NOTES_1.0.0-preview.12.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
 
 ## Prerequisites
 
@@ -31,7 +31,9 @@ The installer places OpenTiaToolkit under:
 C:\Program Files\OpenTiaToolkit
 ```
 
-It installs isolated `mcp\`, `cli\`, and `worker-v21\` payloads, plus plugins, skills, schemas, compatibility metadata, and docs. Setup sets `OPEN_TIA_MCP_EXE`, `OPEN_TIA_WORKER_V21_EXE`, and the legacy `OPEN_TIA_WORKER_EXE`, and can register `OpenTiaToolkit.Worker.V21.exe` with Siemens Openness. Version-specific variables take precedence. CLI and MCP are vendor-free and do not require Openness allow-list entries; see [API compatibility](API_COMPATIBILITY.md).
+Setup installs isolated `mcp\`, `cli\`, `worker-v21\` and `worker-v211\` directories, plus plugins, skills, schemas, compatibility metadata and docs. Keep **Register the packaged OpenTiaToolkit workers with Siemens Openness** selected to register both executables. The CLI and MCP host do not require allow-list entries.
+
+Setup sets `OPEN_TIA_MCP_EXE`, `OPEN_TIA_WORKER_V21_EXE` and the legacy `OPEN_TIA_WORKER_EXE`. The native worker is discovered in the sibling `worker-v211` directory. For a custom worker path, use `OPEN_TIA_WORKER_V211_EXE`. On V21.1, check `doctor` for the selected worker and Openness API before using native features. [API compatibility](API_COMPATIBILITY.md)
 
 After installation, ask your agent to install or configure the local plugin from the installed folder. See [INSTALL_AGENT_PLUGINS.md](INSTALL_AGENT_PLUGINS.md).
 

@@ -1,6 +1,6 @@
 # OpenTiaToolkit Claude Desktop MCPB Source
 
-This folder is the source for a Claude Desktop MCPB extension package.
+The preview.12 Claude Desktop MCPB bundles the MCP server and V21 compatibility worker. Run `doctor` to confirm the worker and selected release. For features requiring the native V21.1 worker, use the Windows installer's MCP server instead and enable only one OpenTIA server in your client.
 
 MCPB packages are zip archives containing a local MCP server and a `manifest.json`. Because OpenTiaToolkit build outputs are not committed to this repository, use the repository pack script to stage the built MCP executable and its dependencies before creating the `.mcpb` file.
 

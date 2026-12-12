@@ -19,12 +19,22 @@ OpenTiaToolkit gives engineers and coding agents the same tools through CLI and 
 
 <p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases">Installer releases</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
 
+## What's new in preview.12
+
+Large Unified tag searches report progress and support cancellation. For a type or table lookup, skip multilingual display names and cap how many tags the worker inspects. In a connected CLI session, substitute your HMI name and filter.
+
+```text
+list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --include-display-names=false --max-results=100 --max-scanned=2500
+```
+
+If the scan hits its inspection limit before it can finish, it reports an incomplete search and leaves the output file untouched. [Capture and reuse a snapshot](docs/CLI_USAGE.md#list-hmi-tags) for repeated searches. Preview.12 also speeds up bulk AutomationML comparisons and CSV exports. [Release notes](docs/RELEASE_NOTES_1.0.0-preview.12.md)
+
 ## TIA Portal V21.1 support
 
-**V21.1 support is available from source.** The V21 compatibility worker supports the existing workflows, and the optional native V21.1 worker enables standalone WinCCML screen exchange. The unsigned `1.0.0-preview.11` installer is pending acceptance. [Build for V21.1](#build-from-source) · [Preview.11 candidate notes](docs/RELEASE_NOTES_1.0.0-preview.11.md)
+The **unsigned 1.0.0-preview.12** Windows installer includes the V21 compatibility worker and the native V21.1 worker. Run `doctor` to check which worker the selected Portal uses. The Claude Desktop MCPB bundles only the compatibility worker. [Preview.12 release notes](docs/RELEASE_NOTES_1.0.0-preview.12.md) · [Build from source](#build-from-source)
 
 - **Edit Unified screens in version control.** Export, connect and synchronize Siemens WinCCML packages, including the screen YAML and its text, font and JavaScript files. Preview and verify changes in TIA, or refresh a mapped package from the project. [WinCCML editing guide](skills/hmi-unified-agent-editing/references/winccml-screens.md)
-- **Transfer a standalone Unified screen.** Build with the optional native V21.1 worker to export a portable WinCCML package or create a new screen from it. [Standalone screen exchange](docs/WINCCML_SCREEN_EXCHANGE.md)
+- **Transfer a standalone Unified screen.** Use the native V21.1 worker to export a portable WinCCML package or create a new screen from it. [Standalone screen exchange](docs/WINCCML_SCREEN_EXCHANGE.md)
 - **Reuse Unified assets and engineer recipes.** Use native V21.1 master copies for library reuse, then inspect parameter set types and review engineering preset changes before applying them. [Unified master copies and recipes](docs/UNIFIED_MASTER_COPIES_AND_RECIPES.md)
 - **Transfer alarm text lists and translate library assets.** Use native V21.1 `.s7tl` files between PLC projects and reviewed Siemens workbooks for project and user global libraries. [Portable alarm texts and library translations](docs/PORTABLE_ALARM_AND_LIBRARY_TEXTS.md)
 - **Validate a project or its PLC tags.** The native V21.1 worker reports project integrity findings and checks the data type and logical address of existing PLC tags. [Project and PLC tag validation](docs/PROJECT_AND_PLC_TAG_VALIDATION.md)
@@ -37,7 +47,7 @@ OpenTiaToolkit gives engineers and coding agents the same tools through CLI and 
 
 - Windows with .NET Framework 4.8 and a supported TIA Portal release with Openness enabled. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md)
 - Membership in the **Siemens TIA Openness** Windows group; sign out and back in after changing membership.
-- Administrator access to install under Program Files and register the exact V21 worker with Siemens Openness.
+- Administrator access to install under Program Files and register the packaged workers with Siemens Openness.
 - The Siemens engineering licenses required by the workflow; see the [support matrix](#compatibility).
 - An MCP client if you want agent integration.
 
@@ -53,7 +63,7 @@ $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Installer checksum mismatch' }
 ```
 
-Run Setup and keep **Register the isolated OpenTiaToolkit V21 worker with Siemens Openness** selected. Open a new terminal:
+Run Setup and keep **Register the packaged OpenTiaToolkit workers with Siemens Openness** selected. Open a new terminal:
 
 ```powershell
 & "C:\Program Files\OpenTiaToolkit\cli\OpenTiaToolkit.CLI.exe" version
@@ -124,14 +134,14 @@ For visual HMI work, start a capture-ready TIA session, open the intended screen
 | Component | Scope |
 |---|---|
 | TIA Portal V21 | Supported release line. Scoped installed tests cover Update 2 Hotfix 1 and Update 3. The binary benchmark remains Update 2. |
-| TIA Portal V21.1 | Scoped validation of release routing, project lifecycle and VCI object workflows through the V21 Openness API. [V21.1 validation](docs/TIA_PORTAL_VERSION_SUPPORT.md#v211-compatibility-validation) |
+| TIA Portal V21.1 | The V21 compatibility worker covers release routing, project lifecycle and scoped VCI workflows. The native worker adds the [V21.1 operations listed above](#tia-portal-v211-support). [V21.1 validation](docs/TIA_PORTAL_VERSION_SUPPORT.md#v211-compatibility-validation) |
 | Other TIA majors | The worker runs on the V21 release line. Siemens Openness can migrate eligible older project and archive formats. |
 | PLC engineering | The required STEP 7 edition/license and target capabilities must be available; doctor does not verify licensing |
 | HMI | WinCC Unified engineering. Editor capture requires a visible Next Gen editor session. Licenses and culture configuration depend on the workflow |
 | Simulation | PLCSIM Advanced is optional and required for simulator download/behavior workflows; physical PLC downloads are outside those guarded workflows |
 | Drives and collaboration | Appropriate Startdrive and Multiuser/Project Server components and licenses are required |
 
-Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP expose the same tool catalog on both releases. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
+Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 211 commands. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
 
 ## Architecture and safety
 
@@ -187,7 +197,7 @@ For standalone WinCCML screen exchange, follow the [native V21.1 build and setup
 | [Setup](docs/SETUP.md) | [PLC/CLI workflows](docs/CLI_USAGE.md) |
 | [Agent plugins](docs/INSTALL_AGENT_PLUGINS.md) | [Hardware automation](docs/HARDWARE_AUTOMATION.md) |
 | [MCP client configs](docs/mcp-client-configs/README.md) | [Blueprints](docs/BLUEPRINTS.md) |
-| [Preview.11 candidate notes](docs/RELEASE_NOTES_1.0.0-preview.11.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
+| [Preview.12 release notes](docs/RELEASE_NOTES_1.0.0-preview.12.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
 | [Release history](CHANGELOG.md) | [AutomationML configuration](docs/AUTOMATIONML.md) |
 | [Report a bug](https://github.com/mistik91/OpenTiaToolkit/issues/new/choose) | [Supply chain](docs/SUPPLY_CHAIN.md) |
 

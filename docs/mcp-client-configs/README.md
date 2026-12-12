@@ -77,7 +77,7 @@ The repo includes a portable Agent Plugins 1.0 package at [`plugins/opentia-tool
 
 The root `plugin.json` and `mcp.json` follow the Agent Plugins 1.0 contract. The launcher uses `OPEN_TIA_MCP_EXE` when explicitly set; otherwise it discovers an adjacent installer payload, the default installed product, or this repo's Debug/Release MCP build output.
 
-The plugin is an integration package, not the Windows product payload. Install OpenTiaToolkit and register its isolated V21 worker before using MCP tools. If the product is absent, the skills remain available but starting the `opentia` MCP server reports an installation-focused error.
+The plugin is an integration package, not the Windows product payload. Install OpenTiaToolkit and register its packaged workers before using MCP tools. If the product is absent, the skills remain available but starting the `opentia` MCP server reports an installation-focused error.
 
 The older Codex-format package remains at [`plugins/opentia-toolkit`](../../plugins/opentia-toolkit), with its marketplace entry at [`../../.agents/plugins/marketplace.json`](../../.agents/plugins/marketplace.json).
 

@@ -4,9 +4,9 @@
 
 OpenTiaToolkit targets the **TIA Portal V21 release line** with its V21 worker. No compatibility is claimed for another major version until a dedicated worker package, Siemens API baseline, binary compatibility profile, and live workflow suite have been implemented and validated for that version.
 
-The automatic release selection and scoped V21.1 workflows below are available from the current source and planned for the preview.11 installer. Check each release's notes for its packaged validation. [Build for V21.1](../README.md#build-from-source) · [Preview.11 candidate notes](RELEASE_NOTES_1.0.0-preview.11.md)
+The unsigned [preview.12 installer](RELEASE_NOTES_1.0.0-preview.12.md) ships both the V21 compatibility worker and the native V21.1 worker. The Claude Desktop MCPB ships only the compatibility worker. Check `doctor` for the selected Portal release, worker path and API version. [Build from source](../README.md#build-from-source) · [Native V21.1 worker](#optional-native-v211-worker)
 
-That is the version assumed by:
+V21 remains the baseline for the following components.
 
 - the project references in `src/`
 - the default V21 Openness API reference path used during build

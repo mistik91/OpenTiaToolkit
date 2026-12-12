@@ -6,7 +6,7 @@ Use native WinCCML to transfer one WinCC Unified screen between projects or keep
 
 This workflow requires TIA Portal V21.1 and the native V21.1 worker. Run `doctor` and check `portalRelease` and `opennessAssemblyVersion`. For this workflow the values are `21.1` and `21.1.0.0`. The `winccmlScreenExchange` section of `capabilities` reports availability for the selected worker.
 
-Build the installer with `Build-Installer.ps1 -IncludeNativeV211`, or stage the same layout for local testing from the repository root.
+The [preview.12 Windows installer](RELEASE_NOTES_1.0.0-preview.12.md) includes the native worker. For a source build, use `Build-Installer.ps1 -IncludeNativeV211` or stage the same layout for local testing from the repository root.
 
 ```powershell
 .\scripts\Build-Installer.ps1 -IncludeNativeV211 -StageOnly

@@ -5,6 +5,45 @@ All notable changes to OpenTiaToolkit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-preview.12] - 2026-12-12 (unsigned preview)
+
+### Added
+
+- Follow `list-hmi-tags` progress, cancel long scans, limit inspected tags with `max-scanned`, and capture a snapshot for repeated searches in one session. Skip multilingual labels with `include-display-names=false` when looking up tag metadata.
+
+### Changed
+
+- Read Unified HMI tags in batches and stop live searches once the result limit is met. Stream PLC, hardware and VCI CSV rows through the shared writer.
+- Reuse AutomationML lookups during comparison and batch planning. Keep a direct conflict check for a single missing object.
+- Update the MCP host's System.Text.Json dependency to 10.0.16.
+
+### Fixed
+
+- Resolve the controller interface, I/O system and subnet consistently during AutomationML preview and apply. Missing or ambiguous targets surface as conflicts before equipment creation.
+- Load Contracts and Application before their consumers so `dotnet format` resolves the correct target framework in the solution.
+
+See the [preview.12 release notes](docs/RELEASE_NOTES_1.0.0-preview.12.md) for scan examples, compatibility and validation.
+
+## [1.0.0-preview.11] - 2026-12-03 (unsigned preview)
+
+### Added
+
+- Select the highest installed V21-line Portal by default, route connections by process ID, and allow an explicit release pin. Open or retrieve V21-line files without migration by default and migrate recognized older project formats through Siemens Openness.
+- Export and verify VCI object packages on V21.1 for Unified screens, Unified tag tables, Unified library UDTs, Named Value Types and PLC user alarm text lists.
+- Connect matching Unified screen and library UDT packages, preview and apply verified inbound changes, and refresh mapped Unified screen packages from TIA. Library UDT import creates an `InWork` revision.
+- Document when agents should use focused HMI JSON patches and when to edit native WinCCML packages in a VCI workspace.
+- Add an optional native V21.1 worker and standalone WinCCML screen exchange.
+- Add read-only project and PLC tag validation for the native V21.1 worker.
+- Add native V21.1 workflows for Unified HMI master copies and recipes, portable PLC user alarm text lists, and library translations.
+
+### Fixed
+
+- Verify VCI script companions across Siemens' empty-line formatting changes while preserving script content checks and exact source fingerprints.
+- Enforce MCP file rules for artifacts resolved through VCI mappings, including input limits and reviewed output replacement.
+- Limit Unified discrete alarm apply readback to requested alarms. For MCP timeouts, report the last confirmed transaction status separately from readback.
+
+See the [preview.11 release notes](docs/RELEASE_NOTES_1.0.0-preview.11.md) for supported releases, workflows and validation.
+
 ## [1.0.0-preview.10] - 2026-11-23 (unsigned preview)
 
 ### Added

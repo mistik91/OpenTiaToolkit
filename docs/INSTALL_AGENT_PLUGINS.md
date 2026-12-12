@@ -12,7 +12,7 @@ It also sets `OPEN_TIA_MCP_EXE` to:
 C:\Program Files\OpenTiaToolkit\mcp\OpenTiaToolkit.MCP.exe
 ```
 
-The setup registration task registers the isolated V21 worker with Siemens Openness. Builds with V21.1 support use that worker on both releases. In the client, run `doctor` to confirm the worker and selected Portal release. Use `get-vci-object-capabilities` to check VCI package operations for a particular object and workspace. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI capability matrix](VCI_OBJECT_WORKFLOW.md#choose-the-operation)
+The preview.12 Windows installer can register both the V21 compatibility worker and the native V21.1 worker with Siemens Openness. The portable plugin starts the installed MCP host. The Claude Desktop MCPB includes its own host and V21 compatibility worker. Use the installed MCP host for native-only V21.1 operations. In the client, run `doctor` to check the selected worker and Portal release. Use `get-vci-object-capabilities` to check a particular object and workspace. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI capability matrix](VCI_OBJECT_WORKFLOW.md#choose-the-operation)
 
 ## Portable Agent Plugins 1.0
 
@@ -20,7 +20,7 @@ The setup registration task registers the isolated V21 worker with Siemens Openn
 
 Independent installed preview.8 acceptance exercised the portable package in Codex, including actual desktop doctor execution and 189-tool backend discovery. Other client packages/configuration examples are available but were not independently qualified in this campaign. Some desktop chats expose only a subset of backend tools; missing wrappers are not proof that the server omitted them. Enable one OpenTia plugin/server configuration per client and verify the installed worker path with an actual `doctor` call. See [qualification and client limits](PREVIEW8_ACCEPTANCE.md).
 
-The plugin does not contain TIA Portal or replace OpenTiaToolkit installation. Install the Windows product and register its V21 worker first. The launcher then discovers the adjacent installed MCP payload even for a custom installation directory; `OPEN_TIA_MCP_EXE` remains an explicit override.
+The plugin does not contain TIA Portal or replace OpenTiaToolkit installation. Install the Windows product and register its packaged workers first. The launcher then discovers the adjacent installed MCP payload even for a custom installation directory; `OPEN_TIA_MCP_EXE` remains an explicit override.
 
 ## Ask Your Agent
 
