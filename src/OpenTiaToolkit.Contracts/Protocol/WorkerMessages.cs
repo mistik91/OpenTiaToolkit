@@ -19,6 +19,18 @@ public enum WorkerMilestone
     AlarmTransactionRolledBack
 }
 
+public sealed class TagScanProgress
+{
+    public int Scanned { get; set; }
+    public int Matched { get; set; }
+}
+
+public sealed class TagScanAcknowledgement
+{
+    public string RequestId { get; set; } = string.Empty;
+    public bool CancelRequested { get; set; }
+}
+
 public sealed class WorkerRequest
 {
     public string ProtocolVersion { get; set; } = ProtocolConstants.Version;
@@ -26,6 +38,8 @@ public sealed class WorkerRequest
     public WorkerOperation Operation { get; set; }
     public CommandInvocation? Invocation { get; set; }
     public bool ReportMilestones { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReportTagProgress { get; set; }
 }
 
 public sealed class WorkerResponse
@@ -38,4 +52,6 @@ public sealed class WorkerResponse
     public ErrorDetail? Error { get; set; }
     public JsonElement? Data { get; set; }
     public WorkerMilestone? Milestone { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TagScanProgress? TagProgress { get; set; }
 }

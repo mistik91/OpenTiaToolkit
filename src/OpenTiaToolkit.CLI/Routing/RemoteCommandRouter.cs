@@ -23,7 +23,8 @@ public sealed class RemoteCommandRouter
 
     public IReadOnlyDictionary<string, CommandDescriptor> Commands => _commands;
 
-    public async Task<CommandOutcome> ExecuteAsync(string[] args, CancellationToken cancellationToken = default)
+    public async Task<CommandOutcome> ExecuteAsync(string[] args, CancellationToken cancellationToken = default,
+        Func<OpenTiaToolkit.Contracts.Protocol.TagScanProgress, Task>? reportTagProgress = null)
     {
         if (args.Length == 0)
         {
@@ -40,6 +41,7 @@ public sealed class RemoteCommandRouter
         return await _session.ExecuteAsync(new CommandInvocation
         {
             CommandName = command.Name,
+            ReportTagProgress = reportTagProgress,
             Arguments = arguments!
         }, cancellationToken).ConfigureAwait(false);
     }

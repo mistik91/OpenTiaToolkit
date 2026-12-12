@@ -2034,8 +2034,11 @@ Lists tags in a Unified HMI
 | `root-path` | String | no |  | Optional tag path to enumerate only that subtree |
 | `allow-full-scan` | Boolean | no | False | Allow scanning the full HMI tag tree when root-path is omitted |
 | `max-results` | Integer | no | 200 | Maximum number of tags to return during enumeration |
+| `max-scanned` | Integer | no |  | Optional positive limit on tags inspected, including nonmatches. An incomplete scan fails without writing partial results. |
+| `snapshot-mode` | String | no | live | live reads current tags. capture reads the entire scope up to max-scanned, even after max-results, and stores one snapshot. reuse searches it in this HMI session. Recapture after edits. |
 | `max-depth` | Integer | no | 4 | Maximum member depth to traverse from the selected root |
 | `include-details` | Boolean | no | True | Read detailed tag metadata such as display name and data type |
+| `include-display-names` | Boolean | no | True | Read and search multilingual display names when details are enabled. Disable to keep type and table metadata without reading labels. |
 | `include-logging-counts` | Boolean | no | False | Read logging tag counts for returned tags |
 | `output-path` | Path | no |  | Optional CSV file or folder path for large tag lists |
 | `page-size` | Integer | no |  | Optional maximum number of rows returned in this page (1-1000). |

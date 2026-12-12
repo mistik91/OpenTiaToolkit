@@ -43,6 +43,8 @@ namespace OpenTiaToolkit.Core.Services
 
         public HmiSoftware? HmiSoftware { get; set; }
 
+        internal HmiTagSnapshotStore TagSnapshots { get; private set; } = new();
+
         public string? ProjectUnavailableReason { get; private set; }
 
         public void ThrowIfProjectUnavailable()
@@ -94,6 +96,7 @@ namespace OpenTiaToolkit.Core.Services
 
         public void ClearHmiSelection()
         {
+            TagSnapshots = new HmiTagSnapshotStore();
             HmiSoftware = null;
             CurrentHmiDevice = null;
             CurrentHmiName = null;

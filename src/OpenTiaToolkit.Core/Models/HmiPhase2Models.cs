@@ -24,9 +24,9 @@ namespace OpenTiaToolkit.Core.Models
         public int LoggingTagCount { get; set; }
     }
 
-    /// <summary>
-    /// Options for browsing Unified HMI tags without forcing a complete tag-tree scan.
-    /// </summary>
+    public enum HmiTagSnapshotMode { Live, Capture, Reuse }
+
+    /// <summary>Options for browsing Unified HMI tags in the selected scope.</summary>
     public sealed class HmiTagBrowseOptions
     {
         public string? Filter { get; set; }
@@ -35,11 +35,35 @@ namespace OpenTiaToolkit.Core.Models
 
         public int? MaxResults { get; set; }
 
+        /// <summary>Optional limit on inspected tags, including nonmatches, across the entire selected subtree.</summary>
+        public int? MaxScanned { get; set; }
+
+        public HmiTagSnapshotMode SnapshotMode { get; set; }
+
+        /// <summary>Start time of the capture used for this result, if any.</summary>
+        public System.DateTimeOffset? SnapshotStartedUtc { get; internal set; }
+
+        internal System.Threading.CancellationToken CancellationToken { get; set; }
+        internal System.Action<int, int>? ReportProgress { get; set; }
+
         public int? MaxDepth { get; set; }
 
         public bool IncludeDetails { get; set; } = true;
 
+        public bool IncludeDisplayNames { get; set; } = true;
+
         public bool IncludeLoggingCounts { get; set; } = true;
+    }
+
+    internal sealed class HmiTagSnapshotException(string message) : System.InvalidOperationException(message);
+
+    /// <summary>Raised when another tag would need to be inspected beyond the caller's scan limit.</summary>
+    public sealed class HmiTagScanLimitException(int scanned, int matched) : System.InvalidOperationException(
+        $"Incomplete HMI tag search. Reached max-scanned={scanned} with {matched} match(es). " +
+        "Narrow root-path or max-depth, or increase max-scanned to search further.")
+    {
+        public int Scanned { get; } = scanned;
+        public int Matched { get; } = matched;
     }
 
     /// <summary>

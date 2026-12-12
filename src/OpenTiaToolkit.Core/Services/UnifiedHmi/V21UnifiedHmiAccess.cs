@@ -216,33 +216,10 @@ namespace OpenTiaToolkit.Core.Services
             });
         }
 
-        public IReadOnlyList<HmiTagInfo> ListTags(HmiSoftware software, HmiTagBrowseOptions? options)
+        public IReadOnlyList<HmiTagInfo> ListTags(HmiSoftware software, HmiTagBrowseOptions? options, HmiTagSnapshotStore? snapshots = null)
         {
-            options = options ?? new HmiTagBrowseOptions();
-            var normalizedFilter = string.IsNullOrWhiteSpace(options.Filter)
-                ? null
-                : options.Filter!.Trim();
-            var maxResults = options.MaxResults.GetValueOrDefault(0) > 0
-                ? options.MaxResults!.Value
-                : int.MaxValue;
-            var maxDepth = options.MaxDepth.GetValueOrDefault(-1) >= 0
-                ? options.MaxDepth!.Value
-                : int.MaxValue;
-            var normalizedRootPath = NormalizeTagPath(options.RootPath);
-            var results = new List<HmiTagInfo>();
-
-            if (string.IsNullOrWhiteSpace(normalizedRootPath))
-            {
-                CollectTags(software.Tags, string.Empty, normalizedFilter, options, maxResults, maxDepth, 0, results);
-            }
-            else if (TryGetTag(software, normalizedRootPath, out var rootTag, out var resolvedRootPath) && rootTag != null)
-            {
-                CollectTag(rootTag, resolvedRootPath, normalizedFilter, options, maxResults, maxDepth, 0, results);
-            }
-
-            return results
-                .OrderBy(tag => tag.Path, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            options ??= new HmiTagBrowseOptions();
+            return new V21HmiTagSource(software).List(options, NormalizeTagPath(options.RootPath), snapshots);
         }
 
         public bool TryGetTag(HmiSoftware software, string tagPath, out HmiTag? tag, out string normalizedPath, IDictionary<string, HmiTag?>? paths = null)
@@ -422,96 +399,6 @@ namespace OpenTiaToolkit.Core.Services
                 DataLogCreated = dataLogCreated,
                 LoggingTagCreated = loggingTagCreated
             };
-        }
-
-        private void CollectTags(
-            HmiTagComposition tags,
-            string prefix,
-            string? filter,
-            HmiTagBrowseOptions options,
-            int maxResults,
-            int maxDepth,
-            int depth,
-            List<HmiTagInfo> results)
-        {
-            foreach (var tag in SnapshotTags(tags))
-            {
-                if (results.Count >= maxResults)
-                {
-                    return;
-                }
-
-                var path = string.IsNullOrWhiteSpace(prefix) ? tag.Name : prefix + "." + tag.Name;
-                CollectTag(tag, path, filter, options, maxResults, maxDepth, depth, results);
-            }
-        }
-
-        private void CollectTag(
-            HmiTag tag,
-            string path,
-            string? filter,
-            HmiTagBrowseOptions options,
-            int maxResults,
-            int maxDepth,
-            int depth,
-            List<HmiTagInfo> results)
-        {
-            if (results.Count >= maxResults)
-            {
-                return;
-            }
-
-            var pathMatches = filter == null ||
-                path.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                tag.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
-
-            var info = new HmiTagInfo
-            {
-                Path = path,
-                Name = tag.Name
-            };
-
-            if (options.IncludeDetails)
-            {
-                info.DisplayName = V21HmiEngineeringPrimitives.FormatValue(tag.DisplayName);
-                info.DataType = tag.DataType?.ToString();
-                info.HmiDataType = tag.HmiDataType?.ToString();
-                info.TagTableName = tag.TagTableName;
-                info.HasMembers = tag.Members.Count > 0;
-                info.MemberCount = tag.Members.Count;
-            }
-
-            if (options.IncludeLoggingCounts)
-            {
-                info.LoggingTagCount = tag.LoggingTags.Count;
-            }
-
-            var detailMatches = filter != null &&
-                ((info.DisplayName?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                 (info.DataType?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                 (info.HmiDataType?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                 (info.TagTableName?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0));
-
-            if (pathMatches || detailMatches)
-            {
-                results.Add(info);
-            }
-
-            if (results.Count < maxResults && depth < maxDepth && tag.Members.Count > 0)
-            {
-                CollectTags(tag.Members, path, filter, options, maxResults, maxDepth, depth + 1, results);
-            }
-        }
-
-        private static List<HmiTag> SnapshotTags(HmiTagComposition tags)
-        {
-            var snapshot = new List<HmiTag>();
-            foreach (var tag in tags)
-            {
-                snapshot.Add(tag);
-            }
-
-            return snapshot;
         }
 
         private static void CollectLoggingTagReferences(

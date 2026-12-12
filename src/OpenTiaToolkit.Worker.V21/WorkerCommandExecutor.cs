@@ -40,7 +40,8 @@ internal sealed class WorkerCommandExecutor
 
     public Task<CommandOutcome> ExecuteAsync(CommandInvocation invocation) => ExecuteAsync(invocation, null);
 
-    public async Task<CommandOutcome> ExecuteAsync(CommandInvocation invocation, Action<WorkerMilestone>? reportMilestone)
+    public async Task<CommandOutcome> ExecuteAsync(CommandInvocation invocation, Action<WorkerMilestone>? reportMilestone,
+        CommandExecutionContext? context = null)
     {
         DateTimeOffset started = DateTimeOffset.UtcNow;
         if (!_commands.TryGetValue(invocation.CommandName, out ICommand command))
@@ -72,7 +73,9 @@ internal sealed class WorkerCommandExecutor
                     ApplyFailureInjection("after-alarm-transaction");
                 };
             }
-            CommandResult result = await command.ExecuteAsync(args, _logger).ConfigureAwait(false);
+            CommandResult result = context != null && command is IContextualCommand contextual
+                ? await contextual.ExecuteAsync(args, _logger, context).ConfigureAwait(false)
+                : await command.ExecuteAsync(args, _logger).ConfigureAwait(false);
             var outcome = new CommandOutcome
             {
                 CorrelationId = invocation.CorrelationId,
@@ -91,6 +94,10 @@ internal sealed class WorkerCommandExecutor
             };
             ApplyFailureInjection("after-execute");
             return outcome;
+        }
+        catch (OperationCanceledException) when (context?.CancellationToken.IsCancellationRequested == true)
+        {
+            return Failure(invocation, started, ErrorCode.Cancelled, "Tag scan cancelled. No partial results were written.");
         }
         catch (Exception ex)
         {

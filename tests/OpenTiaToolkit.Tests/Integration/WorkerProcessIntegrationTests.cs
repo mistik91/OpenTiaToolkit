@@ -46,6 +46,37 @@ namespace OpenTiaToolkit.Tests.Integration
         }
 
         [TestMethod]
+        public async Task Worker_TagCheckpointCanCancelAndDrainBeforeAnotherCommand()
+        {
+            using var transport = await WorkerProcessTransport.StartAsync(ResolveWorkerPath(), TimeSpan.FromSeconds(30), CancellationToken.None);
+            using var cancel = new CancellationTokenSource();
+            var reports = new List<int>();
+            var invocation = new CommandInvocation
+            {
+                CommandName = "list-hmi-tags",
+                Arguments = new Dictionary<string, JsonElement>
+                {
+                    ["hmi-name"] = JsonSerializer.SerializeToElement("NoProject"),
+                    ["root-path"] = JsonSerializer.SerializeToElement("Signal")
+                },
+                ReportTagProgress = progress =>
+                {
+                    reports.Add(progress.Scanned);
+                    cancel.Cancel();
+                    return Task.CompletedTask;
+                }
+            };
+            var result = await transport.ExecuteAsync(invocation, cancel.Token);
+            CollectionAssert.AreEqual(new[] { 0 }, reports);
+            Assert.AreEqual(ErrorCode.Cancelled, result.Error!.Code);
+            Assert.AreEqual(invocation.CorrelationId, result.CorrelationId);
+            var next = new CommandInvocation { CommandName = "version" };
+            var version = await transport.ExecuteAsync(next, CancellationToken.None);
+            Assert.IsTrue(version.Success, version.Message);
+            Assert.AreEqual(next.CorrelationId, version.CorrelationId);
+        }
+
+        [TestMethod]
         public async Task Worker_HealthAndCatalog_RoundTripAcrossProcessBoundary()
         {
             string workerPath = ResolveWorkerPath();

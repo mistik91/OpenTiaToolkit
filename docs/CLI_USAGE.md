@@ -631,12 +631,30 @@ Lists Unified HMI tags, optionally filtered by text. To avoid expensive full-pro
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN"
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN.PV" --include-logging-counts=true
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --max-results=100 --max-depth=4 --include-details=false
+OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --max-results=100 --max-scanned=2500
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN" --output-path="C:\Exports\hmi_tags.csv"
 ```
 
-Use `--root-path` when the tag subtree is known. It resolves that tag directly instead of scanning the complete Unified HMI tag collection before filtering. `--root-path="/"` and `--root-path="\"` are treated as unscoped scans and still require `--allow-full-scan=true`.
+Use `--root-path` to resolve a known tag directly. A path containing only separators (`.`, `/`, `\`) and whitespace counts as unscoped and requires `--allow-full-scan=true`. Set `--max-depth=0` to read only that tag, or only top-level tags for an explicitly allowed full scan.
 
-For large Unified HMI projects, prefer a concrete leaf or subtree `--root-path`. Only use `--allow-full-scan=true` when discovery is unavoidable, and keep it bounded with `--max-results` and `--max-depth`. `--include-logging-counts` defaults to `false` because reading logging tag counts can be expensive on large tag trees.
+For fast name and path discovery, set `--include-details=false`. With details enabled, `--filter` also searches the display name, data types and tag table name. The default `--snapshot-mode=live` reads current tags, stops at `--max-results` matches in traversal order and sorts those matches by path. A rare or absent match can still require visiting the entire selected subtree. Live reads only request logging counts for returned rows when enabled.
+
+Set `--include-display-names=false` to skip multilingual labels while keeping data types, tag tables and member counts. This excludes labels from filtering and returns `DisplayName` as `null` in JSON or an empty field in CSV. Details and display names both default to enabled. A snapshot captured without labels requires the same flag on detailed searches.
+
+Long scans report the numbers of tags inspected and matched to standard error. JSON output stays on standard output. Press Ctrl+C during a scan to stop at the next checkpoint. The interactive CLI keeps its current HMI session. In script mode the script stops on cancellation. A Siemens read already in progress has to return before the worker can stop. Cancelling during enumeration discards the incomplete capture and leaves the output file untouched. Once the final scan checkpoint passes, file writing can complete.
+
+Use `--max-scanned=2500` to inspect at most 2,500 tags across the selected tree, including parents and nonmatches. This limit counts tags, so elapsed time depends on the project and requested metadata. If another tag would need inspection, the command reports an incomplete search with `scanIncomplete=true`, `scanned` and `matched`. It returns no partial rows and leaves the output file untouched. Retry with a narrower scope or a larger limit. Live and reuse searches can finish exactly at the scan limit by filling `--max-results`. Omitting `--max-scanned` leaves these searches uncapped.
+
+For repeated searches, run both commands in the same interactive CLI, script or MCP session.
+
+```text
+list-hmi-tags --hmi-name="HMI_RT_1" --allow-full-scan=true --snapshot-mode=capture --max-scanned=60000 --max-depth=6 --filter="Motor" --max-results=100
+list-hmi-tags --hmi-name="HMI_RT_1" --allow-full-scan=true --snapshot-mode=reuse --max-depth=6 --filter="Pump" --max-results=100
+```
+
+`capture` reads the whole selected tree through the requested depth, including nonmatches and any requested logging counts. It requires a positive `--max-scanned`. The filter and result limit control the response only. Starting a new capture discards the previous snapshot. An interrupted or incomplete scan leaves no partial snapshot.
+
+`reuse` searches the captured values in memory. Keep the same HMI and root path, request the same or shallower depth, and only request details or logging counts if captured. Missing coverage fails without a live scan. The response message includes the capture start time. Later edits are invisible until you capture again. Closing or switching the HMI, closing the project or ending the worker session discards the snapshot.
 
 When `--output-path` is provided, `list-hmi-tags` writes a CSV file and returns a compact artifact manifest. Without `--output-path`, tag results that would exceed the 32 KB inline response threshold are automatically written to a temporary CSV artifact instead of being streamed inline.
 

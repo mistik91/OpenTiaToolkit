@@ -67,9 +67,37 @@ public static class Program
             return 0;
         }
 
-        CommandOutcome result = await router.ExecuteAsync(args).ConfigureAwait(false);
+        CommandOutcome result = args.Length > 0 && string.Equals(args[0], "list-hmi-tags", StringComparison.OrdinalIgnoreCase)
+            ? await RunTagScanAsync(args, router).ConfigureAwait(false)
+            : await router.ExecuteAsync(args).ConfigureAwait(false);
         Console.WriteLine(CliOutputFormatter.Format(result, format));
         return result.Success ? 0 : 1;
+    }
+
+    private static async Task<CommandOutcome> RunTagScanAsync(string[] args, RemoteCommandRouter router)
+    {
+        using var cancellation = new CancellationTokenSource();
+        void Cancel(object sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            cancellation.Cancel();
+        }
+
+        Console.CancelKeyPress += Cancel;
+        try
+        {
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            return await router.ExecuteAsync(args, cancellation.Token, progress =>
+            {
+                if (elapsed.ElapsedMilliseconds >= 500)
+                    Console.Error.WriteLine($"Scanned {progress.Scanned} Unified HMI tags, matched {progress.Matched}.");
+                return Task.CompletedTask;
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Cancel;
+        }
     }
 
     private static async Task<int> RunScriptAsync(string path, RemoteCommandRouter router, CliOutputFormat format)

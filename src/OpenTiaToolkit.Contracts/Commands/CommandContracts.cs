@@ -46,6 +46,10 @@ public sealed class CommandDescriptor
 
 public sealed class CommandInvocation
 {
+    // Host-only observer. Only the counts travel across the worker pipe.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Func<Protocol.TagScanProgress, System.Threading.Tasks.Task>? ReportTagProgress { get; set; }
+
     public string ProtocolVersion { get; set; } = Protocol.ProtocolConstants.Version;
     public string CorrelationId { get; set; } = Guid.NewGuid().ToString("N");
     public string CommandName { get; set; } = string.Empty;
