@@ -17,7 +17,7 @@ Choose the route based on where the user wants to maintain the change.
 | Bring a mapped package up to date after a TIA edit | Use the reviewed VCI refresh in the same reference. Inspect any pending workspace edits before choosing a direction. |
 | Reuse an engineering asset in a TIA library or edit a recipe | Use the native V21.1 worker and [Unified master copies and engineering recipes](references/master-copies-and-recipes.md). |
 
-Tag tables have their own [WinCCML workflow](#tag-tables-and-winccml).
+For tag work, start with [tag discovery](#tag-discovery) or the [WinCCML workflow](#tag-tables-and-winccml).
 
 ## Targeted screen JSON workflow
 
@@ -36,6 +36,15 @@ Tag tables have their own [WinCCML workflow](#tag-tables-and-winccml).
 When the user wants a visual result and TIA needs to be started, use `open-tia-portal` with `hmi-capture=true` and attach to the returned `instanceId`. If their existing TIA instance lacks capture support, ask the user to save pending changes and confirm before closing or restarting that instance. Wait for confirmation. Reopen the same project afterward and verify the instance and project before proceeding.
 
 Open the intended screen in the Next Gen editor, collapse the inspector, and select **Fit to screen** for a whole-screen view. Capture before editing and again after Openness readback with `capture-hmi-screen`. Confirm the intended tab visually during setup. The capture reports the WebView target ID and current viewport without a verified HMI screen path. If multiple targets are open, resolve the intended target before using `target-id`. Use the image together with structured readback. Capture requires a windowed TIA instance and works without compiling the project.
+
+## Tag discovery
+
+Use `list-hmi-tags` with a known `root-path` whenever possible. Check the available parameters in the tool schema or CLI help. On large HMIs, choose the fields the task needs.
+
+- For data types, tag tables or member counts, prefer `include-display-names=false` (CLI `--include-display-names=false`) when the command supports it. This skips multilingual labels and excludes them from filtering. Keep the default when reading or searching display names.
+- For names and paths alone, use `include-details=false`.
+- A filter limits matches but can still visit the entire tree. If there is no known root and a full scan is needed, set `allow-full-scan=true` and bound `max-depth`, `max-results` and `max-scanned`. Treat `scanIncomplete=true` as an incomplete search.
+- For repeated searches in one session, `snapshot-mode=capture` reads the entire selected scope and requires a positive `max-scanned`. Use `snapshot-mode=reuse` with the same HMI and root, the same or shallower depth and only the captured fields. Keep `include-display-names=false` on detailed searches if labels were skipped. Use a fresh live read to verify edits.
 
 ## Tag Tables and WinCCML
 
