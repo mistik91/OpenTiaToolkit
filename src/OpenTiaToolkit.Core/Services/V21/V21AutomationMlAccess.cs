@@ -174,8 +174,13 @@ internal sealed class V21AutomationMlAccess(EngineeringSessionContext session, V
                 : "The additive apply failed. Review the project state before retrying.";
             return new CommandOutcome(false, message, new
             {
-                before, verification, preservation, failure = EngineeringFailure.Describe(failure),
-                transactionState.RollbackAttempted, transactionState.RolledBack, rollbackVerified
+                before,
+                verification,
+                preservation,
+                failure = EngineeringFailure.Describe(failure),
+                transactionState.RollbackAttempted,
+                transactionState.RolledBack,
+                rollbackVerified
             });
         }
     }
@@ -203,7 +208,9 @@ internal sealed class V21AutomationMlAccess(EngineeringSessionContext session, V
 
     private static object TransferSummary(TransferResult result) => new
     {
-        state = result.State.ToString(), result.ErrorCount, result.WarningCount,
+        state = result.State.ToString(),
+        result.ErrorCount,
+        result.WarningCount,
         messages = TransferMessages(result.Messages).ToArray()
     };
 

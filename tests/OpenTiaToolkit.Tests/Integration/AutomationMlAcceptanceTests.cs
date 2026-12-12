@@ -71,7 +71,8 @@ public class AutomationMlAcceptanceTests
 
             var applyArgs = new Dictionary<string, object>(previewArgs)
             {
-                ["dry-run"] = false, ["confirm"] = true
+                ["dry-run"] = false,
+                ["confirm"] = true
             };
             var applied = await Call("apply-automationml", applyArgs);
             Assert.IsTrue(applied.GetProperty("verification").GetProperty("Matches").GetBoolean());
