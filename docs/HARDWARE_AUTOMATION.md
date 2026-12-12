@@ -2,7 +2,7 @@
 
 OpenTiaToolkit exposes vendor-neutral TIA Portal hardware primitives. A device-specific agent skill can translate a manufacturer's GSDML or setup guide into these operations without adding product knowledge to the core toolkit.
 
-Preview.11 includes the existing AutomationML AR APC workflows for hardware import and comparison. Native Hardware Declaration Data (HWL) exchange remains pending separate validation. [AutomationML configuration](AUTOMATIONML.md) · [Preview.11 candidate notes](RELEASE_NOTES_1.0.0-preview.11.md)
+Preview.12 checks the selected controller interface, I/O system and subnet before adding an AutomationML station. Resolve any target conflicts in preview before applying. Native Hardware Declaration Data (HWL) exchange remains outside this scope. [AutomationML configuration](AUTOMATIONML.md) · [Release notes](RELEASE_NOTES_1.0.0-preview.12.md)
 
 ## Tools
 

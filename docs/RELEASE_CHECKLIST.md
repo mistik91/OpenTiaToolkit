@@ -4,12 +4,13 @@ Use this checklist before publishing a public preview or stable release. Stable 
 
 ## Release Positioning
 
-- Confirm the stated support against the exact candidate and tested workflows. Preview.11 targets V21 and scoped V21.1 workflows through the V21 Openness compatibility API.
+- Confirm support against the exact release candidate. Preview.12 includes V21 and native V21.1 worker profiles in the Windows installer. The Claude Desktop MCPB includes the V21 compatibility worker.
 - Keep the README status section aligned with the exact public release version and signing state.
 - For preview.8, use the [qualification matrix](PREVIEW8_ACCEPTANCE.md) and release `VALIDATION_PREVIEW8.md`; the planned scoped acceptance gates are complete. Review their explicit limits without claiming exhaustive feature qualification.
 - For preview.9, use the [release notes](RELEASE_NOTES_1.0.0-preview.9.md) and release `VALIDATION_PREVIEW9.md` for the new binary identity and applicable packaged/live retests. Preview.8 independent acceptance remains historical evidence for its original artifacts.
 - For preview.10, use the [release notes](RELEASE_NOTES_1.0.0-preview.10.md) and `VALIDATION_PREVIEW10.md` from the release for the exact binary identity, local Windows 10 acceptance, and remaining test scope.
-- For preview.11, keep the [candidate release notes](RELEASE_NOTES_1.0.0-preview.11.md) and plugin descriptions aligned with the V21.1 validation and VCI capability matrix.
+- For preview.11, use the [release notes](RELEASE_NOTES_1.0.0-preview.11.md) and its published `VALIDATION_PREVIEW11.md` as historical staged-payload evidence.
+- For preview.12, align the [release notes](RELEASE_NOTES_1.0.0-preview.12.md), changelog, manifests and `VALIDATION_PREVIEW12.md`. Record the exact source commit, worker profiles, live checks and untested installation scenarios.
 - Preserve the accepted installer, worker, source archive and plugin bundle bytes. Documentation follow-up commits do not retarget the accepted binary source. A rebuilt/repacked candidate needs new checksums and applicable acceptance.
 - Do not imply forward compatibility; each future TIA major version requires its own worker and validation profile.
 - Clearly state that users should start mutation workflows on disposable project copies and keep backups.
@@ -25,10 +26,10 @@ Use this checklist before publishing a public preview or stable release. Stable 
 
 ## Packaging
 
-- Build the installer with `.\scripts\Build-Installer.ps1`.
-- Validate staged payload contents with `.\scripts\Build-Installer.ps1 -StageOnly`.
+- Build the installer with `.\scripts\Build-Installer.ps1 -IncludeNativeV211`.
+- Validate staged payload contents with `.\scripts\Build-Installer.ps1 -IncludeNativeV211 -StageOnly`.
 - Validate the portable Agent Plugins 1.0 manifest, MCP configuration, skill layout, product version, and launcher with `.\scripts\Test-AgentPlugin.ps1 -TestLauncher`.
-- Confirm the installed layout includes isolated CLI, MCP, and `worker-v21` payloads, docs, compatibility profile, release metadata, plugins, skills, and registration script.
+- Confirm the installed layout includes isolated CLI, MCP, `worker-v21` and `worker-v211` payloads, docs, compatibility profile, release metadata, plugins, skills, and registration script.
 - Confirm `OPEN_TIA_MCP_EXE` and `OPEN_TIA_WORKER_EXE` point to their installed subdirectory executables.
 - Validate the Claude Desktop MCPB and its `MCPB-SHA256SUMS.txt` when publishing that bundle.
 - Check packaged skills against canonical skill sources with:
@@ -48,12 +49,13 @@ dotnet test .\tests\OpenTiaToolkit.Tests\OpenTiaToolkit.Tests.csproj --filter "T
 - Run live integration tests against a disposable or dedicated V21 test project before a public build.
 - Run vendor-free architecture tests and confirm clean CLI/MCP payloads contain no Core or Siemens assemblies.
 - Run worker IPC, failure-injection, disposable archive retrieve, and compatibility doctor tests.
-- Register only the exact V21 worker with Siemens Openness after each rebuild, signing, or installer staging change.
+- Register only the exact packaged workers with Siemens Openness after each rebuild, signing, or installer staging change.
 - Verify every versioned worker manifest, binary/API compatibility profile, `describe-api`, and `diff-api-profile`.
 - Validate all blueprint examples and run the disposable state-bound blueprint lifecycle, including replay rejection.
 - Confirm packaged MCP exposes the generated Phase 3 commands and uses its sibling versioned worker.
 - Smoke test a read-only CLI workflow and a read-only MCP workflow before publishing release artifacts.
 - For preview.11, run `doctor` against the exact installed worker on V21 and V21.1. Verify the shared CLI/MCP catalog and runtime capability checks, automatic release selection, explicit selection by PID, and one reversible WinCCML screen edit on a disposable V21.1 project. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI workflow](VCI_OBJECT_WORKFLOW.md)
+- For preview.12, run `doctor` on each staged profile. Verify automatic and explicit release selection, live CLI and MCP reads, bounded HMI scans, capture and reuse, and disposable V21.1 native access. Check that the compatibility-only MCPB selects an appropriate worker. Record installation and upgrade acceptance separately. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI workflow](VCI_OBJECT_WORKFLOW.md)
 - Record independent-machine acceptance without including private project, device, user, or machine identifiers.
 
 ## Release Artifacts

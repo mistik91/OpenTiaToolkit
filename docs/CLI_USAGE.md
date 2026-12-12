@@ -631,7 +631,7 @@ Lists Unified HMI tags, optionally filtered by text. To avoid expensive full-pro
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN"
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN.PV" --include-logging-counts=true
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --max-results=100 --max-depth=4 --include-details=false
-OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --max-results=100 --max-scanned=2500
+OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --include-display-names=false --max-results=100 --max-scanned=2500
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN" --output-path="C:\Exports\hmi_tags.csv"
 ```
 
