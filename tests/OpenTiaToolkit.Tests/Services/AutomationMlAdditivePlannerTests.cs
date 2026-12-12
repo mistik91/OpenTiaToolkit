@@ -92,6 +92,103 @@ public class AutomationMlAdditivePlannerTests
     }
 
     [TestMethod]
+    [DataRow("ID0", "%I3.7", true)]
+    [DataRow("I3.7", "ID0", true)]
+    [DataRow("IW2", "IB4", false)]
+    [DataRow("IB1", "IW0", true)]
+    [DataRow("I0.0", "I0.1", false)]
+    [DataRow("IB0", "QB0", false)]
+    [DataRow("MB2147483647", "M2147483647.7", true)]
+    public void ChecksExistingAndPlannedTagRanges(string first, string second, bool conflict)
+    {
+        var baseline = Existing().Objects;
+        var firstTag = Tag("PLC", "First", first);
+        var source = Model(baseline.Concat(new[] { firstTag, Tag("PLC", "Second", second) }));
+        foreach (bool alreadyPresent in new[] { true, false })
+        {
+            var current = alreadyPresent ? Model(baseline.Concat(new[] { firstTag })) : Existing();
+            var plan = AmlAdditivePlanner.Create(source, current, AmlComparer.Compare(source, current));
+            Assert.AreEqual(!conflict, plan.CanApply);
+            Assert.AreEqual(!conflict, plan.Tags.Any(tag => tag.Name == "Second"));
+            if (conflict)
+            {
+                var reason = alreadyPresent ? "an existing PLC tag" : "another planned PLC tag";
+                Assert.IsTrue(plan.Conflicts.Any(item => item.Actual?.Contains(reason) == true));
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow("M3.0", true)]
+    [DataRow("M3.7", true)]
+    [DataRow("M3.5", false)]
+    [DataRow("MD0", true)]
+    [DataRow("MW4", false)]
+    [DataRow("Q3.0", false)]
+    [DataRow("M2147483647.7", true)]
+    public void SingleAndBatchLookupsAgreeForPartialAndOverlappingBytes(string address, bool conflict)
+    {
+        var baseline = Existing().Objects;
+        var current = Model(baseline.Concat(new[]
+        {
+            Tag("PLC", "Low", "M3.0"), Tag("PLC", "High", "M3.7"),
+            Tag("PLC", "Edge", "MD2147483646")
+        }));
+        foreach (bool batch in new[] { false, true })
+        {
+            var tags = new[] { Tag("PLC", "First", address), Tag("PLC", "Other", "Q9.0") };
+            var source = Model(baseline.Concat(tags.Take(batch ? 2 : 1)));
+            var plan = AmlAdditivePlanner.Create(source, current, AmlComparer.Compare(source, current));
+            Assert.AreEqual(!conflict, plan.CanApply);
+            Assert.AreEqual(!conflict, plan.Tags.Any(tag => tag.Name == "First"));
+            Assert.AreEqual(batch, plan.Tags.Any(tag => tag.Name == "Other"));
+        }
+    }
+
+    [TestMethod]
+    public void TagIndexesRespectPlcScopeAndDoNotReserveRejectedNamesOrAddresses()
+    {
+        var baseline = Existing().Objects.Concat(new[]
+        {
+            Obj("Device:Other", "Device", "Other"),
+            Obj("Device:Other/TagTable:Default", "TagTable", "Default")
+        }).ToArray();
+        var current = Model(baseline.Concat(new[] { Tag("PLC", "Taken", "invalid") }));
+        var source = Model(baseline.Concat(new[]
+        {
+            Tag("PLC", "taken", "I0.0"),
+            Tag("PLC", "Ready", "I0.0"),
+            Tag("PLC", "ready", "I0.1"),
+            Tag("PLC", "Free", "I0.1"),
+            Tag("Other", "Ready", "I0.0")
+        }));
+        var plan = AmlAdditivePlanner.Create(source, current, AmlComparer.Compare(source, current));
+        Assert.IsFalse(plan.CanApply);
+        CollectionAssert.AreEqual(new[] { "PLC/Ready", "PLC/Free", "Other/Ready" },
+            plan.Tags.Select(tag => tag.Device + "/" + tag.Name).ToArray());
+        Assert.AreEqual(2, plan.Conflicts.Count(item => item.Change == "AdditiveConflict"));
+    }
+
+    [TestMethod]
+    public void RebuildsTagIndexForFreshReadbackAndResolvesSplitAddresses()
+    {
+        var empty = Existing();
+        var source = Model(empty.Objects.Concat(new[] { Tag("PLC", "Ready", "I9.7") }));
+        var occupied = Model(empty.Objects.Concat(new[]
+        {
+            Obj("Device:PLC/TagTable:Default/Tag:Word", "Tag", "Word", ("LogicalAddress", "W8"), ("IoType", "Input"))
+        }));
+        AmlAdditivePlan Plan(AmlModel current) => AmlAdditivePlanner.Create(source, current, AmlComparer.Compare(source, current));
+
+        Assert.IsTrue(Plan(empty).CanApply);
+        Assert.IsFalse(Plan(occupied).CanApply);
+        Assert.IsTrue(Plan(empty).CanApply);
+    }
+
+    private static AmlObject Tag(string plc, string name, string address) =>
+        Obj($"Device:{plc}/TagTable:Default/Tag:{name}", "Tag", name, ("LogicalAddress", address), ("DataType", "Bool"));
+
+    [TestMethod]
     [DataRow("independent local", true)]
     [DataRow("independent remote", true)]
     [DataRow("same PLC remote", false)]

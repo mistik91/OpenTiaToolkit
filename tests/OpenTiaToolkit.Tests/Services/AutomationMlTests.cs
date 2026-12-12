@@ -91,6 +91,48 @@ public class AutomationMlTests
     }
 
     [TestMethod]
+    public void Compare_UsesTranslatedDefaultTableForTagsAndLinksEvenWhenOriginalNameExists()
+    {
+        const string table = "<InternalElement Name=\"Table\" ID=\"table\">";
+        const string directive = "<Attribute Name=\"AssignToDefault\"><Value>true</Value></Attribute>";
+        var source = Read(Fixture.Replace(table, table + directive));
+        var alternate = """
+            <InternalElement Name="Table" ID="ordinary">
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/TagTable"/>
+            </InternalElement>
+            """;
+        var snapshot = Fixture.Replace(table, alternate + "<InternalElement Name=\"Default tag table\" ID=\"table\">");
+        Assert.IsTrue(AmlComparer.Compare(source, Read(snapshot)).Matches);
+
+        var ambiguous = Read(snapshot.Replace("ID=\"ordinary\">", "ID=\"ordinary\">" + directive));
+        Assert.IsTrue(AmlComparer.Compare(source, ambiguous).Differences
+            .Any(diff => diff.Change == "AmbiguousObject" && diff.Target.EndsWith("/TagTable:Table")));
+    }
+
+    [TestMethod]
+    public void Compare_ResolvesChannelUnderIntegratedSubmoduleAndRejectsSecondCandidate()
+    {
+        const string start = "<ExternalInterface Name=\"Channel1\"";
+        const string end = "</ExternalInterface>";
+        var offset = Fixture.IndexOf(start, System.StringComparison.Ordinal);
+        var channel = Fixture.Substring(offset, Fixture.IndexOf(end, System.StringComparison.Ordinal) + end.Length - offset);
+        string Submodule(int slot) => $"""
+            <InternalElement Name="IO" ID="sub{slot}">
+              <SupportedRoleClass RefRoleClassPath="AutomationProjectConfigurationRoleClassLib/DeviceItem"/>
+              <Attribute Name="PositionNumber"><Value>{slot}</Value></Attribute>
+              <Attribute Name="BuiltIn"><Value>true</Value></Attribute>
+              {channel.Replace("ID=\"channel\"", $"ID=\"channel{slot}\"")}
+            </InternalElement>
+            """;
+        var snapshot = Fixture.Replace("io:Channel1", "sub1:Channel1");
+        var source = Read(Fixture);
+        Assert.IsTrue(AmlComparer.Compare(source, Read(snapshot.Replace(channel, Submodule(1)))).Matches);
+        var ambiguous = Read(snapshot.Replace(channel, Submodule(1) + Submodule(2)));
+        Assert.IsTrue(AmlComparer.Compare(source, ambiguous).Differences
+            .Any(diff => diff.Change == "AmbiguousObject" && diff.Target.Contains("/Channel:")));
+    }
+
+    [TestMethod]
     public void Compare_ReportsCatalogMasksSeparatelyFromConflictingOrderNumbers()
     {
         const string sourceOrderNumber = "6ES7 000-0XX00-0AA0";

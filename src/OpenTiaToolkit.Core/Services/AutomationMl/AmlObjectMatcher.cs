@@ -7,7 +7,8 @@ namespace OpenTiaToolkit.Core.Services.AutomationMl;
 internal sealed class AmlObjectMatcher
 {
     private readonly ILookup<string, AmlObject> _sourceChildren;
-    private readonly ILookup<string, AmlObject> _projectChildren;
+    private readonly IReadOnlyDictionary<string, AmlObject> _projectByKey;
+    private readonly Lazy<ILookup<string, AmlObject>> _projectChildren;
     private readonly HashSet<string> _connectedSourceObjects;
     private readonly Dictionary<string, AmlObject> _matches = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AmlObject> _claims = new(StringComparer.Ordinal);
@@ -15,7 +16,9 @@ internal sealed class AmlObjectMatcher
     public AmlObjectMatcher(AmlModel source, AmlModel project)
     {
         _sourceChildren = source.Objects.ToLookup(item => Parent(item.Key), StringComparer.Ordinal);
-        _projectChildren = project.Objects.ToLookup(item => Parent(item.Key), StringComparer.Ordinal);
+        _projectByKey = project.ObjectsByKey;
+        _projectChildren = new Lazy<ILookup<string, AmlObject>>(() =>
+            project.Objects.ToLookup(item => Parent(item.Key), StringComparer.Ordinal));
         _connectedSourceObjects = new HashSet<string>(source.Connections
             .SelectMany(link => new[] { EndpointOwner(link.First), EndpointOwner(link.Second) }), StringComparer.Ordinal);
         LegacyReadback = source.ApcVersion == "1.0.0" && project.ApcVersion != null && project.ApcVersion != "1.0.0";
@@ -41,12 +44,13 @@ internal sealed class AmlObjectMatcher
             projectParent = matchedParent.Key;
         }
 
-        var siblings = _projectChildren[projectParent].Where(item => item.Kind == source.Kind).ToArray();
-        var exact = siblings.FirstOrDefault(item => Segment(item.Key) == Segment(source.Key));
+        // Resolve under the matched project parent, which can differ from the source path.
+        var key = parent == projectParent ? source.Key : projectParent + "/" + Segment(source.Key);
+        var exact = FindExact(key, source.Kind);
         if (exact != null && !(source.Kind == "TagTable" && Property(source, "AssignToDefault") == "true"))
             return Remember(source, exact, ref ambiguous);
 
-        var candidates = Candidates(source, siblings, parent, out var sourceAmbiguous).Take(2).ToArray();
+        var candidates = Candidates(source, projectParent, parent, out var sourceAmbiguous).Take(2).ToArray();
         ambiguous = sourceAmbiguous || candidates.Length > 1;
         return !ambiguous && candidates.Length == 1 ? Remember(source, candidates[0], ref ambiguous) : null;
     }
@@ -58,7 +62,7 @@ internal sealed class AmlObjectMatcher
     }
 
     public IEnumerable<AmlObject> BuiltInRepresentations(AmlObject project) =>
-        _projectChildren[project.Key].Where(child =>
+        _projectChildren.Value[project.Key].Where(child =>
             child.Kind == "DeviceItem" && child.Name == project.Name &&
             IsBuiltIn(child) && Property(child, "TypeIdentifier") == null);
 
@@ -70,30 +74,36 @@ internal sealed class AmlObjectMatcher
 
     internal static string? PortLabel(AmlObject item) => Property(item, "Label")?.Replace(" ", string.Empty);
 
-    private IEnumerable<AmlObject> Candidates(AmlObject item, AmlObject[] siblings, string parent, out bool ambiguous)
+    private AmlObject? FindExact(string key, string kind) =>
+        _projectByKey.TryGetValue(key, out var item) && item.Kind == kind ? item : null;
+
+    private IEnumerable<AmlObject> Candidates(AmlObject item, string projectParent, string parent, out bool ambiguous)
     {
+        IEnumerable<AmlObject> Siblings() => _projectChildren.Value[projectParent].Where(peer => peer.Kind == item.Kind);
+
         ambiguous = false;
         switch (item.Kind)
         {
             case "Channel" when _matches.TryGetValue(parent, out var module) && module.Kind == "DeviceItem":
                 // Current CAx exports can attach a module's channels to its integrated submodule.
                 if (Property(module, "TypeIdentifier") == null) break;
-                return BuiltInRepresentations(module).SelectMany(child => _projectChildren[child.Key])
-                    .Where(child => child.Kind == "Channel" && Segment(child.Key) == Segment(item.Key));
+                var segment = Segment(item.Key);
+                return BuiltInRepresentations(module)
+                    .Select(child => FindExact(child.Key + "/" + segment, "Channel")).OfType<AmlObject>();
             case "Node" when Property(item, "Type") is string type:
                 if (_sourceChildren[parent].Count(peer => peer.Kind == "Node" && Property(peer, "Type") == type) != 1)
                 {
                     ambiguous = true;
                     break;
                 }
-                return siblings.Where(candidate => Property(candidate, "Type") == type);
+                return Siblings().Where(candidate => Property(candidate, "Type") == type);
             case "CommunicationInterface" when Property(item, "Label") is string label:
                 if (_sourceChildren[parent].Count(peer => peer.Kind == item.Kind && Property(peer, "Label") == label) != 1)
                 {
                     ambiguous = true;
                     break;
                 }
-                return siblings.Where(candidate => Property(candidate, "Label") == label);
+                return Siblings().Where(candidate => Property(candidate, "Label") == label);
             case "CommunicationPort" when IsBuiltIn(item) && PortLabel(item) is string portLabel:
                 var peers = _sourceChildren[parent].Where(peer => peer.Kind == item.Kind && PortLabel(peer) == portLabel).ToArray();
                 if (peers.Length != 1 &&
@@ -103,7 +113,7 @@ internal sealed class AmlObjectMatcher
                     ambiguous = true;
                     break;
                 }
-                return siblings.Where(candidate => IsBuiltIn(candidate) && PortLabel(candidate) == portLabel);
+                return Siblings().Where(candidate => IsBuiltIn(candidate) && PortLabel(candidate) == portLabel);
             case "TagTable" when Property(item, "AssignToDefault") == "true":
                 if (_sourceChildren[parent].Count(peer => peer.Kind == item.Kind &&
                     Property(peer, "AssignToDefault") == "true" && !IsEmptyDefaultTableDirective(peer)) != 1)
@@ -111,7 +121,7 @@ internal sealed class AmlObjectMatcher
                     ambiguous = true;
                     break;
                 }
-                return siblings.Where(candidate => Property(candidate, "AssignToDefault") == "true" ||
+                return Siblings().Where(candidate => Property(candidate, "AssignToDefault") == "true" ||
                     string.Equals(candidate.Name, "Default tag table", StringComparison.OrdinalIgnoreCase));
         }
 
