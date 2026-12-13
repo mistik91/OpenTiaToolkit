@@ -17,7 +17,7 @@ OpenTiaToolkit gives engineers and coding agents the same tools through CLI and 
 - **Edit Unified HMI.** Patch screens in place, verify tag imports, and capture the Next Gen editor.
 - **Configure hardware.** Compare TIA projects with AutomationML exports, review proposed additions, and apply them to supported configurations.
 
-<p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases">Installer releases</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
+<p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.12">Download preview.12</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
 
 ## What's new in preview.12
 
@@ -53,7 +53,7 @@ The **unsigned 1.0.0-preview.12** Windows installer includes the V21 compatibili
 
 ### Install a preview
 
-Choose a release whose notes list your TIA Portal version. Download its Setup executable and `INSTALLER-SHA256SUMS.txt` into the same folder. Unsigned previews also include `UNSIGNED-NOTICE.txt`. [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases)
+Download the [preview.12 Windows installer](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/OpenTiaToolkit-1.0.0-preview.12-Setup.exe) and [INSTALLER-SHA256SUMS.txt](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/INSTALLER-SHA256SUMS.txt) into the same folder. This preview is [unsigned](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/UNSIGNED-NOTICE.txt). Windows may show an unknown-publisher warning. [Validation record](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/VALIDATION_PREVIEW12.md) · [All releases](https://github.com/mistik91/OpenTiaToolkit/releases)
 
 Verify the installer before running it:
 

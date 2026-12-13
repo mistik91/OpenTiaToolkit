@@ -27,6 +27,8 @@ list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --include-display-names=
 
 Capture requires a positive scan limit and reads nonmatches too. Reuse requires compatible coverage. After edits, capture again or use the default live mode. For one search, start with a scoped live read.
 
+On one disposable V21 project, a live lookup returned 2,500 rows in 4.10 seconds. Capturing 50,512 tags took 61.76 seconds. Reusing the snapshot returned the same 2,500 rows in 7.74 milliseconds. All three CSV files were byte-identical. These single-run timings include CSV creation with display names disabled. [Test conditions](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/VALIDATION_PREVIEW12.md)
+
 The CLI reports progress on standard error. Ctrl+C requests cancellation at the next checkpoint after the active Siemens read returns. MCP clients can supply a progress token or call `operation-status`. [CLI examples and snapshot rules](CLI_USAGE.md#list-hmi-tags) · [MCP progress and cancellation](MCP_PROTOCOL.md)
 
 ## Other changes since preview.11
@@ -38,8 +40,8 @@ The CLI reports progress on standard error. Ctrl+C requests cancellation at the 
 
 ## Install or upgrade
 
-1. Download `OpenTiaToolkit-1.0.0-preview.12-Setup.exe`, `INSTALLER-SHA256SUMS.txt` and `UNSIGNED-NOTICE.txt` from the same [GitHub release](https://github.com/mistik91/OpenTiaToolkit/releases). Verify the [installer checksum](../README.md#install-a-preview). Windows may show an unknown-publisher warning.
+1. Download `OpenTiaToolkit-1.0.0-preview.12-Setup.exe`, `INSTALLER-SHA256SUMS.txt` and `UNSIGNED-NOTICE.txt` from the same [preview.12 release](https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.12). Verify the [installer checksum](../README.md#install-a-preview). Windows may show an unknown-publisher warning.
 2. Finish active Toolkit sessions, run Setup and keep worker registration selected. The Windows installer includes the V21 compatibility worker and the native V21.1 worker. The portable agent plugin needs the installed product. The Claude Desktop MCPB bundles only the V21 compatibility worker.
 3. Restart the client or open a new shell. Run `version` and `doctor` to confirm the build, selected Portal release and worker path. Review explicit `OPEN_TIA_*` overrides if an older worker is selected. [Setup](SETUP.md) · [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Agent clients](INSTALL_AGENT_PLUGINS.md)
 
-Use backups and disposable projects for initial writes. Consult `VALIDATION_PREVIEW12.md` on the release for the source commit, tested payload, live checks and installation limits. Earlier acceptance results apply to the exact artifacts tested.
+Use backups and disposable projects for initial writes. The [validation record](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/VALIDATION_PREVIEW12.md) covers the exact source commit, staged workers and extracted installer files. Clean-machine installation and in-place upgrades remain untested.

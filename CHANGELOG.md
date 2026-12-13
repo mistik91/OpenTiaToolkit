@@ -5,7 +5,7 @@ All notable changes to OpenTiaToolkit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0-preview.12] - 2026-12-12 (unsigned preview)
+## [1.0.0-preview.12] - 2026-12-13 (unsigned preview)
 
 ### Added
 
@@ -22,7 +22,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Resolve the controller interface, I/O system and subnet consistently during AutomationML preview and apply. Missing or ambiguous targets surface as conflicts before equipment creation.
 - Load Contracts and Application before their consumers so `dotnet format` resolves the correct target framework in the solution.
 
-See the [preview.12 release notes](docs/RELEASE_NOTES_1.0.0-preview.12.md) for scan examples, compatibility and validation.
+The [preview.12 release](https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.12) was built on 12 December and published on 13 December 2026. See the [release notes](docs/RELEASE_NOTES_1.0.0-preview.12.md) and [validation record](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.12/VALIDATION_PREVIEW12.md).
 
 ## [1.0.0-preview.11] - 2026-12-03 (unsigned preview)
 
