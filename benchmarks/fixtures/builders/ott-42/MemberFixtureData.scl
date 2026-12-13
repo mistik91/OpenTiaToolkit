@@ -1,0 +1,16 @@
+﻿TYPE "MemberFixtureType"
+VERSION : 0.1
+    STRUCT
+        FlowTarget : Real;
+        FlowTargetBackup : Int;
+    END_STRUCT;
+END_TYPE
+
+DATA_BLOCK "MemberFixtureData"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+    VAR
+        Demand : "MemberFixtureType";
+    END_VAR
+BEGIN
+END_DATA_BLOCK
