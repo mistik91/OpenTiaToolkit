@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Archive,
     [Parameter(Mandatory = $true)][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ArchiveSha256,
     [Parameter(Mandatory = $true)][string]$StageDirectory,
-    [string]$OpenCodeExecutable
+    [string]$OpenCodeExecutable,
+    [ValidateSet('Discovery','Member')][string]$Case = 'Discovery'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,14 +20,15 @@ $archivePath = (Resolve-Path -LiteralPath $Archive).Path
 $stage = (Resolve-Path -LiteralPath $StageDirectory).Path
 $node = (Get-Command node.exe).Source
 $runner = Join-Path $PSScriptRoot 'Run-TagTrial.cjs'
+$runArguments = @($directory, $archivePath, $ArchiveSha256, $stage, $Case)
 
 if ($Arm -eq 'Gold') {
-    & $node $runner 'gold' $directory $archivePath $ArchiveSha256 $stage
+    & $node $runner 'gold' @runArguments
     exit $LASTEXITCODE
 }
 
 $gold = Get-Content -LiteralPath (Join-Path $campaign 'gold/result.json') -Raw | ConvertFrom-Json
-if (-not $gold.qualified -or $gold.archiveSha256 -ne $ArchiveSha256) {
+if (-not $gold.qualified -or $gold.archiveSha256 -ne $ArchiveSha256 -or ($gold.scenario ?? 'Discovery') -ne $Case) {
     throw 'Qualify the identical fixture first.'
 }
 if (-not $OpenCodeExecutable) { throw 'Specify the pinned OpenCode executable.' }
@@ -67,7 +69,8 @@ foreach ($skill in @($common + $target)) {
         $skillHashes["$skill/" + $relative.Replace('\', '/')] = $hash
     }
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'task.md') -Destination $workspace
+$task = if ($Case -eq 'Member') { 'member-task.md' } else { 'task.md' }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot $task) -Destination (Join-Path $workspace 'task.md')
 $utf8 = [Text.UTF8Encoding]::new($false)
 $permissions = [ordered]@{'*'='deny'}
 foreach ($skill in @($common + $target)) { $permissions[$skill] = 'allow' }
@@ -95,6 +98,7 @@ foreach ($key in $overrides.Keys | Where-Object { $_ -like 'XDG_*' -or $_ -eq 'O
 $artifact = [ordered]@{
     arm=$Arm
     trial=$Trial
+    scenario=$Case
     skillFiles=$skillHashes
     taskSha256=(Get-FileHash -LiteralPath (Join-Path $workspace 'task.md')).Hash
     toolkitSourceHead=(& git -C $repo rev-parse HEAD)
@@ -110,7 +114,7 @@ try {
         [Environment]::SetEnvironmentVariable($key, $overrides[$key], 'Process')
     }
     [void](New-ProviderScopedOpenCodeAuthFile -SourceAuthPath $auth -Provider 'zai-coding-plan' -DestinationPath $isolatedAuth)
-    & $node $runner 'model' $directory $archivePath $ArchiveSha256 $stage $exe $Arm
+    & $node $runner 'model' @runArguments $exe $Arm
     $status = $LASTEXITCODE
 } finally {
     Remove-BenchmarkSecretFile -Path $isolatedAuth

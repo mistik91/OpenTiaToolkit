@@ -24,8 +24,10 @@ if (process.argv[2] === 'relay') {
 }
 
 async function run() {
-    const [mode, runPath, archivePath, expectedHash, stage, openCode, arm] = process.argv.slice(2);
+    const [mode, runPath, archivePath, expectedHash, stage, scenario, openCode, arm] = process.argv.slice(2);
     assert(['gold', 'model'].includes(mode), 'Use gold or model mode.');
+    assert(['Discovery', 'Member'].includes(scenario), 'Use the Discovery or Member scenario.');
+    const memberCase = scenario === 'Member' ? require('./TagMemberEvidence.cjs') : null;
     const directory = path.resolve(runPath);
     const workspace = path.join(directory, 'workspace');
     const restore = path.join(directory, 'restored');
@@ -33,7 +35,9 @@ async function run() {
     const worker = path.resolve(stage, 'worker-v211/OpenTiaToolkit.Worker.V211.exe');
     const mcp = path.resolve(stage, 'mcp/OpenTiaToolkit.MCP.exe');
     const temp = path.join(workspace, 'artifacts/.native-temp');
-    const project = 'OTT42_TagDiscovery';
+    const project = memberCase ? 'OTT42_TagMember' : 'OTT42_TagDiscovery';
+    const station = memberCase ? 'ValveConsole' : 'UtilityConsole';
+    const readback = memberCase ? memberCase.member : expected.setpoint;
     const model = 'zai-coding-plan/glm-5.3-flash';
     const allowed = new Set(['get-project-info', 'capabilities', 'list-hmis', 'open-unified-hmi', 'list-hmi-tags']);
     const sha = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -42,7 +46,8 @@ async function run() {
     assert(!fs.existsSync(restore), 'Use a fresh restore directory.');
     if (mode === 'model') {
         const gold = JSON.parse(fs.readFileSync(path.join(directory, '../gold/result.json'), 'utf8'));
-        assert(gold.qualified && Object.keys(pins).every(key => gold[key] === pins[key]), 'Qualify the identical build and fixture first.');
+        assert(gold.qualified && (gold.scenario ?? 'Discovery') === scenario &&
+            Object.keys(pins).every(key => gold[key] === pins[key]), 'Qualify the identical build and fixture first.');
     }
 
     fs.mkdirSync(temp, { recursive: true });
@@ -228,9 +233,10 @@ async function run() {
             ? 'rate-limit' : timeout ? 'timeout' : 'provider-or-client';
         const skillLoads = stream.filter(e => e.type === 'tool_use' && e.part?.tool === 'skill' &&
             e.part?.state?.status === 'completed').map(e => e.part.state.input?.name).filter(Boolean);
+        const score = memberCase ? memberCase.gradeMember(events, answer) : grade(events, answer);
         return { arm, model, variant: 'high', valid, failureKind, seconds, skillLoads,
             usage: Object.fromEntries(['input', 'output', 'reasoning'].map(k => [k, steps.reduce((n, s) => n + (s.part?.tokens?.[k] ?? 0), 0)])),
-            cost: costs.length ? costs.reduce((a, b) => a + b, 0) : null, answer, ...grade(events, answer) };
+            cost: costs.length ? costs.reduce((a, b) => a + b, 0) : null, answer, ...score };
     }
 
     let evidence;
@@ -257,10 +263,10 @@ async function run() {
             lower(path.join(restore, project, project + '.ap21_1')), 'Unexpected selected project or ownership.');
         const hmis = await host('list-hmis');
         assert.equal(hmis.length, 1);
-        assert.equal(field(hmis[0], 'parentDevice'), 'UtilityConsole');
+        assert.equal(field(hmis[0], 'parentDevice'), station);
         selected = field(hmis[0], 'name'); hmiPath = field(hmis[0], 'path');
-        evidence = mode === 'gold' ? await qualify() : await launchModel();
-        verifyRows((await tags({ 'root-path': expected.setpoint.path, 'max-depth': 0 })).rows, [expected.setpoint]);
+        evidence = mode === 'gold' ? (memberCase ? await memberCase.qualifyMember(tags) : await qualify()) : await launchModel();
+        verifyRows((await tags({ 'root-path': readback.path, 'max-depth': 0 })).rows, [readback]);
     } finally {
         if (socket) socket.destroy();
         if (server) server.close();
@@ -275,7 +281,7 @@ async function run() {
         }
         assert.equal(sha(archive), pins.archiveSha256);
     }
-    const result = { mode, ...pins, ...evidence };
+    const result = { mode, scenario, ...pins, ...evidence };
     fs.writeFileSync(path.join(directory, 'result.json'), JSON.stringify(result, null, 2) + '\n', { flag: 'wx' });
     console.log('CHECKPOINT', JSON.stringify(result));
     if (mode === 'model' && !result.valid) process.exitCode = 20;

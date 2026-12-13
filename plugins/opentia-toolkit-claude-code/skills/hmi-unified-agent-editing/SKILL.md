@@ -39,11 +39,13 @@ Open the intended screen in the Next Gen editor, collapse the inspector, and sel
 
 ## Tag discovery
 
-Use `list-hmi-tags` with a known `root-path` whenever possible. Check the available parameters in the tool schema or CLI help. On large HMIs, choose the fields the task needs.
+When you know the exact engineering tag path, look it up first with `list-hmi-tags`: pass that path as `root-path` and set `max-depth=0` to read only that tag, without a `filter`. The engineering name is the path for a top-level tag; do not prefix it with the tag table name. If the lookup returns no row, verify the path before widening the search.
+
+Check the available parameters in the tool schema or CLI help. On large HMIs, choose the fields the task needs.
 
 - For data types, tag tables or member counts, prefer `include-display-names=false` (CLI `--include-display-names=false`) when the command supports it. This skips multilingual labels and excludes them from filtering. Keep the default when reading or searching display names.
 - For names and paths alone, use `include-details=false`.
-- A filter limits matches but can still visit the entire tree. If there is no known root and a full scan is needed, set `allow-full-scan=true` and bound `max-depth`, `max-results` and `max-scanned`. Treat `scanIncomplete=true` as an incomplete search.
+- Use a filter to discover tags by partial name or display label. It limits matches but can still visit the entire tree. If there is no known root and a full scan is needed, set `allow-full-scan=true` and bound `max-depth`, `max-results` and `max-scanned`. Treat `scanIncomplete=true` as an incomplete search.
 - For repeated searches in one session, `snapshot-mode=capture` reads the entire selected scope and requires a positive `max-scanned`. Use `snapshot-mode=reuse` with the same HMI and root, the same or shallower depth and only the captured fields. Keep `include-display-names=false` on detailed searches if labels were skipped. Use a fresh live read to verify edits.
 
 ## Tag Tables and WinCCML

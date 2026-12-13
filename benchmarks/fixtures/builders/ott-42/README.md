@@ -24,3 +24,18 @@ pwsh -NoProfile -File "$builder/Invoke-TagBenchmark.ps1" -Arm Old -Trial 1 -Camp
 For six trials, run Old-1, New-1, New-2, Old-2, Old-3, New-3 (prespecified order). Each checkpoint has `result.json`, `native.jsonl`, and a digest manifest for its inputs; model runs also have `events.jsonl`. Model mode requires Z.AI Coding Plan login and uses a temporary provider-only credential file removed at the end of the run. An incomplete provider/client run exits 20 and is not scored. A completed but incorrect model attempt is a valid observation, not a reason to retry it.
 
 Score exact rows and actual tool evidence, appropriate scope, and the fresh capped audit. Do not require a snapshot or a single preferred query shape. Report avoidable rejections, tag-tool time including capture, native tag visits, model wall time, token use and reported cost separately from semantic correctness. For native tag visits, sum the logged progress counts from model live reads and captures (visits, not distinct tags). Use the tool result's `scanned` count for a cutoff; snapshot reuse does not visit the native HMI. Keep the fixture and raw results outside Git.
+
+## Held-out structured member check
+
+The `Member` case uses a separate offline V21.1 archive with a synthetic PLC data type and a disabled-at-startup HMI connection. No download or Runtime session is used. It checks a literal member path and a missing path alongside a similarly named decoy. Native qualification must resolve the exact member and decoy with different types and return no row at the missing path. The model then receives two references and is scored on point reads and their evidence, not on wording from the skill.
+
+```powershell
+$memberFixture = 'C:/OpenTiaBench/ott-42-member-fixture'
+$memberCampaign = 'C:/OpenTiaBench/ott-42-member-checkpoint'
+powershell.exe -NoProfile -File "$builder/New-Fixture.ps1" -Member -OutputDirectory $memberFixture -NativeWorkerDirectory "$stage/worker-v211"
+$memberArchive = "$memberFixture/OTT42_TagMember.zap21_1"
+$memberHash = (Get-FileHash -LiteralPath $memberArchive).Hash
+pwsh -NoProfile -File "$builder/Invoke-TagBenchmark.ps1" -Case Member -Arm Gold -CampaignDirectory $memberCampaign -Archive $memberArchive -ArchiveSha256 $memberHash -StageDirectory $stage
+# Only advance after Gold passes, using the same tested skill as the discovery replay.
+pwsh -NoProfile -File "$builder/Invoke-TagBenchmark.ps1" -Case Member -Arm New -Trial 1 -CampaignDirectory $memberCampaign -Archive $memberArchive -ArchiveSha256 $memberHash -StageDirectory $stage -OpenCodeExecutable 'C:/OpenTiaBench/tools/opencode.exe'
+```
