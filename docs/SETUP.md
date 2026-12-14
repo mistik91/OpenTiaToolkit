@@ -1,6 +1,6 @@
 # Setup
 
-OpenTiaToolkit runs on Windows. The unsigned [preview.12 installer](RELEASE_NOTES_1.0.0-preview.12.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
+OpenTiaToolkit runs on Windows. The unsigned [preview.13 installer](RELEASE_NOTES_1.0.0-preview.13.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
 
 ## Prerequisites
 

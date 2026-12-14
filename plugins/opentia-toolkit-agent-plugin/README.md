@@ -2,7 +2,7 @@
 
 This portable Agent Plugins 1.0 package combines 18 OpenTiaToolkit workflow skills with the `opentia` stdio MCP server configuration for compatible agent clients.
 
-Install OpenTiaToolkit and register its packaged workers with Siemens Openness. The preview.12 Windows installer includes the V21 compatibility worker and native V21.1 worker. Run `doctor` to verify the selected release and worker. The launcher checks `OPEN_TIA_MCP_EXE`, then an adjacent or default installation, then Debug or Release output in a source checkout.
+Install OpenTiaToolkit and register its packaged workers with Siemens Openness. The preview.13 Windows installer includes the V21 compatibility worker and native V21.1 worker. Run `doctor` to verify the selected release and worker. The launcher checks `OPEN_TIA_MCP_EXE`, then an adjacent or default installation, then Debug or Release output in a source checkout.
 
 ## Included
 

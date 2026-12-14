@@ -12,7 +12,9 @@ It also sets `OPEN_TIA_MCP_EXE` to:
 C:\Program Files\OpenTiaToolkit\mcp\OpenTiaToolkit.MCP.exe
 ```
 
-The preview.12 Windows installer can register both the V21 compatibility worker and the native V21.1 worker with Siemens Openness. The portable plugin starts the installed MCP host. The Claude Desktop MCPB includes its own host and V21 compatibility worker. Use the installed MCP host for native-only V21.1 operations. In the client, run `doctor` to check the selected worker and Portal release. Use `get-vci-object-capabilities` to check a particular object and workspace. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI capability matrix](VCI_OBJECT_WORKFLOW.md#choose-the-operation)
+The preview.13 Windows installer can register both the V21 compatibility worker and the native V21.1 worker with Siemens Openness. The portable plugin starts the installed MCP host. The Claude Desktop MCPB includes its own host and V21 compatibility worker. Use the installed MCP host for native-only V21.1 operations. In the client, run `doctor` to check the selected worker and Portal release. Use `get-vci-object-capabilities` to check a particular object and workspace. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI capability matrix](VCI_OBJECT_WORKFLOW.md#choose-the-operation)
+
+Setup includes the workers, MCP host, plugins, and skills from the same build. If you copied skills into a client profile, refresh those copies from the new installation. When your client uses an explicit MCP command path, check that it points to the installed host. Restart the client and run `version` and `doctor` to verify the pair.
 
 ## Portable Agent Plugins 1.0
 

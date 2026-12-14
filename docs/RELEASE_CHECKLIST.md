@@ -4,13 +4,14 @@ Use this checklist before publishing a public preview or stable release. Stable 
 
 ## Release Positioning
 
-- Confirm support against the exact release candidate. Preview.12 includes V21 and native V21.1 worker profiles in the Windows installer. The Claude Desktop MCPB includes the V21 compatibility worker.
+- Confirm support against the exact release candidate. Preview.13 includes V21 and native V21.1 worker profiles in the Windows installer. The Claude Desktop MCPB includes the V21 compatibility worker.
 - Keep the README status section aligned with the exact public release version and signing state.
 - For preview.8, use the [qualification matrix](PREVIEW8_ACCEPTANCE.md) and release `VALIDATION_PREVIEW8.md`; the planned scoped acceptance gates are complete. Review their explicit limits without claiming exhaustive feature qualification.
 - For preview.9, use the [release notes](RELEASE_NOTES_1.0.0-preview.9.md) and release `VALIDATION_PREVIEW9.md` for the new binary identity and applicable packaged/live retests. Preview.8 independent acceptance remains historical evidence for its original artifacts.
 - For preview.10, use the [release notes](RELEASE_NOTES_1.0.0-preview.10.md) and `VALIDATION_PREVIEW10.md` from the release for the exact binary identity, local Windows 10 acceptance, and remaining test scope.
 - For preview.11, use the [release notes](RELEASE_NOTES_1.0.0-preview.11.md) and its published `VALIDATION_PREVIEW11.md` as historical staged-payload evidence.
 - For preview.12, align the [release notes](RELEASE_NOTES_1.0.0-preview.12.md), changelog, manifests and `VALIDATION_PREVIEW12.md`. Record the exact source commit, worker profiles, live checks and untested installation scenarios.
+- For preview.13, align the [release notes](RELEASE_NOTES_1.0.0-preview.13.md), changelog, manifests, and `VALIDATION_PREVIEW13.md` with the exact packaged workers and skills.
 - Preserve the accepted installer, worker, source archive and plugin bundle bytes. Documentation follow-up commits do not retarget the accepted binary source. A rebuilt/repacked candidate needs new checksums and applicable acceptance.
 - Do not imply forward compatibility; each future TIA major version requires its own worker and validation profile.
 - Clearly state that users should start mutation workflows on disposable project copies and keep backups.
@@ -56,6 +57,7 @@ dotnet test .\tests\OpenTiaToolkit.Tests\OpenTiaToolkit.Tests.csproj --filter "T
 - Smoke test a read-only CLI workflow and a read-only MCP workflow before publishing release artifacts.
 - For preview.11, run `doctor` against the exact installed worker on V21 and V21.1. Verify the shared CLI/MCP catalog and runtime capability checks, automatic release selection, explicit selection by PID, and one reversible WinCCML screen edit on a disposable V21.1 project. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI workflow](VCI_OBJECT_WORKFLOW.md)
 - For preview.12, run `doctor` on each staged profile. Verify automatic and explicit release selection, live CLI and MCP reads, bounded HMI scans, capture and reuse, and disposable V21.1 native access. Check that the compatibility-only MCPB selects an appropriate worker. Record installation and upgrade acceptance separately. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [VCI workflow](VCI_OBJECT_WORKFLOW.md)
+- For preview.13, verify default and bypassed screen JSON Apply on a disposable project, including hash rejection, backups, and fresh verification. Check exact tag lookup and record the installed worker and skill versions after the upgrade.
 - Record independent-machine acceptance without including private project, device, user, or machine identifiers.
 
 ## Release Artifacts

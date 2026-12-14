@@ -5,6 +5,20 @@ All notable changes to OpenTiaToolkit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-preview.13] - 2026-12-14 (unsigned preview)
+
+### Changed
+
+- Run one preflight per default Unified HMI screen JSON Apply. An explicit bypass uses `require-clean-preflight=false` and an exact match to the current filtered screen hash.
+- Guide agents to look up known Unified tags and members by their exact engineering path before widening discovery.
+- Update the bundled skills to use the Apply preflight by default and run a separate dry-run for review when requested or needed for approval.
+
+### Fixed
+
+- Report why a required screen base hash was rejected and guide the client to re-read the filtered target. Standalone previews honor the existing `fail-on-warning` option.
+
+See the [preview.13 release](https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.13), [release notes](docs/RELEASE_NOTES_1.0.0-preview.13.md), and [validation record](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.13/VALIDATION_PREVIEW13.md).
+
 ## [1.0.0-preview.12] - 2026-12-13 (unsigned preview)
 
 ### Added

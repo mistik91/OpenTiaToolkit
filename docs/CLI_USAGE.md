@@ -629,13 +629,13 @@ Lists Unified HMI tags, optionally filtered by text. To avoid expensive full-pro
 
 ```bash
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN"
-OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN.PV" --include-logging-counts=true
+OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN.PV" --max-depth=0 --include-logging-counts=true
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --max-results=100 --max-depth=4 --include-details=false
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --allow-full-scan=true --filter="Motor" --include-display-names=false --max-results=100 --max-scanned=2500
 OpenTiaToolkit.CLI.exe list-hmi-tags --hmi-name="HMI_1" --root-path="Analog_FT235_GEN" --output-path="C:\Exports\hmi_tags.csv"
 ```
 
-Use `--root-path` to resolve a known tag directly. A path containing only separators (`.`, `/`, `\`) and whitespace counts as unscoped and requires `--allow-full-scan=true`. Set `--max-depth=0` to read only that tag, or only top-level tags for an explicitly allowed full scan.
+For one known tag or structured member, pass its engineering path as `--root-path` with `--max-depth=0`. Use the engineering name alone for a top-level tag. If an exact read finds no match, check the path before widening the search. An explicitly allowed full scan at depth zero visits only top-level tags. A path containing only separators (`.`, `/`, `\`) and whitespace requires `--allow-full-scan=true`.
 
 For fast name and path discovery, set `--include-details=false`. With details enabled, `--filter` also searches the display name, data types and tag table name. The default `--snapshot-mode=live` reads current tags, stops at `--max-results` matches in traversal order and sorts those matches by path. A rare or absent match can still require visiting the entire selected subtree. Live reads only request logging counts for returned rows when enabled.
 
@@ -829,13 +829,13 @@ Large snapshots are automatically returned as a compact artifact manifest with `
 
 #### apply-hmi-screen-json-edit
 
-Dry-runs or applies one edited screen JSON object. A dry-run opens one rollback-only Siemens preflight transaction. By default, Apply runs one preflight before backup and the write transaction. When applying, `backup` defaults to `true` and uses the same screen, item, and property filters.
+Dry-runs or applies one edited screen JSON object. A separate dry-run opens one rollback-only Siemens preflight transaction. By default, Apply runs one preflight before backup and the write transaction, including after a separate review. When applying, `backup` defaults to `true` and uses the same screen, item, and property filters.
 
 For either screen JSON command, use `dry-run=false`, `confirm=true`, and `require-clean-preflight=false` to skip preflight. Pass a matching `base-hash` from a fresh screen snapshot or from the reviewed dry-run with the same screen and filters. A missing or stale hash blocks the bypass. Keep the reviewed operations and filters when replaying a preview. Backup, the write transaction, and write-time warning and property checks also run with the bypass.
 
 ```bash
 OpenTiaToolkit.CLI.exe apply-hmi-screen-json-edit --hmi-name="HMI_1" --screen-path="Codex/Main" --edited-screen="{...}" --base-hash="..." --dry-run=true
-OpenTiaToolkit.CLI.exe apply-hmi-screen-json-edit --hmi-name="HMI_1" --screen-path="Codex/Main" --edited-screen="{...}" --base-hash="..." --dry-run=false
+OpenTiaToolkit.CLI.exe apply-hmi-screen-json-edit --hmi-name="HMI_1" --screen-path="Codex/Main" --edited-screen="{...}" --base-hash="..." --dry-run=false --confirm=true
 ```
 
 **Parameters**:
@@ -853,8 +853,8 @@ Dry-runs or applies compact agent operations by first transforming the current s
 ```bash
 OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"set-property\",\"item\":\"Button_1\",\"property\":\"Text\",\"value\":\"Start\"}]}" --base-hash="..." --dry-run=true
 OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations-path="C:\Exports\Hmi\patch-ops.json" --base-hash="..." --item-names="Valve_1" --properties="Interface" --dry-run=true
-OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"set-layout\",\"item\":\"Button_1\",\"left\":120,\"top\":80,\"width\":180,\"height\":44}]}" --base-hash="..." --dry-run=false
-OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"create-item\",\"item\":\"StatusText\",\"itemType\":\"text\",\"left\":120,\"top\":140,\"width\":240,\"height\":40,\"properties\":{\"Text\":\"Ready\"}}]}" --base-hash="..." --dry-run=false
+OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"set-layout\",\"item\":\"Button_1\",\"left\":120,\"top\":80,\"width\":180,\"height\":44}]}" --base-hash="..." --dry-run=false --confirm=true
+OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"create-item\",\"item\":\"StatusText\",\"itemType\":\"text\",\"left\":120,\"top\":140,\"width\":240,\"height\":40,\"properties\":{\"Text\":\"Ready\"}}]}" --base-hash="..." --dry-run=false --confirm=true
 OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"duplicate-item\",\"source\":\"Button_1\",\"item\":\"Button_2\",\"left\":120,\"top\":200,\"properties\":{\"Text\":\"Start backup\"}},{\"op\":\"delete-item\",\"item\":\"OldButton\"}]}" --base-hash="..." --dry-run=true
 OpenTiaToolkit.CLI.exe apply-hmi-screen-json-patch --hmi-name="HMI_1" --screen-path="Codex/Main" --operations="{\"operations\":[{\"op\":\"set-event-handler\",\"item\":\"Button_1\",\"eventType\":\"Tapped\",\"scriptCode\":\"return 42;\"},{\"op\":\"set-dynamization\",\"item\":\"Button_1\",\"property\":\"Visible\",\"tag\":\"HmiTag_Bool\"}]}" --base-hash="..." --dry-run=true
 ```

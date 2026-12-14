@@ -1,6 +1,6 @@
 {
   "name": "opentia-toolkit",
-  "version": "1.0.0-preview.12",
+  "version": "1.0.0-preview.13",
   "description": "OpenTiaToolkit skills and MCP configuration for Siemens TIA Portal V21 and scoped V21.1 workflows in Codex.",
   "author": {
     "name": "OpenTiaToolkit Contributors",
