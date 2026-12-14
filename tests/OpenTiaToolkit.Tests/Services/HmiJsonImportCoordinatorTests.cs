@@ -91,6 +91,25 @@ namespace OpenTiaToolkit.Tests.Services
         }
 
         [TestMethod]
+        public async Task ImportScreen_DryRunAllowsWarningsWhenFailOnWarningIsDisabled()
+        {
+            var preflight = new HmiJsonImportResult { DryRun = true, WarningCount = 1 };
+            var backup = new FakeBackupExporter();
+            var runner = new FakeTransactionRunner { PreflightResult = preflight };
+            var coordinator = CreateCoordinator(backup, new FakeExecutor(null), runner);
+            var options = new HmiJsonImportExecutionOptions { RequireCleanPreflight = true, FailOnWarning = false };
+
+            var result = await coordinator.ImportScreenAsync("input.json", new HmiJsonFilterOptions(), dryRun: true, options);
+
+            Assert.AreSame(preflight, result.Preflight);
+            Assert.IsTrue(result.CleanPreflight);
+            Assert.IsNull(result.Import);
+            Assert.AreEqual(1, runner.PreflightCallCount);
+            Assert.AreEqual(0, backup.CallCount);
+            Assert.AreEqual(0, runner.CallCount);
+        }
+
+        [TestMethod]
         public async Task ImportScreen_BypassStillStopsOnBackupFailure()
         {
             var backup = new FakeBackupExporter();

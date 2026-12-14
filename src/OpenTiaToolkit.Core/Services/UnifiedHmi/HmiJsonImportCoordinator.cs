@@ -97,9 +97,12 @@ namespace OpenTiaToolkit.Core.Services
             bool cleanPreflight = false;
             if (dryRun || !options.SkipScreenPreflight)
             {
-                preflight = await _transactionRunner.RunPreflightAsync(inputPath, filters, options);
+                var preflightOptions = dryRun
+                    ? new HmiJsonImportExecutionOptions { FailOnWarning = options.FailOnWarning }
+                    : options;
+                preflight = await _transactionRunner.RunPreflightAsync(inputPath, filters, preflightOptions);
                 cleanPreflight = preflight is { SafetyBlocked: false, PropertyFailedCount: 0 } &&
-                    GetBlockingSafetyGateMessage(preflight, options) == null;
+                    GetBlockingSafetyGateMessage(preflight, preflightOptions) == null;
 
                 if (dryRun || !cleanPreflight)
                 {

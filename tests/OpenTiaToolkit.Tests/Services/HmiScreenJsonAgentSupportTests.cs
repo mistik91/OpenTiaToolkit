@@ -65,8 +65,10 @@ namespace OpenTiaToolkit.Tests.Services
             CollectionAssert.Contains(guidance.SuggestedFixes, "Add 'Dynamizations' to properties.");
         }
 
-        [TestMethod]
-        public void CreateGuidance_StaleBaseRecommendsReRead()
+        [DataTestMethod]
+        [DataRow("stale-hash", "Current screen hash does not match the supplied base hash.")]
+        [DataRow(null, "Skipping preflight requires a base hash from a fresh screen snapshot.")]
+        public void CreateGuidance_BaseHashBlockRecommendsReRead(string? expectedHash, string safetyMessage)
         {
             var guidance = HmiScreenJsonAgentSupport.CreateGuidance(new HmiScreenJsonEditResult
             {
@@ -74,7 +76,8 @@ namespace OpenTiaToolkit.Tests.Services
                 ScreenPath = "Screens/Main",
                 DryRun = true,
                 SafetyBlocked = true,
-                SafetyMessage = "Current screen hash does not match the supplied base hash.",
+                SafetyMessage = safetyMessage,
+                ExpectedBaseHash = expectedHash,
                 CurrentHash = "current-hash",
                 EffectiveFilters = new HmiJsonFilterOptions
                 {
@@ -87,6 +90,7 @@ namespace OpenTiaToolkit.Tests.Services
             Assert.IsTrue(guidance.ShouldReRead);
             Assert.IsNotNull(guidance.RecommendedNextArgs);
             Assert.AreEqual("current-hash", guidance.RecommendedNextArgs!.BaseHash);
+            CollectionAssert.Contains(guidance.Reasons, safetyMessage);
             CollectionAssert.Contains(guidance.SuggestedFixes, "Run get-hmi-screen-json or inspect-hmi-screen-json-capabilities with the same screen and filters, then retry with the returned baseHash.");
         }
 
