@@ -50,10 +50,10 @@ Large MCP results may return a compact artifact manifest instead of the full pay
 
 ## Mutation Defaults
 
-Use dry-runs, previews, or status reads before applying changes when the command supports them:
+Use dry-runs, previews, or status reads according to the command's workflow.
 
 - `apply-hardware-patch`: start with `dry-run=true`.
-- `apply-hmi-screen-json-patch` and `apply-hmi-screen-json-edit`: start with `dry-run=true` and keep `base-hash` filters stable.
+- `apply-hmi-screen-json-patch` and `apply-hmi-screen-json-edit` run one preflight on an authorized Apply by default. Use a separate `dry-run=true` for a requested or required review. Keep the `base-hash` filters stable and use `hmi-unified-agent-editing` for the optional bypass.
 - `import-hmi-json`: dry-run, warning blocking, and clean preflight default to safe values. Apply only with `dry-run=false`, `apply=true`, and `confirm=true` after reviewing the dry-run result; backup also defaults to true on apply.
 - `create-hmi-tag-table`, `create-hmi-tags`, and `import-hmi-tags`: start with `dry-run=true`. Verify the exact table path and review existing names before applying with `dry-run=false` and `confirm=true`. Replacing tags with WinCCML also requires `overwrite=true`.
 - `create-hmi-trends`, `remove-hmi-logging-tags`, `delete-hmi-data-logs`: start with `dry-run=true`.

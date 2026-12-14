@@ -26,10 +26,12 @@ For tag work, start with [tag discovery](#tag-discovery) or the [WinCCML workflo
 3. Use `get-hmi-screen-json` when you only need a focused snapshot and already know the supported operations.
 4. If `get-hmi-screen-json` returns a command artifact instead of inline `screen`, read the JSON from `outputPath` for the full screen object and use the manifest metadata for `baseHash`, filters, and `recommendedPatchArgs`.
 5. Reuse the returned `RecommendedPatchArgs` for `baseHash`, `itemNames`, and `properties` instead of inventing filters.
-6. Prefer `apply-hmi-screen-json-patch` for targeted changes; run with `dry-run=true` first unless the user explicitly requested otherwise.
-7. Apply when the dry-run result is safe. Use `dry-run=false` and keep backup enabled unless the user asks to turn it off. Apply runs one preflight by default. If the user asks to bypass it, set `require-clean-preflight=false` with a fresh matching `base-hash` and the same filters. After a stale base rejection, take a fresh snapshot and review the patch again. Targeted backups use the same filters.
+6. Prefer `apply-hmi-screen-json-patch` for targeted changes. Run a separate `dry-run=true` when the user requests review or a preview is needed for approval. Check that the dry-run is safe before applying a reviewed change.
+7. Apply an authorized change with `dry-run=false` and `confirm=true`. Keep the targeted backup enabled by default.
 8. Verify the result through `VerifiedScreen`, `VerifyExportPath`, a fresh screen snapshot, or specific property reads. Use `NewBaseHash` from a verified apply when chaining the next batch.
 9. If the result includes `Guidance`, follow `RecommendedNextAction` before guessing. It is designed for agents.
+
+Apply runs one preflight by default for both screen JSON patch and edit. A separate review runs its own preflight. If the user asks to skip the Apply preflight and the active command schema advertises the bypass, set `require-clean-preflight=false` with a fresh matching `base-hash` and the same target and filters.
 
 ## Visual verification in the Next Gen editor
 
@@ -92,7 +94,7 @@ Never emit an empty `scriptCode` for `set-event-handler`, `set-property-event-ha
 
 ## Canonical Patch Shape
 
-Use this shape for targeted patches:
+Use this snapshot and apply shape for an authorized targeted patch.
 
 ```json
 {
@@ -115,7 +117,8 @@ Use this shape for targeted patches:
     "base-hash": "<baseHash from snapshot>",
     "item-names": ["ItemA"],
     "properties": ["Text"],
-    "dry-run": true,
+    "dry-run": false,
+    "confirm": true,
     "operations": [
       { "op": "set-property", "item": "ItemA", "property": "Text", "value": "New text" }
     ]
@@ -123,9 +126,9 @@ Use this shape for targeted patches:
 }
 ```
 
-If guidance says `apply-with-dry-run-false`, replay the same `apply-hmi-screen-json-patch` payload with `dry-run=false` unless guidance returns different `recommendedNextArgs`. Set `require-clean-preflight=false` on that replay only when the user requests the bypass.
+For a separate review, run the patch with `dry-run=true`. When guidance says `apply-with-dry-run-false` and the change is authorized, replay it with `dry-run=false`, `confirm=true`, and the reviewed operations, base hash, and filters. Check any `recommendedNextArgs` against the reviewed request.
 
-When asked for full safe payloads, include four calls: snapshot, dry-run apply, real apply, and verify. If summarizing, explicitly state that the real apply is the same payload with only `dry-run=false`; otherwise show the real apply JSON too.
+When showing full payloads, include the snapshot, apply, and verification. Include the dry-run when a separate review is part of the workflow.
 
 For a create with rectangular geometry, the filters must include the target item and every geometry/text property:
 
@@ -200,7 +203,7 @@ Use `probe-hmi-faceplate-interface` when a faceplate `Interface` apply fails or 
 
 Use `hmi-status` after an Openness failure, suspected stale TIA/HMI session, or before long HMI workflows. A healthy result should show the expected HMI, project, running instance, and optional screen probe success.
 
-Explicit HMI JSON dry-runs and required apply-gate preflights run in rollback-only Siemens undo transactions and never commit. Applied imports use a committing transaction only after preflight, backup, execution, and safety checks succeed. If an operation fails or is safety-blocked, inspect `Import.RolledBack`; if a client timeout hides the result, wait for the in-flight MCP operation to finish and re-read the same filtered target before retrying.
+HMI JSON dry-runs and Apply preflights run in rollback-only Siemens undo transactions. Apply uses a write transaction and backs up by default. Write-time warning and property checks also run when preflight is skipped. If an operation fails or is safety-blocked, inspect `Import.RolledBack`. If a client timeout hides the result, wait for the in-flight MCP operation to finish and re-read the same filtered target before retrying.
 
 HMI JSON preflight and apply/import require the HMI or project to permit a Siemens transaction and may be blocked while TIA Portal is online. If `BlockedReason` is `tia-online-mode` or `Guidance.RecommendedNextAction` is `take-hmi-offline-and-retry`, do not retry, widen filters, or call `GoOffline()` automatically. Ask the user to take the target offline in TIA Portal, then replay the same dry-run or apply command with the same `baseHash`, filters, and operations.
 
@@ -212,7 +215,7 @@ See `references/operations.md` for compact operation templates and result interp
 
 ## Safety Rules
 
-Always treat `BaseHash` as binding to the exact snapshot shape. If the command reports a stale base, re-read the screen with the same filters, rebase the patch, and retry the dry-run.
+Treat `BaseHash` as binding to the exact snapshot shape. If the command reports a stale base, re-read the screen with the same filters and rebase the change. Repeat any requested review with the fresh base hash before applying.
 
 Keep filters intentionally narrow. Include every item the operation reads or writes in `itemNames`, and include every touched property in `properties`.
 
@@ -238,11 +241,11 @@ If it is `inspect-safety-block`, do not apply. Read preflight failures, skipped 
 
 If it is `take-hmi-offline-and-retry`, stop applying. The Siemens Openness transaction is blocked by online mode, and repeated apply attempts can destabilize TIA Portal. Have the user take the HMI/project offline manually, then replay the exact same apply payload.
 
-If it is `apply-with-dry-run-false`, the dry-run is acceptable. Apply the same patch with the same base hash unless a fresh snapshot changed the screen.
+If it is `apply-with-dry-run-false`, the dry-run is acceptable. Replay the authorized change using the reviewed payload and the [targeted screen JSON workflow](#targeted-screen-json-workflow).
 
 If it is `verify-result`, confirm the applied state from the command output or a fresh snapshot before reporting completion.
 
-When a failure mentions an older or stale `baseHash`, re-read first instead of reusing that hash. If a failure only reports missing filters, re-read with the corrected `item-names` and `properties`, then retry the dry-run using the new `baseHash`.
+When a failure mentions an older or stale `baseHash`, re-read first instead of reusing that hash. If a failure only reports missing filters, re-read with the corrected `item-names` and `properties`, then retry with the new `baseHash`.
 
 When the original failed composite intent is unknown, do not invent a generic payload. Show the corrected re-read command and either ask for the original operation or present valid alternatives using `set-dynamization`/`remove-dynamization`, `set-event-handler`/`remove-event-handler`, or `set-property-event-handler`/`remove-property-event-handler`.
 

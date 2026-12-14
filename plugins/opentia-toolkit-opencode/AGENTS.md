@@ -15,7 +15,7 @@ When the user says an instance/project is already open, start with `list-instanc
 
 Do not call `open-project` before `connect-portal`; the MCP server may not have attached to TIA Portal yet.
 
-For Unified HMI screens, load `basic-tia-interaction` when the TIA context needs verification, then use `hmi-unified-agent-editing` to choose between a direct JSON patch, mapped VCI editing, or a standalone WinCCML transfer. For a direct edit, start with a focused JSON snapshot and preview the patch. Apply with backup enabled unless the user asks otherwise. Filtered backups cover the selected screen, items, and properties. Use `newBaseHash` after a successful apply.
+For Unified HMI screens, load `basic-tia-interaction` when the TIA context needs verification, then use `hmi-unified-agent-editing` to choose between a direct JSON patch, mapped VCI editing, or a standalone WinCCML transfer. For a direct edit, start with a focused JSON snapshot. Apply runs one preflight by default. Use a separate preview when requested or needed for approval. Apply with backup enabled unless the user asks otherwise. Filtered backups cover the selected screen, items, and properties. Use `newBaseHash` after a successful apply.
 
 For Unified master copies and engineering recipes, use the native V21.1 workflow in `hmi-unified-agent-editing`. Check the capability in the selected session and apply with the reviewed preview hash.
 
