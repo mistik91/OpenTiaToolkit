@@ -27,7 +27,7 @@ For tag work, start with [tag discovery](#tag-discovery) or the [WinCCML workflo
 4. If `get-hmi-screen-json` returns a command artifact instead of inline `screen`, read the JSON from `outputPath` for the full screen object and use the manifest metadata for `baseHash`, filters, and `recommendedPatchArgs`.
 5. Reuse the returned `RecommendedPatchArgs` for `baseHash`, `itemNames`, and `properties` instead of inventing filters.
 6. Prefer `apply-hmi-screen-json-patch` for targeted changes; run with `dry-run=true` first unless the user explicitly requested otherwise.
-7. Apply only when the dry-run result is safe, then rerun with `dry-run=false` and backup enabled unless the user has asked for no backup. Targeted patch backups use the same filters rather than exporting the whole HMI.
+7. Apply when the dry-run result is safe. Use `dry-run=false` and keep backup enabled unless the user asks to turn it off. Apply runs one preflight by default. If the user asks to bypass it, set `require-clean-preflight=false` with a fresh matching `base-hash` and the same filters. After a stale base rejection, take a fresh snapshot and review the patch again. Targeted backups use the same filters.
 8. Verify the result through `VerifiedScreen`, `VerifyExportPath`, a fresh screen snapshot, or specific property reads. Use `NewBaseHash` from a verified apply when chaining the next batch.
 9. If the result includes `Guidance`, follow `RecommendedNextAction` before guessing. It is designed for agents.
 
@@ -123,7 +123,7 @@ Use this shape for targeted patches:
 }
 ```
 
-If guidance says `apply-with-dry-run-false`, replay the same `apply-hmi-screen-json-patch` payload with only `dry-run` changed to `false` unless guidance returns different `recommendedNextArgs`.
+If guidance says `apply-with-dry-run-false`, replay the same `apply-hmi-screen-json-patch` payload with `dry-run=false` unless guidance returns different `recommendedNextArgs`. Set `require-clean-preflight=false` on that replay only when the user requests the bypass.
 
 When asked for full safe payloads, include four calls: snapshot, dry-run apply, real apply, and verify. If summarizing, explicitly state that the real apply is the same payload with only `dry-run=false`; otherwise show the real apply JSON too.
 

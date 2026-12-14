@@ -131,6 +131,7 @@ namespace OpenTiaToolkit.Core.Services
             var diffBasePath = basePath;
             var effectiveFilters = BuildSingleScreenFilters(screenPath, filters);
             var options = executionOptions ?? new HmiJsonImportExecutionOptions();
+            var skipPreflight = !dryRun && options.SkipScreenPreflight;
 
             var result = new HmiScreenJsonEditResult
             {
@@ -181,13 +182,12 @@ namespace OpenTiaToolkit.Core.Services
 
             result.CurrentHash = ComputeScreenHash(baseScreen);
 
-            if (!string.IsNullOrWhiteSpace(baseHash) &&
-                !result.CurrentHash.Equals(baseHash!.Trim(), StringComparison.OrdinalIgnoreCase) &&
-                !allowStaleBase)
+            var baseSafetyMessage = CheckBaseHash(result.CurrentHash, result.ExpectedBaseHash, skipPreflight, allowStaleBase);
+            if (baseSafetyMessage != null)
             {
                 result.SafetyBlocked = true;
-                result.SafetyMessage = "Current screen hash does not match the supplied base hash. Re-read the screen or set allow-stale-base=true.";
-                result.Warnings.Add(result.SafetyMessage);
+                result.SafetyMessage = baseSafetyMessage;
+                result.Warnings.Add(baseSafetyMessage);
                 result.Guidance = HmiScreenJsonAgentSupport.CreateGuidance(result);
                 return result;
             }
@@ -220,28 +220,16 @@ namespace OpenTiaToolkit.Core.Services
 
             result.PatchPath = result.Diff.OutputPath;
             result.PatchScreen = TryLoadSingleScreen(result.Diff.OutputPath);
-            result.Preflight = await _importService.ImportAsync(
-                result.Diff.OutputPath,
-                effectiveFilters,
-                dryRun: true,
-                executionOptions: new HmiJsonImportExecutionOptions
-                {
-                    FailOnWarning = options.FailOnWarning,
-                    RequireCleanPreflight = false,
-                    BackupBeforeImport = false
-                });
-
-            result.SafeToApply = result.Preflight != null &&
-                                 !result.Preflight.SafetyBlocked &&
-                                 result.Preflight.PropertyFailedCount == 0 &&
-                                 (!options.FailOnWarning || result.Preflight.WarningCount == 0);
+            var importRun = await _importService.ImportScreenAsync(result.Diff.OutputPath, effectiveFilters, dryRun, options);
+            result.Preflight = importRun.Preflight;
+            result.SafeToApply = importRun.CleanPreflight;
             if (dryRun)
             {
                 result.Guidance = HmiScreenJsonAgentSupport.CreateGuidance(result);
                 return result;
             }
 
-            if (!result.SafeToApply)
+            if (importRun.Import == null)
             {
                 result.SafetyBlocked = true;
                 result.SafetyMessage = result.Preflight?.SafetyMessage ?? "Preflight reported warnings or failed property changes.";
@@ -251,11 +239,11 @@ namespace OpenTiaToolkit.Core.Services
                 return result;
             }
 
-            result.Import = await _importService.ImportAsync(result.Diff.OutputPath, effectiveFilters, dryRun: false, executionOptions: options);
-            ProjectImportOutcome(result, result.Import, options);
+            ProjectImportOutcome(result, importRun.Import, options);
 
             if (result.Applied)
             {
+                result.SafeToApply = true;
                 result.VerifyExport = await _exportService.ExportAsync(verifyPath, effectiveFilters);
                 result.VerifyExportPath = result.VerifyExport?.OutputPath;
                 result.VerifiedScreen = result.VerifyExportPath == null ? null : TryLoadSingleScreen(result.VerifyExportPath);
@@ -264,6 +252,25 @@ namespace OpenTiaToolkit.Core.Services
 
             result.Guidance = HmiScreenJsonAgentSupport.CreateGuidance(result);
             return result;
+        }
+
+        internal static string? CheckBaseHash(string currentHash, string? expectedHash, bool skipPreflight, bool allowStaleBase)
+        {
+            if (expectedHash == null)
+            {
+                return skipPreflight ? "Skipping preflight requires a base hash from a fresh screen snapshot." : null;
+            }
+
+            if (skipPreflight)
+            {
+                return currentHash.Equals(expectedHash, StringComparison.Ordinal)
+                    ? null
+                    : "Current screen hash does not match the supplied base hash. Re-read the screen with the same filters and review the patch again.";
+            }
+
+            return allowStaleBase || currentHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : "Current screen hash does not match the supplied base hash. Re-read the screen or set allow-stale-base=true.";
         }
 
         internal static void ProjectImportOutcome(

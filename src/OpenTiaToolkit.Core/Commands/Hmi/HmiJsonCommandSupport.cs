@@ -25,6 +25,19 @@ namespace OpenTiaToolkit.Core.Commands.Hmi
             };
         }
 
+        public static HmiJsonImportExecutionOptions BuildScreenExecutionOptions(CommandArgs args, bool dryRun)
+        {
+            var requireCleanPreflight = args.GetBool("require-clean-preflight", true);
+            return new HmiJsonImportExecutionOptions
+            {
+                RequireCleanPreflight = requireCleanPreflight,
+                SkipScreenPreflight = !dryRun && !requireCleanPreflight,
+                FailOnWarning = args.GetBool("fail-on-warning", true),
+                BackupBeforeImport = !dryRun && args.GetBool("backup", true),
+                BackupPath = args.Has("backup-path") ? args.GetString("backup-path") : null
+            };
+        }
+
         private static IReadOnlyList<string> ParseListArgument(CommandArgs args, string name)
         {
             var rawObject = args.GetObject(name);

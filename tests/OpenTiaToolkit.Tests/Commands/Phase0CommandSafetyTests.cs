@@ -141,6 +141,20 @@ namespace OpenTiaToolkit.Tests.Commands
             service.VerifyAll();
         }
 
+        [DataTestMethod]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        public void ScreenPreflightBypassRetainsWarningAndBackupDefaults(bool dryRun, bool expectedBypass)
+        {
+            var options = HmiJsonCommandSupport.BuildScreenExecutionOptions(
+                Args(("require-clean-preflight", false)), dryRun);
+
+            Assert.AreEqual(expectedBypass, options.SkipScreenPreflight);
+            Assert.IsFalse(options.RequireCleanPreflight);
+            Assert.IsTrue(options.FailOnWarning);
+            Assert.AreEqual(!dryRun, options.BackupBeforeImport);
+        }
+
         [TestMethod]
         public async Task ImportHmiJson_SafetyBlockIsCommandFailureWithStructuredData()
         {

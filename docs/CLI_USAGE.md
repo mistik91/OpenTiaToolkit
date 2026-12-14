@@ -829,7 +829,9 @@ Large snapshots are automatically returned as a compact artifact manifest with `
 
 #### apply-hmi-screen-json-edit
 
-Dry-runs or applies one edited screen JSON object through the same export, diff, preflight, transactional import, backup, and verify pipeline used by the lower-level JSON commands. `dry-run` defaults to `true` and executes preflight inside a rollback-only Siemens transaction; `backup` defaults to `true` when applying. For filtered screen edits, backup uses the same screen/item/property filters rather than exporting the whole HMI.
+Dry-runs or applies one edited screen JSON object. A dry-run opens one rollback-only Siemens preflight transaction. By default, Apply runs one preflight before backup and the write transaction. When applying, `backup` defaults to `true` and uses the same screen, item, and property filters.
+
+For either screen JSON command, use `dry-run=false`, `confirm=true`, and `require-clean-preflight=false` to skip preflight. Pass a matching `base-hash` from a fresh screen snapshot or from the reviewed dry-run with the same screen and filters. A missing or stale hash blocks the bypass. Keep the reviewed operations and filters when replaying a preview. Backup, the write transaction, and write-time warning and property checks also run with the bypass.
 
 ```bash
 OpenTiaToolkit.CLI.exe apply-hmi-screen-json-edit --hmi-name="HMI_1" --screen-path="Codex/Main" --edited-screen="{...}" --base-hash="..." --dry-run=true
@@ -839,7 +841,7 @@ OpenTiaToolkit.CLI.exe apply-hmi-screen-json-edit --hmi-name="HMI_1" --screen-pa
 **Parameters**:
 - `edited-screen` (required): Edited `HmiJsonScreen` object. MCP clients should pass a JSON object; CLI users can pass a JSON string.
 - `base-hash`: Optional hash returned by `get-hmi-screen-json`; mismatches block the edit by default.
-- `allow-stale-base`: Allows edits when the current screen hash differs from `base-hash`.
+- `allow-stale-base`: Allows edits after an explicit stale-base override when preflight is enabled.
 - `dry-run`: Validate and return patch/preflight details from a rollback-only transaction without committing changes.
 - `backup` and `backup-path`: Export a filtered backup before mutation; omit filters only when a full-HMI backup is intended.
 - `working-path`: Optional root for generated base, edited, patch, backup, and verify artifacts.
@@ -882,8 +884,9 @@ To switch kinds on one owner, explicitly clear both collections using their root
 - `base-hash`: Optional hash returned by `get-hmi-screen-json`; mismatches block the patch by default.
 - `item-names` and `properties`: When using `base-hash`, keep these identical to the snapshot filters so the hash represents the same JSON shape. `get-hmi-screen-json` returns `snapshotFilters` and `recommendedPatchArgs` to make this round-trip explicit for agents. For `duplicate-item`, include both source and target item names. For composite operations, include the composite root property: `EventHandlers`, `PropertyEventHandlers`, `Dynamizations`, or `Interface`.
 - Circle geometry: For `HmiCircle` / `circle`, use `CenterX`, `CenterY`, and `Radius` in the operation `properties` object and include those names in the filter. Do not use `Left`, `Top`, `Width`, or `Height` for circles in JSON patch/edit payloads.
-- `allow-stale-base`: Allows patches when the current screen hash differs from `base-hash`.
+- `allow-stale-base`: Allows patches after an explicit stale-base override when preflight is enabled.
 - `dry-run`: Validate and return operation, diff, and preflight details from a rollback-only transaction without committing changes.
+- `require-clean-preflight`: Run one preflight on apply by default. Set to `false` on apply with a matching `base-hash` to skip it.
 - `backup` and `backup-path`: Export a backup before mutation using the same targeted screen/item/property filters.
 - `working-path`: Optional root for generated base, edited, patch, backup, and verify artifacts.
 

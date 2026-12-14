@@ -576,7 +576,7 @@
           "type": "Boolean",
           "required": false,
           "defaultValue": true,
-          "description": "Run a blocking clean preflight before apply"
+          "description": "Run one clean preflight before apply. Set to false to skip it with a fresh matching base hash."
         },
         {
           "name": "backup",
@@ -690,7 +690,7 @@
           "type": "Boolean",
           "required": false,
           "defaultValue": true,
-          "description": "Run a blocking clean preflight before apply"
+          "description": "Run one clean preflight before apply. Set to false to skip it with a fresh matching base hash."
         },
         {
           "name": "backup",

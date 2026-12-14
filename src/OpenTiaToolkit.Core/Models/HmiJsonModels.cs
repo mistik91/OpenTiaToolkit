@@ -327,6 +327,8 @@ namespace OpenTiaToolkit.Core.Models
 
         public bool RequireCleanPreflight { get; set; }
 
+        internal bool SkipScreenPreflight { get; set; }
+
         public bool BackupBeforeImport { get; set; }
 
         public string? BackupPath { get; set; }
