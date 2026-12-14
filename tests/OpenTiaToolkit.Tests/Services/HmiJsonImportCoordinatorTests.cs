@@ -29,6 +29,102 @@ namespace OpenTiaToolkit.Tests.Services
             Assert.IsTrue(result.RolledBack);
         }
 
+        [DataTestMethod]
+        [DataRow(false, false, 1, 1)]
+        [DataRow(false, true, 0, 1)]
+        [DataRow(true, false, 1, 0)]
+        [DataRow(true, true, 1, 0)]
+        public async Task ImportScreen_RunsOnlyRequestedTransactions(
+            bool dryRun, bool bypass, int preflights, int writes)
+        {
+            var backup = new FakeBackupExporter { Result = new HmiJsonExportResult { OutputPath = "backup.json" } };
+            var runner = new FakeTransactionRunner();
+            var coordinator = CreateCoordinator(backup, new FakeExecutor(null), runner);
+            var options = new HmiJsonImportExecutionOptions
+            {
+                SkipScreenPreflight = bypass,
+                RequireCleanPreflight = !bypass,
+                FailOnWarning = true,
+                BackupBeforeImport = true
+            };
+
+            var result = await coordinator.ImportScreenAsync("input.json", new HmiJsonFilterOptions(), dryRun, options);
+
+            Assert.AreEqual(preflights, runner.PreflightCallCount);
+            Assert.AreEqual(writes, backup.CallCount);
+            Assert.AreEqual(writes, runner.CallCount);
+            Assert.AreSame(preflights == 1 ? runner.PreflightResult : null, result.Preflight);
+            Assert.AreEqual(preflights == 1, result.CleanPreflight);
+            Assert.AreSame(writes == 1 ? runner.Result : null, result.Import);
+            if (writes == 1)
+            {
+                Assert.AreEqual("backup.json", runner.BackupPath);
+                Assert.AreSame(options, runner.Options, "The write must retain warning and property safety options.");
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(1, 0, 0)]
+        [DataRow(0, 1, 0)]
+        [DataRow(0, 0, 1)]
+        public async Task ImportScreen_FailedPreflightPreventsBackupAndWrite(int warnings, int failed, int skipped)
+        {
+            var backup = new FakeBackupExporter();
+            var runner = new FakeTransactionRunner
+            {
+                PreflightResult = new HmiJsonImportResult
+                {
+                    WarningCount = warnings, PropertyFailedCount = failed, PropertySkippedCount = skipped
+                }
+            };
+            var coordinator = CreateCoordinator(backup, new FakeExecutor(null), runner);
+
+            var result = await coordinator.ImportScreenAsync("input.json", new HmiJsonFilterOptions(), dryRun: false,
+                new HmiJsonImportExecutionOptions { RequireCleanPreflight = true, BackupBeforeImport = true });
+
+            Assert.AreEqual(1, runner.PreflightCallCount);
+            Assert.AreSame(runner.PreflightResult, result.Preflight);
+            Assert.IsFalse(result.CleanPreflight);
+            Assert.IsNull(result.Import);
+            Assert.AreEqual(0, backup.CallCount);
+            Assert.AreEqual(0, runner.CallCount);
+        }
+
+        [TestMethod]
+        public async Task ImportScreen_DryRunAllowsWarningsWhenFailOnWarningIsDisabled()
+        {
+            var preflight = new HmiJsonImportResult { DryRun = true, WarningCount = 1 };
+            var backup = new FakeBackupExporter();
+            var runner = new FakeTransactionRunner { PreflightResult = preflight };
+            var coordinator = CreateCoordinator(backup, new FakeExecutor(null), runner);
+            var options = new HmiJsonImportExecutionOptions { RequireCleanPreflight = true, FailOnWarning = false };
+
+            var result = await coordinator.ImportScreenAsync("input.json", new HmiJsonFilterOptions(), dryRun: true, options);
+
+            Assert.AreSame(preflight, result.Preflight);
+            Assert.IsTrue(result.CleanPreflight);
+            Assert.IsNull(result.Import);
+            Assert.AreEqual(1, runner.PreflightCallCount);
+            Assert.AreEqual(0, backup.CallCount);
+            Assert.AreEqual(0, runner.CallCount);
+        }
+
+        [TestMethod]
+        public async Task ImportScreen_BypassStillStopsOnBackupFailure()
+        {
+            var backup = new FakeBackupExporter();
+            var runner = new FakeTransactionRunner();
+            var coordinator = CreateCoordinator(backup, new FakeExecutor(null), runner);
+            var result = await coordinator.ImportScreenAsync("input.json", new HmiJsonFilterOptions(), dryRun: false,
+                new HmiJsonImportExecutionOptions { SkipScreenPreflight = true, FailOnWarning = true, BackupBeforeImport = true });
+
+            Assert.IsNull(result.Preflight);
+            Assert.IsTrue(result.Import!.SafetyBlocked);
+            Assert.AreEqual(1, backup.CallCount);
+            Assert.AreEqual(0, runner.PreflightCallCount);
+            Assert.AreEqual(0, runner.CallCount);
+        }
+
         [TestMethod]
         public async Task FailedCleanGate_PreventsBackupAndTransaction()
         {

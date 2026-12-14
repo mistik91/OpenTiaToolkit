@@ -84,6 +84,41 @@ namespace OpenTiaToolkit.Core.Services
                 }
             }
 
+            return await ApplyWithBackupAsync(inputPath, filters, options);
+        }
+
+        internal async Task<(HmiJsonImportResult? Preflight, HmiJsonImportResult? Import, bool CleanPreflight)> ImportScreenAsync(
+            string inputPath,
+            HmiJsonFilterOptions filters,
+            bool dryRun,
+            HmiJsonImportExecutionOptions options)
+        {
+            HmiJsonImportResult? preflight = null;
+            bool cleanPreflight = false;
+            if (dryRun || !options.SkipScreenPreflight)
+            {
+                var preflightOptions = dryRun
+                    ? new HmiJsonImportExecutionOptions { FailOnWarning = options.FailOnWarning }
+                    : options;
+                preflight = await _transactionRunner.RunPreflightAsync(inputPath, filters, preflightOptions);
+                cleanPreflight = preflight is { SafetyBlocked: false, PropertyFailedCount: 0 } &&
+                    GetBlockingSafetyGateMessage(preflight, preflightOptions) == null;
+
+                if (dryRun || !cleanPreflight)
+                {
+                    return (preflight, null, cleanPreflight);
+                }
+            }
+
+            var import = await ApplyWithBackupAsync(inputPath, filters, options);
+            return (preflight, import, cleanPreflight);
+        }
+
+        private async Task<HmiJsonImportResult> ApplyWithBackupAsync(
+            string inputPath,
+            HmiJsonFilterOptions? filters,
+            HmiJsonImportExecutionOptions options)
+        {
             string? backupOutputPath = null;
             if (options.BackupBeforeImport)
             {

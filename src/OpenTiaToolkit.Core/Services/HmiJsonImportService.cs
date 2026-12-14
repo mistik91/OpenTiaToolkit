@@ -30,6 +30,13 @@ namespace OpenTiaToolkit.Core.Services
             HmiJsonImportExecutionOptions? executionOptions) =>
             _coordinator.ImportAsync(inputPath, filters, dryRun, executionOptions);
 
+        internal Task<(HmiJsonImportResult? Preflight, HmiJsonImportResult? Import, bool CleanPreflight)> ImportScreenAsync(
+            string inputPath,
+            HmiJsonFilterOptions filters,
+            bool dryRun,
+            HmiJsonImportExecutionOptions options) =>
+            _coordinator.ImportScreenAsync(inputPath, filters, dryRun, options);
+
         internal static List<HmiJsonEventHandler> MergeFilteredEventHandlers(
             IReadOnlyList<HmiJsonEventHandler> currentHandlers,
             IReadOnlyList<HmiJsonEventHandler> filteredHandlers,

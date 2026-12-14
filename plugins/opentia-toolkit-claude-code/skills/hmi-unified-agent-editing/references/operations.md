@@ -294,7 +294,7 @@ If the user asks for changes across multiple screens and a human-reviewable file
 
 `Guidance.RecommendedNextAction` is the first thing an agent should read after `Success`, `SafeToApply`, or `Applied`.
 
-`apply-with-dry-run-false` means the dry-run is acceptable. Replay the same patch with `dry-run=false`.
+`apply-with-dry-run-false` means the dry-run is acceptable. For a screen patch, replay the authorized change with `dry-run=false`, `confirm=true`, and the reviewed base hash and filters. Follow the [targeted screen JSON workflow](../SKILL.md#targeted-screen-json-workflow) for the default preflight and optional bypass.
 
 `verify-result` means the command applied successfully and the next step is confirmation from `VerifiedScreen`, `VerifyExportPath`, or a fresh snapshot.
 

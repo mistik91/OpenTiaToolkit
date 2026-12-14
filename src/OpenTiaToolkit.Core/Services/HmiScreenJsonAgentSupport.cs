@@ -59,9 +59,10 @@ namespace OpenTiaToolkit.Core.Services
             {
                 guidance.RecommendedNextAction = "re-read-screen";
                 guidance.ShouldReRead = true;
-                AddDistinct(guidance.Reasons, "The supplied base hash does not match the current screen snapshot.");
+                AddDistinct(guidance.Reasons, result.SafetyMessage!);
                 AddDistinct(guidance.SuggestedFixes, "Run get-hmi-screen-json or inspect-hmi-screen-json-capabilities with the same screen and filters, then retry with the returned baseHash.");
-                guidance.RecommendedNextArgs = CreateRecommendedArgs(result, dryRun: true, backup: true);
+                guidance.RecommendedNextArgs = CreateRecommendedArgs(
+                    result, dryRun: true, backup: true, baseHash: result.CurrentHash ?? string.Empty);
                 return FinalizeGuidance(guidance);
             }
 
@@ -218,7 +219,8 @@ namespace OpenTiaToolkit.Core.Services
         private static HmiScreenJsonRecommendedPatchArgs? CreateRecommendedArgs(
             HmiScreenJsonEditResult result,
             bool dryRun,
-            bool backup)
+            bool backup,
+            string? baseHash = null)
         {
             if (string.IsNullOrWhiteSpace(result.ScreenPath))
             {
@@ -229,7 +231,7 @@ namespace OpenTiaToolkit.Core.Services
             {
                 HmiName = result.HmiName,
                 ScreenPath = result.ScreenPath,
-                BaseHash = FirstNonEmpty(result.ExpectedBaseHash, result.CurrentHash) ?? string.Empty,
+                BaseHash = baseHash ?? FirstNonEmpty(result.ExpectedBaseHash, result.CurrentHash) ?? string.Empty,
                 ItemNames = result.EffectiveFilters?.ItemNames ?? Array.Empty<string>(),
                 Properties = result.EffectiveFilters?.Properties ?? Array.Empty<string>(),
                 DryRun = dryRun,

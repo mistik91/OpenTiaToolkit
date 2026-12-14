@@ -34,7 +34,7 @@ namespace OpenTiaToolkit.Core.Commands.Hmi
                 new CommandParameter("dry-run", CommandParameterType.Boolean, "Validate changes without applying them", required: false, defaultValue: true),
                 new CommandParameter("allow-stale-base", CommandParameterType.Boolean, "Allow applying when base-hash no longer matches", required: false, defaultValue: false),
                 new CommandParameter("fail-on-warning", CommandParameterType.Boolean, "Treat warnings as a safety block", required: false, defaultValue: true),
-                new CommandParameter("require-clean-preflight", CommandParameterType.Boolean, "Run a blocking clean preflight before apply", required: false, defaultValue: true),
+                new CommandParameter("require-clean-preflight", CommandParameterType.Boolean, "Run one clean preflight before apply. Set to false to skip it with a fresh matching base hash.", required: false, defaultValue: true),
                 new CommandParameter("backup", CommandParameterType.Boolean, "Create a backup export before applying changes", required: false, defaultValue: true),
                 new CommandParameter("backup-path", CommandParameterType.Path, "Optional backup folder or .json file path", required: false),
                 new CommandParameter("item-names", CommandParameterType.StringArray, "Optional item names to include", required: false),
@@ -82,13 +82,7 @@ namespace OpenTiaToolkit.Core.Commands.Hmi
             context.Checkpoint("Preparing Unified HMI screen edit safety options.", 45, "prepare-edit");
             var dryRun = !args.Has("dry-run") || args.GetBool("dry-run", true);
             var filters = HmiJsonCommandSupport.BuildFilters(args);
-            var executionOptions = new HmiJsonImportExecutionOptions
-            {
-                FailOnWarning = !args.Has("fail-on-warning") || args.GetBool("fail-on-warning", true),
-                RequireCleanPreflight = !args.Has("require-clean-preflight") || args.GetBool("require-clean-preflight", true),
-                BackupBeforeImport = !dryRun && (!args.Has("backup") || args.GetBool("backup", true)),
-                BackupPath = args.Has("backup-path") ? args.GetString("backup-path") : null
-            };
+            var executionOptions = HmiJsonCommandSupport.BuildScreenExecutionOptions(args, dryRun);
 
             context.Checkpoint(
                 dryRun ? "Preflighting Unified HMI screen edit." : "Applying Unified HMI screen edit.",

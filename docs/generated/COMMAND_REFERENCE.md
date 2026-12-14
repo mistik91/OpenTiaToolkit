@@ -1555,7 +1555,7 @@ Dry-runs or applies one Unified HMI screen JSON edit with safety checks
 | `dry-run` | Boolean | no | True | Validate changes without applying them |
 | `allow-stale-base` | Boolean | no | False | Allow applying when base-hash no longer matches |
 | `fail-on-warning` | Boolean | no | True | Treat warnings as a safety block |
-| `require-clean-preflight` | Boolean | no | True | Run a blocking clean preflight before apply |
+| `require-clean-preflight` | Boolean | no | True | Run one clean preflight before apply. Set to false to skip it with a fresh matching base hash. |
 | `backup` | Boolean | no | True | Create a backup export before applying changes |
 | `backup-path` | Path | no |  | Optional backup folder or .json file path |
 | `item-names` | StringArray | no |  | Optional item names to include |
@@ -1577,7 +1577,7 @@ Dry-runs or applies compact Unified HMI screen patch operations with safety chec
 | `dry-run` | Boolean | no | True | Validate changes without applying them |
 | `allow-stale-base` | Boolean | no | False | Allow applying when base-hash no longer matches |
 | `fail-on-warning` | Boolean | no | True | Treat warnings as a safety block |
-| `require-clean-preflight` | Boolean | no | True | Run a blocking clean preflight before apply |
+| `require-clean-preflight` | Boolean | no | True | Run one clean preflight before apply. Set to false to skip it with a fresh matching base hash. |
 | `backup` | Boolean | no | True | Create a backup export before applying changes |
 | `backup-path` | Path | no |  | Optional backup folder or .json file path |
 | `item-names` | StringArray | no |  | Optional item names to include; keep identical to the snapshot when using base-hash |

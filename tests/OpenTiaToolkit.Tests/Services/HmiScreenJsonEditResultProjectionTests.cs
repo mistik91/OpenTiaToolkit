@@ -7,6 +7,26 @@ namespace OpenTiaToolkit.Tests.Services
     [TestClass]
     public class HmiScreenJsonEditResultProjectionTests
     {
+        [DataTestMethod]
+        [DataRow(null, true, false, true)]
+        [DataRow("AbCd", true, false, false)]
+        [DataRow("abcd", true, true, true)]
+        [DataRow("old", true, true, true)]
+        [DataRow("old", false, false, true)]
+        [DataRow("old", false, true, false)]
+        [DataRow(null, false, false, false)]
+        public void CheckBaseHash_BypassRequiresExactFreshHash(
+            string? expectedHash, bool bypass, bool allowStale, bool blocked)
+        {
+            var message = HmiScreenJsonEditService.CheckBaseHash("AbCd", expectedHash, bypass, allowStale);
+
+            Assert.AreEqual(blocked, message != null);
+            if (blocked)
+            {
+                StringAssert.Contains(message, "base hash");
+            }
+        }
+
         [TestMethod]
         public void BackupSafetyBlock_IsNotAppliedAndPropagatesSafetyDetails()
         {
