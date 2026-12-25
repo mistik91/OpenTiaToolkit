@@ -10,12 +10,13 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
 </p>
 
-OpenTiaToolkit gives engineers and coding agents the same tools through CLI and MCP. Inspect a TIA project, preview a change, apply it after review, and read back what TIA saved. The [command catalog](docs/generated/command-catalog.json) describes the current source.
+OpenTiaToolkit connects to Siemens TIA Portal through TIA Portal Openness. Use the Windows command line (CLI) to build internal tools for repeatable tasks, or connect a coding agent that supports local Model Context Protocol (MCP) servers over stdio. Both use the same engineering commands.
 
-- **Inspect a project.** Discover TIA instances, PLC blocks, HMI screens, tags, and hardware.
-- **Change PLC code.** Plan source or block changes, inspect their impact, compile, and verify the resulting objects.
-- **Edit Unified HMI.** Patch screens in place, verify tag imports, and capture the Next Gen editor.
-- **Configure hardware.** Compare TIA projects with AutomationML exports, review proposed additions, and apply them to supported configurations.
+**[Browse the command index by task](docs/COMMAND_INDEX.md)** · 24 areas across [PLC hardware and programming](docs/COMMAND_INDEX.md#plc-hardware-and-programming), [WinCC Unified](docs/COMMAND_INDEX.md#wincc-unified-engineering) and [projects and team workflows](docs/COMMAND_INDEX.md#tia-projects-and-team-workflows).
+
+- **Check an I/O list.** Compare PLC tag addresses with configured hardware ranges and review unmatched tags. [Hardware audit](docs/HARDWARE_AUTOMATION.md)
+- **Change a PLC block.** Export a block, review a LAD or SCL change, trace affected objects and compile. [PLC code transactions](docs/CLI_USAGE.md#persistent-multi-block-plc-code-transactions)
+- **Build a Unified overview.** Create a screen, bind its indicators to existing tags and read the screen back to verify each binding. [Screen example](docs/COMMAND_INDEX.md#check-a-unified-screen)
 
 <p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.13">Download preview.13</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
 
@@ -110,13 +111,15 @@ Blueprints orchestrate reviewed steps sequentially. Earlier successful steps rem
 
 ## What you can automate
 
-This table describes the exposed command surface. Independent preview.8 acceptance covers a smaller set of targets and operations; consult the [qualification matrix](docs/PREVIEW8_ACCEPTANCE.md). Features outside that matrix require validation on your disposable fixture before use.
+Use the [command index](docs/COMMAND_INDEX.md) to find a task or [download the searchable preview.13 index](docs/assets/command-index-preview.13.html) for offline use. On GitHub, choose **Download raw file** and open the saved HTML in a browser.
+
+Independent preview.8 acceptance covers a smaller set of targets and operations. Consult the [qualification matrix](docs/PREVIEW8_ACCEPTANCE.md) and validate other workflows on a disposable project before use.
 
 | Area | Workflows |
 |---|---|
 | Projects | Discover and connect to TIA, open/create/retrieve/archive projects, inspect project trees |
-| PLC | Blocks, native SCL and S7DCL authoring, tags, cross-references, compilation, persistent code transactions, guarded PLCSIM Advanced probes |
-| WinCC Unified | Screen JSON read/diff/patch, Next Gen editor PNG capture, verified tag tables and WinCCML exchange, discrete alarms, trends and logging, texts and faceplate inspection |
+| PLC | Block and type import/export, LAD via SIMATIC SD (S7DCL), native SCL, tags, cross-references, compilation, persistent code transactions, guarded PLCSIM Advanced probes |
+| WinCC Unified | Screen creation, JSON edits, Next Gen editor PNG capture, tag bindings and WinCCML exchange, discrete alarms, trends and data logging, recipes, texts and faceplates |
 | Hardware | Catalog discovery, modules, PROFINET identity and wiring, IO addresses, Startdrive telegrams, GSD/GSDML parameters, AutomationML comparison and supported additions |
 | VCI and libraries | Workspace mappings and synchronization, [V21.1 object package workflows](docs/VCI_OBJECT_WORKFLOW.md), library inspection and master copies, project-language import/export |
 | Collaboration | Identity-bound Multiuser inspection and local-session workflows; check-in is handed to the owning TIA UI |
@@ -190,6 +193,7 @@ For standalone WinCCML screen exchange, follow the [native V21.1 build and setup
 
 | Getting started | Engineering and reference |
 |---|---|
+| [Command index by task](docs/COMMAND_INDEX.md) | [CLI parameters](docs/generated/COMMAND_REFERENCE.md) · [MCP tools](docs/generated/MCP_TOOL_REFERENCE.md) |
 | [Setup](docs/SETUP.md) | [PLC/CLI workflows](docs/CLI_USAGE.md) |
 | [Agent plugins](docs/INSTALL_AGENT_PLUGINS.md) | [Hardware automation](docs/HARDWARE_AUTOMATION.md) |
 | [MCP client configs](docs/mcp-client-configs/README.md) | [Blueprints](docs/BLUEPRINTS.md) |
