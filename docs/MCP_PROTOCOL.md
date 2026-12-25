@@ -18,6 +18,8 @@ OpenTiaToolkit does not add a REST or HTTP endpoint. Stdout is reserved for prot
 
 ## Advertised Capabilities
 
+The [command index by task](COMMAND_INDEX.md) groups the shared engineering commands by workflow and lists the three [MCP session tools](generated/MCP_TOOL_REFERENCE.md#infrastructure-tools) separately. For client setup, see the [configuration examples](mcp-client-configs/README.md).
+
 The server advertises MCP tools. The runtime command catalog is projected to MCP without a manually maintained expected total, then the three infrastructure tools `operation-status`, `cancel-operation`, and `reset-session` are added. Startup validation rejects duplicate, non-kebab-case, or infrastructure-colliding runtime names. `tools/list` is deterministic and preserves parameter names, required fields, JSON types, array item types, defaults, and `additionalProperties: false`.
 
 Prompts, resources, sampling, elicitation, Tasks, Apps, and HTTP transports are not advertised or implemented. Tasks and Apps were evaluated as optional extensions: neither is required for the current local, serialized command surface, and advertising them without a real lifecycle or UI contract would be misleading.

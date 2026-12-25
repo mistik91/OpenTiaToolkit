@@ -1,6 +1,6 @@
 # OpenTiaToolkit CLI Usage Guide
 
-Complete guide for using the OpenTiaToolkit CLI application.
+Start with the [command index by task](COMMAND_INDEX.md) to find a workflow. Use the [generated CLI reference](generated/COMMAND_REFERENCE.md) for exact arguments and defaults.
 
 ## Table of Contents
 
