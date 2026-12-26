@@ -5,6 +5,18 @@ All notable changes to OpenTiaToolkit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-preview.14] - 2026-12-26 (unsigned preview)
+
+### Security
+
+- Updated YamlDotNet from 16.3.0 to 18.1.2 in both installer worker profiles and the Claude Desktop MCPB to address [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
+
+### Added
+
+- A [command index](docs/COMMAND_INDEX.md) covering 24 engineering areas, a searchable offline copy and examples for checking HMI bindings and validating blueprints.
+
+See the [preview.14 release](https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.14) and [release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md).
+
 ## [1.0.0-preview.13] - 2026-12-14 (unsigned preview)
 
 ### Changed

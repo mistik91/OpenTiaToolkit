@@ -18,17 +18,17 @@ OpenTiaToolkit connects to Siemens TIA Portal through TIA Portal Openness. Use t
 - **Change a PLC block.** Export a block, review a LAD or SCL change, trace affected objects and compile. [PLC code transactions](docs/CLI_USAGE.md#persistent-multi-block-plc-code-transactions)
 - **Build a Unified overview.** Create a screen, bind its indicators to existing tags and read the screen back to verify each binding. [Screen example](docs/COMMAND_INDEX.md#check-a-unified-screen)
 
-<p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.13">Download preview.13</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
+<p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.14">Download preview.14</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
 
-## What's new in preview.13
+## What's new in preview.14
 
-Unified HMI screen JSON Apply runs one preflight by default. A separate dry-run is available for review. If you explicitly request a bypass, Apply can skip its preflight with a fresh matching `base-hash` and the same target and filters. Targeted backups are enabled by default. [Screen JSON commands](docs/CLI_USAGE.md#apply-hmi-screen-json-edit)
+**Upgrade for the YAML security fix.** The Windows installer and Claude Desktop MCPB include YamlDotNet 18.1.2, which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). Update the package that supplies your worker. The portable agent plugin uses the installed toolkit.
 
-When you know a Unified tag or member's engineering path, look it up with `--root-path` and `--max-depth=0`. The bundled HMI skill uses this exact read before widening a search. [Tag lookup](docs/CLI_USAGE.md#list-hmi-tags) · [Release notes](docs/RELEASE_NOTES_1.0.0-preview.13.md)
+The [command index](docs/COMMAND_INDEX.md) groups all 211 shared commands and three MCP session tools by task. It includes a WinCC Unified binding check and a PowerShell example for validating blueprints. [Release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md)
 
 ## TIA Portal V21.1 support
 
-The **unsigned 1.0.0-preview.13** Windows installer includes the V21 compatibility worker and the native V21.1 worker. Run `doctor` to check which worker the selected Portal uses. The Claude Desktop MCPB bundles only the compatibility worker. [Preview.13 release notes](docs/RELEASE_NOTES_1.0.0-preview.13.md) · [Build from source](#build-from-source)
+The **unsigned 1.0.0-preview.14** Windows installer includes the V21 compatibility worker and the native V21.1 worker. Run `doctor` to check which worker the selected Portal uses. The Claude Desktop MCPB bundles only the compatibility worker. [Preview.14 release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md) · [Build from source](#build-from-source)
 
 - **Edit Unified screens in version control.** Export, connect and synchronize Siemens WinCCML packages, including the screen YAML and its text, font and JavaScript files. Preview and verify changes in TIA, or refresh a mapped package from the project. [WinCCML editing guide](skills/hmi-unified-agent-editing/references/winccml-screens.md)
 - **Transfer a standalone Unified screen.** Use the native V21.1 worker to export a portable WinCCML package or create a new screen from it. [Standalone screen exchange](docs/WINCCML_SCREEN_EXCHANGE.md)
@@ -50,7 +50,7 @@ The **unsigned 1.0.0-preview.13** Windows installer includes the V21 compatibili
 
 ### Install a preview
 
-Download the [preview.13 Windows installer](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.13/OpenTiaToolkit-1.0.0-preview.13-Setup.exe) and [INSTALLER-SHA256SUMS.txt](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.13/INSTALLER-SHA256SUMS.txt) into the same folder. This preview is [unsigned](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.13/UNSIGNED-NOTICE.txt). Windows may show an unknown-publisher warning. [Validation record](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.13/VALIDATION_PREVIEW13.md) · [All releases](https://github.com/mistik91/OpenTiaToolkit/releases)
+Download the [preview.14 Windows installer](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/OpenTiaToolkit-1.0.0-preview.14-Setup.exe) and [INSTALLER-SHA256SUMS.txt](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/INSTALLER-SHA256SUMS.txt) into the same folder. This preview is [unsigned](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/UNSIGNED-NOTICE.txt). Windows may show an unknown-publisher warning. [Validation record](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/VALIDATION_PREVIEW14.md) · [All releases](https://github.com/mistik91/OpenTiaToolkit/releases)
 
 Verify the installer before running it:
 
@@ -111,7 +111,7 @@ Blueprints orchestrate reviewed steps sequentially. Earlier successful steps rem
 
 ## What you can automate
 
-Use the [command index](docs/COMMAND_INDEX.md) to find a task or [download the searchable preview.13 index](docs/assets/command-index-preview.13.html) for offline use. On GitHub, choose **Download raw file** and open the saved HTML in a browser.
+Use the [command index](docs/COMMAND_INDEX.md) to find a task or [download the searchable preview.14 index](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/command-index-preview.14.html) for offline use. Open the saved HTML in a browser.
 
 Independent preview.8 acceptance covers a smaller set of targets and operations. Consult the [qualification matrix](docs/PREVIEW8_ACCEPTANCE.md) and validate other workflows on a disposable project before use.
 
@@ -197,7 +197,7 @@ For standalone WinCCML screen exchange, follow the [native V21.1 build and setup
 | [Setup](docs/SETUP.md) | [PLC/CLI workflows](docs/CLI_USAGE.md) |
 | [Agent plugins](docs/INSTALL_AGENT_PLUGINS.md) | [Hardware automation](docs/HARDWARE_AUTOMATION.md) |
 | [MCP client configs](docs/mcp-client-configs/README.md) | [Blueprints](docs/BLUEPRINTS.md) |
-| [Preview.13 release notes](docs/RELEASE_NOTES_1.0.0-preview.13.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
+| [Preview.14 release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
 | [Release history](CHANGELOG.md) | [AutomationML configuration](docs/AUTOMATIONML.md) |
 | [Report a bug](https://github.com/mistik91/OpenTiaToolkit/issues/new/choose) | [Supply chain](docs/SUPPLY_CHAIN.md) |
 

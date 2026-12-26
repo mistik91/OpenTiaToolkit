@@ -4,7 +4,7 @@ Use this checklist before publishing a public preview or stable release. Stable 
 
 ## Release Positioning
 
-- Confirm support against the exact release candidate. Preview.13 includes V21 and native V21.1 worker profiles in the Windows installer. The Claude Desktop MCPB includes the V21 compatibility worker.
+- Confirm support against the exact release candidate. Preview.14 includes V21 and native V21.1 worker profiles in the Windows installer. The Claude Desktop MCPB includes the V21 compatibility worker.
 - Keep the README status section aligned with the exact public release version and signing state.
 - For preview.8, use the [qualification matrix](PREVIEW8_ACCEPTANCE.md) and release `VALIDATION_PREVIEW8.md`; the planned scoped acceptance gates are complete. Review their explicit limits without claiming exhaustive feature qualification.
 - For preview.9, use the [release notes](RELEASE_NOTES_1.0.0-preview.9.md) and release `VALIDATION_PREVIEW9.md` for the new binary identity and applicable packaged/live retests. Preview.8 independent acceptance remains historical evidence for its original artifacts.
@@ -12,6 +12,7 @@ Use this checklist before publishing a public preview or stable release. Stable 
 - For preview.11, use the [release notes](RELEASE_NOTES_1.0.0-preview.11.md) and its published `VALIDATION_PREVIEW11.md` as historical staged-payload evidence.
 - For preview.12, align the [release notes](RELEASE_NOTES_1.0.0-preview.12.md), changelog, manifests and `VALIDATION_PREVIEW12.md`. Record the exact source commit, worker profiles, live checks and untested installation scenarios.
 - For preview.13, align the [release notes](RELEASE_NOTES_1.0.0-preview.13.md), changelog, manifests, and `VALIDATION_PREVIEW13.md` with the exact packaged workers and skills.
+- For preview.14, check the [release notes](RELEASE_NOTES_1.0.0-preview.14.md) and `VALIDATION_PREVIEW14.md`. Verify YamlDotNet 18.1.2 in both installer workers, the MCPB and the SPDX inventory. Compare the offline command index with the release catalog.
 - Preserve the accepted installer, worker, source archive and plugin bundle bytes. Documentation follow-up commits do not retarget the accepted binary source. A rebuilt/repacked candidate needs new checksums and applicable acceptance.
 - Do not imply forward compatibility; each future TIA major version requires its own worker and validation profile.
 - Clearly state that users should start mutation workflows on disposable project copies and keep backups.
