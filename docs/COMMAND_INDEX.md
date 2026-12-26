@@ -4,7 +4,7 @@ Choose a task, then expand its row. Open a command to see its parameters and def
 
 [PLC hardware and programming](#plc-hardware-and-programming) · [WinCC Unified](#wincc-unified-engineering) · [Projects and team workflows](#tia-projects-and-team-workflows) · [Examples](#examples)
 
-**Search offline.** Open the [preview.13 HTML index](assets/command-index-preview.13.html) on GitHub, choose **Download raw file** and open the saved file in a browser. Try `LAD`, `trend logging` or `audit-hardware-tag-mappings`. You can search and see required arguments offline. Links to the full reference need an internet connection.
+**Search offline.** Download the [preview.14 HTML index](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/command-index-preview.14.html) and open it in a browser. The installer also includes [a local copy](assets/command-index-preview.14.html). Try `LAD`, `trend logging` or `audit-hardware-tag-mappings`. You can search and see required arguments offline. Links to the full reference need an internet connection.
 
 **Before changing a project**, check the [Portal version and installed components](TIA_PORTAL_VERSION_SUPPORT.md) and confirm the target. Start with a project copy, preview changes where supported and read back the result. Each group lists related commands. Run only the ones your task requires.
 
