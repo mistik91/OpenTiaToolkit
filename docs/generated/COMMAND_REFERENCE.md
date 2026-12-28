@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **213**
+Commands: **214**
 
 ## Devices
 
@@ -204,6 +204,17 @@ Gets nested hardware devices and device items with reusable hardware target path
 |---|---|---:|---|---|
 | `device-name` | String | no |  | Optional device name filter |
 | `output-path` | Path | no |  | Optional JSON file or folder path for the hardware tree |
+
+### import-hardware-declaration
+
+Previews a hardware declaration against an empty native V21.1 project without importing or saving
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `expected-project-path` | String | yes |  | Absolute path of the open standalone project file |
+| `source-path` | Path | yes |  | Absolute path of the .yml or .hwl.yml file |
+| `dry-run` | Boolean | no | True | Preview only. Applying is unavailable |
+| `confirm` | Boolean | no | False | Reserved. Confirmation cannot enable apply |
 
 ### inspect-automationml
 

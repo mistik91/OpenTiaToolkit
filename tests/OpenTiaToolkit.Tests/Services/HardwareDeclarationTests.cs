@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Core.Services;
 using System;
 using System.IO;
@@ -314,6 +315,126 @@ public sealed class HardwareDeclarationTests
                     Assert.IsFalse(output);
                     if (path == blocked) throw new UnauthorizedAccessException();
                 }));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("false", @"C:\Line\Line.ap21_1", @"C:\Export\Hardware.yml")]
+    [DataRow("invalid", @"C:\Line\Line.ap21_1", @"C:\Export\Hardware.yml")]
+    [DataRow("true", @"C:Line.ap21_1", @"C:\Export\Hardware.yml")]
+    [DataRow("true", @"\Line\Line.ap21_1", @"C:\Export\Hardware.yml")]
+    [DataRow("true", @"C:\Line\Line.ap21_1", "Hardware.yml")]
+    public void PreviewRejectsApplyAndAmbiguousPathsBeforeSourceAccess(string dryRun, string project, string source)
+    {
+        var args = new CommandArgs(new()
+        {
+            ["expected-project-path"] = project,
+            ["source-path"] = source,
+            ["dry-run"] = dryRun,
+            ["confirm"] = true
+        })
+        { RequireResolvedFileAccess = (_, _) => Assert.Fail("Unexpected file access.") };
+        var result = HardwareDeclarationImport.ReadPreviewSource(args);
+        Assert.IsFalse(result.Success);
+        Assert.IsTrue(result.IsValidationFailure);
+        var report = (JsonElement)result.Data!;
+        Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+        Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+    }
+
+    [TestMethod]
+    public void PreviewRejectsBrokenLockAsLocalValidationAndPreservesDiagnostics()
+    {
+        WithPackage(dir =>
+        {
+            File.WriteAllText(Path.Combine(dir.FullName, Lock), "{bad");
+            var args = new CommandArgs(new()
+            {
+                ["expected-project-path"] = @"C:\Line\Line.ap21_1",
+                ["source-path"] = Path.Combine(dir.FullName, Yaml)
+            });
+            var result = HardwareDeclarationImport.ReadPreviewSource(args);
+            Assert.IsFalse(result.Success);
+            Assert.IsTrue(result.IsValidationFailure);
+            var report = (JsonElement)result.Data!;
+            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+            Assert.AreEqual(result.Message, report.GetProperty("source").GetProperty("diagnostics")[0].GetString());
+            Assert.AreEqual(result.Message, report.GetProperty("blockers")[0].GetString());
+        });
+    }
+
+    [TestMethod]
+    public void ImportPreviewRequiresTheExactProjectFile()
+    {
+        const string path = @"C:\Line\Line.ap21_1";
+        Assert.IsTrue(HardwareDeclarationImport.MatchesProject(@"c:\line\Line.ap21_1", path));
+        Assert.IsFalse(HardwareDeclarationImport.MatchesProject(@"D:\Line\Line.ap21_1", path));
+        Assert.IsFalse(HardwareDeclarationImport.MatchesProject("Line.ap21_1", path));
+        Assert.IsFalse(HardwareDeclarationImport.MatchesProject(@"C:\Line", path));
+    }
+
+    [DataTestMethod]
+    [DataRow("device")]
+    [DataRow("proxy")]
+    [DataRow("subnet")]
+    [DataRow("modified")]
+    [DataRow("partial")]
+    [DataRow("stale")]
+    public void BlockedPreviewNeverIssuesFingerprint(string condition)
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            var inventory = condition == "partial" ? new[] { "My PLC", "Drive" } : new[] { "My PLC" };
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", inventory, "Success", Array.Empty<string>, null, default).Success);
+            if (condition == "stale") File.AppendAllText(Path.Combine(output.FullName, Yaml), "\n");
+            string[] If(string key) => condition == key ? new[] { key } : Array.Empty<string>();
+            var result = HardwareDeclarationImport.Preview(Inspect(output), "target", "session", condition == "modified",
+                If("device"), If("proxy"), If("subnet"));
+            Assert.IsFalse(result.Success);
+            Assert.IsTrue(result.IsValidationFailure);
+            var report = (JsonElement)result.Data!;
+            Assert.IsTrue(report.GetProperty("blockers").GetArrayLength() > 0);
+            Assert.IsFalse(report.TryGetProperty("previewHash", out var hash) && hash.ValueKind == JsonValueKind.String);
+            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+        });
+    }
+
+    [TestMethod]
+    public void PreviewTracksSessionTargetAndAllThreeSourceFiles()
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", new[] { "My PLC" }, "Success", Array.Empty<string>, null, default).Success);
+            string Hash(string session = "one", string target = "line")
+            {
+                var result = HardwareDeclarationImport.Preview(Inspect(output), target, session, false,
+                    Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>());
+                Assert.IsTrue(result.Success, result.Message);
+                var report = (JsonElement)result.Data!;
+                Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
+                return report.GetProperty("previewHash").GetString()!;
+            }
+            var initial = Hash();
+            Assert.AreEqual(initial, Hash());
+            Assert.AreNotEqual(initial, Hash("two"));
+            Assert.AreNotEqual(initial, Hash(target: "other"));
+            var manifest = Path.Combine(output.FullName, Manifest);
+            File.AppendAllText(manifest, "\n");
+            Assert.AreNotEqual(initial, Hash());
+            File.Delete(manifest);
+            var legacy = Hash();
+            Assert.AreNotEqual(initial, legacy);
+            File.AppendAllText(Path.Combine(output.FullName, Lock), "\n");
+            Assert.AreNotEqual(legacy, Hash());
+            var editedLock = Hash();
+            File.Delete(Path.Combine(output.FullName, Lock));
+            var handwritten = Hash();
+            Assert.AreNotEqual(editedLock, handwritten);
+            File.AppendAllText(Path.Combine(output.FullName, Yaml), "\n");
+            Assert.AreNotEqual(handwritten, Hash());
         });
     }
 

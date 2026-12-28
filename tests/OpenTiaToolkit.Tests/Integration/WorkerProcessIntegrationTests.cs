@@ -129,6 +129,7 @@ namespace OpenTiaToolkit.Tests.Integration
         [DataRow("export-plc-alarm-text-list", "plcAlarmTextDocuments", false, "output-path")]
         [DataRow("import-plc-alarm-text-list", "plcAlarmTextDocuments", true, "input-path")]
         [DataRow("export-hardware-declaration", "hardwareDeclarationExport", false, "output-path")]
+        [DataRow("import-hardware-declaration", "hardwareDeclarationImport", true, "source-path")]
         [DataRow("export-library-texts", "libraryTextExchange", false, "output-path")]
         [DataRow("import-library-texts", "libraryTextExchange", true, "input-path")]
         public async Task Worker_V21DocumentCommandsAdvertiseResolvedPathsAndRequireTheNativeApi(
@@ -292,6 +293,7 @@ namespace OpenTiaToolkit.Tests.Integration
                     File.WriteAllText(companion, "{bad");
                     var invalid = await worker.ExecuteAsync(Inspect(), CancellationToken.None);
                     Assert.IsFalse(invalid.Success);
+                    Assert.AreEqual(ErrorCode.ValidationFailed, invalid.Error!.Code, invalid.Message);
                     Assert.IsFalse(invalid.Data!.Value.GetProperty("valid").GetBoolean());
                     File.Delete(companion);
                 }

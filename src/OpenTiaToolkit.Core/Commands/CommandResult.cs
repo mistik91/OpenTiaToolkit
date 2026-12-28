@@ -37,6 +37,16 @@ namespace OpenTiaToolkit.Core.Commands
         [JsonIgnore]
         public Exception? FailureException { get; private set; }
 
+        // Let the worker distinguish local validation from native errors without parsing user-provided text.
+        internal bool IsValidationFailure { get; private set; }
+
+        internal static CommandResult CreateValidationFailure(string message, object data)
+        {
+            var result = CreateFailure(message, data);
+            result.IsValidationFailure = true;
+            return result;
+        }
+
         /// <summary>
         /// Creates a successful command result.
         /// </summary>

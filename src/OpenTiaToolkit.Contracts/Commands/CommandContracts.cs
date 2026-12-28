@@ -74,6 +74,7 @@ public sealed class CommandFilePolicy
         string.Equals(command, "export-plc-alarm-text-list", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "import-plc-alarm-text-list", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "export-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "inspect-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "export-library-texts", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "import-library-texts", StringComparison.OrdinalIgnoreCase) ||

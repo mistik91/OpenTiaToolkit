@@ -57,8 +57,7 @@ internal sealed class HardwareDeclarationExport
                 return CommandResult.CreateFailure("Choose an output directory outside the open project.");
 
             // Read all three collections directly. A failed traversal must never silently omit a proxy.
-            var devices = project.Devices.Concat(project.UngroupedDevicesGroup.Devices)
-                .Concat(project.DeviceGroups.SelectMany(GroupDevices)).ToArray();
+            var devices = AllDevices(project);
             var proxies = devices.Where(d => IsDeviceProxy(d.TypeIdentifier))
                 .Select(d => d.Name).ToArray();
             if (proxies.Length != 0)
@@ -90,6 +89,10 @@ internal sealed class HardwareDeclarationExport
             return CommandResult.CreateFailure(EngineeringFailure.Describe(failure), failure);
         }
     }
+
+    internal static Device[] AllDevices(Project project) =>
+        project.Devices.Concat(project.UngroupedDevicesGroup.Devices)
+            .Concat(project.DeviceGroups.SelectMany(GroupDevices)).ToArray();
 
     private static IEnumerable<Device> GroupDevices(DeviceUserGroup group) =>
         group.Devices.Concat(group.Groups.SelectMany(GroupDevices));
