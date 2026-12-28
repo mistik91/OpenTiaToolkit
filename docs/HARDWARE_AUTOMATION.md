@@ -24,6 +24,23 @@ The inspector reads only the selected declaration and its optional same-base com
 - `provenance.status=matched` means the export manifest matches the YAML and lock hashes and inventory. This detects drift but does not authenticate the author. Check `provenance.deviceCoverage` and `skippedDevices`. With a missing or stale manifest, coverage is unknown. A matching lock alone cannot establish completeness.
 - `nativeValidationPerformed=false` always applies. Catalog support, license checks, actual IO assignment and compilation require separate verification. The handwritten example demonstrates structure only. Native testing found missing controller credential settings during compilation.
 
+## Hardware declaration import preview
+
+Available in source after preview.14. First inspect the declaration offline. The PowerShell example above pins its shell to the V21 compatibility worker, which lists the preview command but returns `available=false`. Start a separate native V21.1 session and verify the worker with `doctor`. The `capabilities` response should show `data.hardwareDeclarationImport.available=true`, `previewOnly=true` and `applyAvailable=false`.
+
+Select a clean, empty standalone disposable project. Use `get-project-info` to confirm its identity and copy `data.Path`. In the same connected CLI or MCP session, supply absolute paths for both files.
+
+```text
+import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=true
+```
+
+The command defaults to `dry-run=true`. Even with confirmation, `dry-run=false` fails. The worker inspects the source offline, then checks the selected project under exclusive access. It never calls the Siemens importer, stages files, compiles or saves. A successful preview does not verify licenses, catalog compatibility, safety, protection or native importability.
+
+- On success, check `data.dryRun=true` and `data.nativeImportPerformed=false`. Review `target`, `source.provenance`, `source.safety` and `source.diagnostics` in the same response.
+- Local preview validation failures return `ValidationFailed`. Read `data.blockers` when present. Source errors can stop the preview before the target check. Devices in any group, device proxies, subnets, unsaved changes, partial exports and stale manifests block the preview. Keep the original package intact. Never remove hardware or companions to bypass a blocker.
+- A declaration without a manifest can be previewed, including handwritten YAML. Report unknown coverage explicitly. Treat safety and protection settings as requiring separate engineering review.
+- `previewHash` identifies the inspected file bytes, companion presence, target inventory, project session and default import mode. It is a review fingerprint only. Reopening the project requires a fresh preview. No apply token is issued.
+
 ## Hardware declaration export
 
 Available in source after preview.14. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
@@ -50,6 +67,7 @@ Read the result before using the package.
 | Tool | Purpose |
 |------|---------|
 | `inspect-hardware-declaration` | Checks local YAML, lock references and export coverage without opening Portal. |
+| `import-hardware-declaration` | Previews a declaration against an empty standalone native V21.1 project. Apply is unavailable. |
 | `export-hardware-declaration` | Exports standalone project hardware with the native V21.1 worker and reports device coverage. |
 | `find-hardware-catalog-items` | Searches the installed TIA hardware catalog and returns usable type identifiers. |
 | `get-hardware-tree` | Lists devices and nested device items with stable path-based targets. |

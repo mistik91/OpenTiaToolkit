@@ -88,6 +88,7 @@ namespace OpenTiaToolkit.Core
             services.AddSingleton<HmiMasterCopies>();
             services.AddSingleton<PlcAlarmTextExchange>();
             services.AddSingleton<HardwareDeclarationExport>();
+            services.AddSingleton<HardwareDeclarationImport>();
             services.AddSingleton<LibraryTextExchange>();
             services.AddSingleton<EngineeringValidationService>();
             services.AddSingleton<HmiService>(serviceProvider =>

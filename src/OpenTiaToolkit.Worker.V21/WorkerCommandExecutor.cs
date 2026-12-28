@@ -85,7 +85,8 @@ internal sealed class WorkerCommandExecutor
                 Error = result.Success ? null : new ErrorDetail
                 {
                     Code = result.FailureException is FilePolicyDeniedException ? ErrorCode.PolicyDenied :
-                        result.FailureException is EngineeringSessionUnavailableException ? ErrorCode.NotConnected : ClassifyError(result.Message),
+                        result.FailureException is EngineeringSessionUnavailableException ? ErrorCode.NotConnected :
+                        result.IsValidationFailure ? ErrorCode.ValidationFailed : ClassifyError(result.Message),
                     Message = result.Error ?? result.Message,
                     Metadata = FailureMetadata(result)
                 },

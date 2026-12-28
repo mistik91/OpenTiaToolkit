@@ -174,6 +174,7 @@ internal sealed class CapabilitiesCommand : WorkerDiagnosticCommand
             hmiMasterCopies = HmiMasterCopies.NativeCapability(),
             plcAlarmTextDocuments = PlcAlarmTextExchange.NativeCapability(),
             hardwareDeclarationExport = HardwareDeclarationExport.NativeCapability(),
+            hardwareDeclarationImport = HardwareDeclarationImport.NativeCapability(),
             libraryTextExchange = LibraryTextExchange.NativeCapability(),
             winccmlScreenExchange = new
             {

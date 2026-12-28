@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including offline hardware declaration inspection, native V21.1 hardware declaration YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including offline hardware declaration inspection, native V21.1 hardware declaration import preview and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -14,6 +14,12 @@ Device-specific catalog IDs and GSD parameter byte meanings belong in project in
 ## Hardware declaration inspection
 
 For a local declaration, check that the installed worker lists `inspect-hardware-declaration`. If unavailable, report the version gap. Otherwise call `inspect-hardware-declaration` with the absolute path to the `.yml` or `.hwl.yml` file as `source-path`. No connection is needed. Keep same-base companions beside it. Stop on malformed or mismatched locks. Never pass a malformed lock to Siemens. Review diagnostics, safety and protection flags, controller ownership and unassigned addresses. Flag repeated GSDML slots for catalog review. Never remove entries to suppress a warning. Report partial or unknown source coverage explicitly. Offline validity cannot establish importability, safety or compile readiness.
+
+## Hardware declaration import preview
+
+Inspect offline first. Use `doctor` to verify the native V21.1 worker. Check that `capabilities` returns `data.hardwareDeclarationImport.available=true`. The compatibility worker also lists the command. Confirm the intended standalone disposable project with `get-project-info`. Pass its `data.Path` as `expected-project-path`, the absolute YAML file as `source-path` and `dry-run=true` to `import-hardware-declaration`.
+
+The preview checks for devices, proxies, subnets and unsaved changes. Report `data.target` and `data.blockers` when available. Stop on conflicts. Never clear hardware, discard edits or remove companions to force a preview. Report partial or unknown coverage from `data.source.provenance`, diagnostics and safety or protection flags. A successful preview has `nativeImportPerformed=false`. Its `previewHash` is session-specific. Apply is unavailable even with confirmation. Do not claim a native import or a successful compile.
 
 ## Hardware declaration export
 

@@ -20,6 +20,22 @@ internal sealed class HardwareDeclarationInspection
     private readonly List<(string Device, string Path, string Direction, int Address)> _io = new();
     private int _modules, _submodules;
 
+    internal static CommandResult Read(CommandArgs args)
+    {
+        try
+        {
+            return new HardwareDeclarationInspection().Inspect(args.GetString("source-path"), args.RequireResolvedFileAccess);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
+            ArgumentException or FormatException or System.Text.Json.JsonException or YamlDotNet.Core.YamlException)
+        {
+            string reason = ex is InvalidDataException or IOException or UnauthorizedAccessException ? ex.Message :
+                "Invalid hardware declaration YAML or companion JSON. Check syntax, duplicate keys and field types.";
+            return CommandResult.CreateValidationFailure(reason,
+                new { valid = false, nativeValidationPerformed = false, diagnostics = new[] { reason } });
+        }
+    }
+
     internal CommandResult Inspect(string path, Action<string, bool>? check)
     {
         var file = TextExchangeFiles.Input(path, ".yml", check);
@@ -107,6 +123,7 @@ internal sealed class HardwareDeclarationInspection
             valid = true,
             nativeValidationPerformed = false,
             sourceSha256 = yamlHash,
+            manifestSha256 = metadata == null ? null : PlcWorkflowPrimitives.Hash(metadata),
             lockFile = new { present = companion != null, sha256 = lockHash, entries = doc.Names.Count },
             provenance,
             inventory = new

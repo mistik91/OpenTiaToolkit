@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 213,
+  "commandCount": 214,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -5263,6 +5263,43 @@
           "required": false,
           "defaultValue": false,
           "description": "Explicitly authorizes this state-changing command after review of its target and impact."
+        }
+      ]
+    },
+    {
+      "name": "import-hardware-declaration",
+      "description": "Previews a hardware declaration against an empty native V21.1 project without importing or saving",
+      "category": "Hardware",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "expected-project-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Absolute path of the open standalone project file"
+        },
+        {
+          "name": "source-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Absolute path of the .yml or .hwl.yml file"
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Preview only. Applying is unavailable"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Reserved. Confirmation cannot enable apply"
         }
       ]
     },
