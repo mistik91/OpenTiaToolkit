@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 211,
+  "commandCount": 212,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -3091,6 +3091,29 @@
           "required": false,
           "defaultValue": null,
           "description": "Optional regex filter for block names (e.g., \u0022Motor_.*\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "export-hardware-declaration",
+      "description": "Exports native V21.1 hardware declaration YAML, lock file and log with device coverage",
+      "category": "Hardware",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "expected-project-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact path of the open standalone project"
+        },
+        {
+          "name": "output-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "New directory under an existing parent outside the project"
         }
       ]
     },

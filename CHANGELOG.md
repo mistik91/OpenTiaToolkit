@@ -5,6 +5,12 @@ All notable changes to OpenTiaToolkit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- [Hardware declaration export](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) for standalone projects with the native V21.1 worker. CLI and MCP report device coverage, list skipped devices and block known device proxies before export.
+
 ## [1.0.0-preview.14] - 2026-12-26 (unsigned preview)
 
 ### Security

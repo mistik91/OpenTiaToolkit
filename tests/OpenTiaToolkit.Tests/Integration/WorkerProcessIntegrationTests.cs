@@ -128,9 +128,10 @@ namespace OpenTiaToolkit.Tests.Integration
         [DataTestMethod]
         [DataRow("export-plc-alarm-text-list", "plcAlarmTextDocuments", false, "output-path")]
         [DataRow("import-plc-alarm-text-list", "plcAlarmTextDocuments", true, "input-path")]
+        [DataRow("export-hardware-declaration", "hardwareDeclarationExport", false, "output-path")]
         [DataRow("export-library-texts", "libraryTextExchange", false, "output-path")]
         [DataRow("import-library-texts", "libraryTextExchange", true, "input-path")]
-        public async Task Worker_V21PortableTextsAdvertiseResolvedPathsAndRequireTheNativeApi(
+        public async Task Worker_V21DocumentCommandsAdvertiseResolvedPathsAndRequireTheNativeApi(
             string name, string capability, bool import, string artifactParameter)
         {
             using var transport = await WorkerProcessTransport.StartAsync(

@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including native V21.1 hardware declaration YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -10,6 +10,14 @@ description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automati
 Use this skill for generic TIA hardware operations through OpenTiaToolkit. The safest pattern is discover, build a guarded patch, dry-run transactionally, apply only after a clean dry-run, then verify with focused reads.
 
 Device-specific catalog IDs and GSD parameter byte meanings belong in project instructions or device-specific skills, not in this generic workflow.
+
+## Hardware declaration export
+
+For native Hardware Declaration Data, check that `export-hardware-declaration` is listed and `capabilities` returns `data.hardwareDeclarationExport.available=true`. Use a licensed native V21.1 session. Verify the standalone project with `get-project-info` and pass its exact file as `expected-project-path`. Set `output-path` to a new directory outside the project under an existing allowed parent. No VCI workspace is needed.
+
+If a proxy blocks export, stop and report `deviceProxies`. Never delete or change hardware to force an export. On failure, review `nativeState` and `messages` when present. Do not reuse files from an earlier run.
+
+On success, keep the files at `yamlPath`, `lockPath` and `logPath` together. Report `deviceCoverage`, `exportedDeviceCount` versus `deviceCount` and `skippedDevices` even on Siemens success. Flag partial coverage explicitly and check the log for missing details. Device coverage does not certify a restorable backup.
 
 ## AutomationML reconciliation
 
