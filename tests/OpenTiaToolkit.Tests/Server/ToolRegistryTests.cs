@@ -26,6 +26,7 @@ namespace OpenTiaToolkit.Tests.Server
         [DataRow("export-plc-alarm-text-list")]
         [DataRow("import-plc-alarm-text-list")]
         [DataRow("export-hardware-declaration")]
+        [DataRow("inspect-hardware-declaration")]
         [DataRow("export-library-texts")]
         [DataRow("import-library-texts")]
         [DataRow("apply-blueprint")]

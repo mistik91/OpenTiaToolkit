@@ -18,7 +18,7 @@ public sealed class HardwareDeclarationTests
     {
         WithPackage(dir =>
         {
-            var names = ReadDeviceNames(dir);
+            var names = ReadExport(dir).DeviceNames;
             CollectionAssert.AreEqual(new[] { "My PLC" }, names);
             CollectionAssert.AreEqual(new[] { "Drive" }, Skipped(new[] { "Drive", "My PLC" }, names));
             Assert.AreEqual(0, Skipped(names, names).Length);
@@ -35,7 +35,7 @@ public sealed class HardwareDeclarationTests
         WithPackage(dir =>
         {
             File.WriteAllText(Path.Combine(dir.FullName, Yaml), yaml);
-            Assert.ThrowsException<InvalidDataException>(() => ReadDeviceNames(dir));
+            Assert.ThrowsException<InvalidDataException>(() => ReadExport(dir));
         });
     }
 
@@ -51,7 +51,7 @@ public sealed class HardwareDeclarationTests
                 writer.WriteByte(1);
                 writer.Dispose();
             });
-            CollectionAssert.AreEqual(new[] { "My PLC" }, ReadDeviceNames(dir));
+            CollectionAssert.AreEqual(new[] { "My PLC" }, ReadExport(dir).DeviceNames);
             finish.GetAwaiter().GetResult();
         });
     }
@@ -63,7 +63,7 @@ public sealed class HardwareDeclarationTests
         {
             File.WriteAllText(Path.Combine(dir.FullName, Log), "");
             using var cancellation = new CancellationTokenSource(100);
-            Assert.ThrowsException<OperationCanceledException>(() => ReadDeviceNames(dir, cancellation.Token));
+            Assert.ThrowsException<OperationCanceledException>(() => ReadExport(dir, cancellation.Token));
         });
     }
 
@@ -76,7 +76,7 @@ public sealed class HardwareDeclarationTests
         WithPackage(dir =>
         {
             File.Delete(Path.Combine(dir.FullName, file));
-            Assert.ThrowsException<InvalidDataException>(() => ReadDeviceNames(dir));
+            Assert.ThrowsException<InvalidDataException>(() => ReadExport(dir));
         });
     }
 
@@ -106,7 +106,8 @@ public sealed class HardwareDeclarationTests
             Assert.AreEqual(state, data.GetProperty("nativeState").GetString());
             Assert.AreEqual(1, data.GetProperty("exportedDeviceCount").GetInt32());
             Assert.AreEqual(missingDrive ? 1 : 0, data.GetProperty("skippedDevices").GetArrayLength());
-            CollectionAssert.AreEqual(new[] { "My PLC" }, ReadDeviceNames(destination));
+            var read = Inspect(destination);
+            Assert.AreEqual(coverage, read.GetProperty("provenance").GetProperty("deviceCoverage").GetString());
         });
     }
 
@@ -149,6 +150,176 @@ public sealed class HardwareDeclarationTests
         });
     }
 
+    [TestMethod]
+    public void HandwrittenInputNeedsNoCompanionsAndDoesNotExposeParameters()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.Delete(Path.Combine(dir.FullName, Log));
+            var source = Path.Combine(dir.FullName, Yaml);
+            var text = File.ReadAllText(source) + "  Parameters: {Failsafe_Activated: True, MasterSecretConfiguration: privateValue}\n";
+            File.WriteAllText(source, text);
+            var data = Inspect(dir);
+            Assert.AreEqual("unknown", data.GetProperty("provenance").GetProperty("deviceCoverage").GetString());
+            Assert.IsFalse(data.GetProperty("nativeValidationPerformed").GetBoolean());
+            Assert.IsTrue(data.GetProperty("safety").GetProperty("containsFailsafeParameters").GetBoolean());
+            Assert.IsTrue(data.GetProperty("safety").GetProperty("containsProtectionSettings").GetBoolean());
+            Assert.IsFalse(data.GetRawText().Contains("privateValue"));
+            Assert.AreEqual(text, File.ReadAllText(source));
+            Assert.AreEqual(1, dir.GetFiles().Length);
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(Yaml)]
+    [DataRow(Lock)]
+    public void EditedFileInvalidatesCoverage(string filename)
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", new[] { "My PLC" }, "Success",
+                Array.Empty<string>, null, default).Success);
+            File.AppendAllText(Path.Combine(output.FullName, filename), "\n");
+            var provenance = Inspect(output).GetProperty("provenance");
+            Assert.AreEqual("stale", provenance.GetProperty("status").GetString());
+            Assert.AreEqual("unknown", provenance.GetProperty("deviceCoverage").GetString());
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("{bad")]
+    [DataRow("""{"Version":1,"TiaImExEntries":[]}""")]
+    [DataRow("""{"Version":1,"Version":1,"TiaImExEntries":[]}""")]
+    [DataRow("""{"Version":1,"SchemaFilePath":"external","TiaImExEntries":[]}""")]
+    public void RejectsMalformedOrUnrelatedLock(string json)
+    {
+        WithPackage(dir =>
+        {
+            File.WriteAllText(Path.Combine(dir.FullName, Lock), json);
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(dir));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("Devices: [{Name: PLC, Modules: [{Name: A, Slot: 1, TypeIdentifier: {OrderNumber: X}}, {Name: B, Slot: 1, TypeIdentifier: {OrderNumber: Y}}]}]")]
+    [DataRow("Devices: [{Name: PLC, Modules: [{Name: A, Slot: 1, TypeIdentifier: {OrderNumber: X}, Interfaces: [{Name: X1, Addresses: [{Type: IPv4, Address: 300.1.1.1}]}]}]}]")]
+    [DataRow("Devices: [{Name: PLC, Modules: [{Name: A, Slot: 1, TypeIdentifier: {OrderNumber: X}}]}]\nSimaticSubnets: [{Name: PN, Interfaces: [{Ref: Missing}]}]")]
+    [DataRow("Devices: [&plc {Name: PLC}, *plc]")]
+    public void RejectsStructuralConflicts(string yaml) => AssertInvalidDeclaration(yaml);
+
+    private static void AssertInvalidDeclaration(string yaml)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), yaml);
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(dir));
+        });
+    }
+
+    private const string Network = """
+        Devices:
+        - Name: PLC
+          Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU}, Interfaces: [{Name: X1}], IoConfiguration: {InputAddress: 20}}]
+        - Name: Remote
+          Modules: [{Name: Head, Slot: 0, TypeIdentifier: {OrderNumber: IM}, Interfaces: [{Name: X1}], IoConfiguration: {InputAddress: 20, OutputAddress: 20}}]
+        SimaticSubnets:
+        - Name: PN
+          Interfaces: [{Ref: PLC/CPU/X1}, {Ref: Remote/Head/X1}]
+        IoSystems:
+        - Name: IO
+          ControllerInterfaces: [{Ref: PLC/CPU/X1}]
+          DeviceInterfaces: [{Ref: Remote/Head/X1}]
+        """;
+
+    [TestMethod]
+    public void ComparesStartsByControllerAndDirectionOnlyWhenOwnershipIsKnown()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var source = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(source, Network);
+            var report = Inspect(dir);
+            Assert.AreEqual("PLC", report.GetProperty("inventory").GetProperty("controllers")[0].GetString());
+            var diagnostics = report.GetProperty("diagnostics");
+            Assert.AreEqual(1, diagnostics.GetArrayLength());
+            StringAssert.Contains(diagnostics[0].GetString(), "Repeated InputAddress 20");
+
+            File.AppendAllText(source, "\n- Name: Other\n  DeviceInterfaces: [{Ref: Remote/Head/X1}]\n");
+            var uncertain = Inspect(dir).GetProperty("diagnostics").GetRawText();
+            StringAssert.Contains(uncertain, "without confirmed controller ownership");
+            Assert.IsFalse(uncertain.Contains("Repeated InputAddress"));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("Interfaces: [{Ref: PLC/CPU/X1}, {Ref: Remote/Head/X1}]", "Interfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X1}]")]
+    [DataRow("DeviceInterfaces: [{Ref: Remote/Head/X1}]", "DeviceInterfaces: [{Ref: PLC/CPU/X1}]")]
+    [DataRow("OrderNumber: IM", "OrderNumber: IM, FileName: vendor.xml, GsdId: X, GsdType: M")]
+    [DataRow("OrderNumber: IM", "OrderNumber: IM, Version: [1, 2]")]
+    public void RejectsConflictingInterfacesAndModuleTypes(string original, string replacement) =>
+        AssertInvalidDeclaration(Network.Replace(original, replacement));
+
+    [TestMethod]
+    public void ReportsNestedGsdModuleRepeatedAtStationLevelWithoutDiscardingTheExport()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), """
+                Devices:
+                - Name: Remote
+                  Modules:
+                  - Name: Head
+                    Slot: 0
+                    TypeIdentifier: {FileName: vendor.xml, GsdId: head, GsdType: DAP}
+                    Submodules:
+                    - {Name: Nested, Slot: 2, TypeIdentifier: {FileName: vendor.xml, GsdId: input, GsdType: M}}
+                  - {Name: Input, Slot: 2, TypeIdentifier: {FileName: vendor.xml, GsdId: input, GsdType: M}}
+                """);
+            StringAssert.Contains(Inspect(dir).GetProperty("diagnostics").GetRawText(), "Repeated GSDML module at slot 2");
+        });
+    }
+
+    [TestMethod]
+    public void RejectsContradictoryManifestEvenWhenHashesMatch()
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", new[] { "My PLC", "Drive" }, "Success",
+                Array.Empty<string>, null, default).Success);
+            var manifest = Path.Combine(output.FullName, Manifest);
+            var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifest))!;
+            json["skippedDevices"] = new System.Text.Json.Nodes.JsonArray();
+            File.WriteAllText(manifest, json.ToJsonString());
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(Lock)]
+    [DataRow(Manifest)]
+    public void AppliesFilePolicyToDiscoveredCompanions(string file)
+    {
+        WithPackage(dir =>
+        {
+            var blocked = Path.Combine(dir.FullName, file);
+            Assert.ThrowsException<UnauthorizedAccessException>(() =>
+                new HardwareDeclarationInspection().Inspect(Path.Combine(dir.FullName, Yaml), (path, output) =>
+                {
+                    Assert.IsFalse(output);
+                    if (path == blocked) throw new UnauthorizedAccessException();
+                }));
+        });
+    }
+
+    private static JsonElement Inspect(DirectoryInfo dir) =>
+        (JsonElement)new HardwareDeclarationInspection().Inspect(Path.Combine(dir.FullName, Yaml), null).Data!;
+
     private static DirectoryInfo Destination(DirectoryInfo dir) => new(Path.Combine(dir.Parent!.FullName, "output"));
 
     private static void WithPackage(Action<DirectoryInfo> check)
@@ -157,12 +328,10 @@ public sealed class HardwareDeclarationTests
         var dir = root.CreateSubdirectory("stage");
         try
         {
-            File.WriteAllText(Path.Combine(dir.FullName, Yaml), "Devices:\n- Name: MyPLC\n");
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), "Devices:\n- Name: MyPLC\n  Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU}}]\n");
             File.WriteAllText(Path.Combine(dir.FullName, Log), "INFO");
             File.WriteAllText(Path.Combine(dir.FullName, Lock), """
-                {"TiaImExEntries":[{"Ref":"MyPLC","Parameters":{"Name":"My PLC"}},
-                {"Ref":"MyPLC/Module","Parameters":{"Name":"Module"}},
-                {"Ref":"PN","Parameters":{"Name":"PN/IE"}}]}
+                {"Version":1,"TiaImExEntries":[{"Ref":"MyPLC","Parameters":{"Name":"My PLC"}},{"Ref":"MyPLC/CPU","Parameters":{"Name":"CPU"}}]}
                 """);
             check(dir);
         }

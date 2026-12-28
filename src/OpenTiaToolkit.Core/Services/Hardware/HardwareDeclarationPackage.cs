@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
-using YamlDotNet.RepresentationModel;
+using OpenTiaToolkit.Core.Commands;
 
 namespace OpenTiaToolkit.Core.Services;
 
@@ -13,9 +13,10 @@ internal static class HardwareDeclarationPackage
     internal const string BaseName = "Hardware";
     internal const string Yaml = BaseName + ".yml";
     internal const string Lock = BaseName + ".tia.lock.json";
+    internal const string Manifest = BaseName + ".opentia.json";
     internal const string Log = "log_export_" + BaseName + ".hwd.log";
 
-    internal static string[] ReadDeviceNames(DirectoryInfo stage, CancellationToken token = default)
+    internal static HardwareDeclarationDocument ReadExport(DirectoryInfo stage, CancellationToken token = default)
     {
         var entries = stage.GetFileSystemInfos();
         if (entries.Length != 3 || new[] { Yaml, Lock, Log }.Except(entries.Select(e => e.Name)).Any())
@@ -28,36 +29,27 @@ internal static class HardwareDeclarationPackage
             if (file.Name == Log) WaitForLog(file, token);
         }
 
-        using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(stage.FullName, Lock)));
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in json.RootElement.GetProperty("TiaImExEntries").EnumerateArray())
-        {
-            string? reference = entry.GetProperty("Ref").GetString();
-            if (string.IsNullOrWhiteSpace(reference) || reference!.Contains("/")) continue;
-            string? name = entry.GetProperty("Parameters").GetProperty("Name").GetString();
-            if (string.IsNullOrWhiteSpace(name) || names.ContainsKey(reference))
-                throw new InvalidDataException("Missing or ambiguous hardware declaration lock entry.");
-            names.Add(reference, name!);
-        }
+        return new HardwareDeclarationDocument(Read(stage, Yaml), Read(stage, Lock));
+    }
 
-        var stream = new YamlStream();
-        using var reader = File.OpenText(Path.Combine(stage.FullName, Yaml));
-        stream.Load(reader);
-        if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root ||
-            !root.Children.TryGetValue("Devices", out var value) || value is not YamlSequenceNode devices ||
-            devices.Children.Count == 0)
-            throw new InvalidDataException("Siemens exported no usable hardware devices.");
+    private static byte[] Read(DirectoryInfo stage, string name) =>
+        TextExchangeFiles.Read(new FileInfo(Path.Combine(stage.FullName, name)));
 
-        var exported = new List<string>();
-        foreach (var device in devices.Children)
+    internal static void WriteManifest(DirectoryInfo stage, string nativeState, string[] inventory, HardwareDeclarationDocument document)
+    {
+        var exported = document.DeviceNames;
+        var data = CommandArtifactSupport.SerializeJson(new
         {
-            if (device is not YamlMappingNode mapping || !mapping.Children.TryGetValue("Name", out var id) ||
-                id is not YamlScalarNode scalar || scalar.Value == null || !names.TryGetValue(scalar.Value, out var name))
-                throw new InvalidDataException("A YAML device has no unique name in the Siemens lock file.");
-            names.Remove(scalar.Value);
-            exported.Add(name);
-        }
-        return exported.ToArray();
+            schemaVersion = 1,
+            yamlSha256 = document.YamlHash,
+            lockSha256 = document.LockHash,
+            nativeState,
+            inventory,
+            exportedDevices = exported,
+            skippedDevices = Skipped(inventory, exported)
+        });
+        using var file = new FileStream(Path.Combine(stage.FullName, Manifest), FileMode.CreateNew, FileAccess.Write);
+        JsonSerializer.Serialize(file, data);
     }
 
     // A directory listing can still report zero bytes when Siemens returns. Check the

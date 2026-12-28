@@ -71,7 +71,7 @@ internal sealed class HardwareDeclarationExport
             var stage = TextExchangeFiles.CreateStage(destination.Parent, args.RequireResolvedFileAccess);
             try
             {
-                var files = new[] { Yaml, Lock, Log };
+                var files = new[] { Yaml, Lock, Log, Manifest };
                 foreach (var file in files)
                 {
                     args.RequireResolvedFileAccess?.Invoke(Path.Combine(stage.FullName, file), true);
@@ -114,11 +114,13 @@ internal sealed class HardwareDeclarationExport
         if (nativeState is not ("Success" or "PartialSuccess"))
             return Reject("Siemens hardware declaration export failed.");
 
+        HardwareDeclarationDocument document;
         string[] exported;
         string[] skipped;
         try
         {
-            exported = ReadDeviceNames(stage, token);
+            document = ReadExport(stage, token);
+            exported = document.DeviceNames;
             skipped = Skipped(inventory, exported);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -139,10 +141,13 @@ internal sealed class HardwareDeclarationExport
             outputPath = destination.FullName,
             yamlPath = Path.Combine(destination.FullName, Yaml),
             lockPath = Path.Combine(destination.FullName, Lock),
+            manifestPath = Path.Combine(destination.FullName, Manifest),
             logPath = Path.Combine(destination.FullName, Log)
         });
         token.ThrowIfCancellationRequested();
         TextExchangeFiles.NewDirectory(destination.FullName, check);
+        WriteManifest(stage, nativeState, inventory, document);
+        token.ThrowIfCancellationRequested();
         Directory.Move(stage.FullName, destination.FullName);
         return CommandResult.CreateSuccess(data, (complete ? "Exported" : "Partial hardware declaration export for") +
             $" {exported.Length} of {inventory.Length} devices. Review the Siemens log for unsupported details.");

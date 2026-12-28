@@ -1,6 +1,6 @@
 # Command index
 
-Choose a task, then expand its row. Open a command to see its parameters and defaults. The 24 groups below cover **212 commands shared by the CLI and MCP** and **3 MCP-only session tools**.
+Choose a task, then expand its row. Open a command to see its parameters and defaults. The 24 groups below cover **213 commands shared by the CLI and MCP** and **3 MCP-only session tools**.
 
 [PLC hardware and programming](#plc-hardware-and-programming) · [WinCC Unified](#wincc-unified-engineering) · [Projects and team workflows](#tia-projects-and-team-workflows) · [Examples](#examples)
 
@@ -18,6 +18,7 @@ Choose a task, then expand its row. Open a command to see its parameters and def
 - **Inspect a station** · [`get-hardware-tree`](generated/COMMAND_REFERENCE.md#get-hardware-tree) · [`get-device-info`](generated/COMMAND_REFERENCE.md#get-device-info) · [`get-device-item-info`](generated/COMMAND_REFERENCE.md#get-device-item-info) · [`get-hardware-item-capabilities`](generated/COMMAND_REFERENCE.md#get-hardware-item-capabilities) · [`get-hardware-feature-attributes`](generated/COMMAND_REFERENCE.md#get-hardware-feature-attributes)
 - **Check a slot** · [`find-hardware-catalog-items`](generated/COMMAND_REFERENCE.md#find-hardware-catalog-items) · [`find-hardware-module-types`](generated/COMMAND_REFERENCE.md#find-hardware-module-types) · [`can-plug-hardware-item`](generated/COMMAND_REFERENCE.md#can-plug-hardware-item)
 - **Configure hardware** · [`add-device`](generated/COMMAND_REFERENCE.md#add-device) · [`apply-hardware-patch`](generated/COMMAND_REFERENCE.md#apply-hardware-patch)
+- **Inspect hardware declarations offline** · [`inspect-hardware-declaration`](generated/COMMAND_REFERENCE.md#inspect-hardware-declaration) (either worker, after preview.14)
 - **Export hardware declaration data** · [`export-hardware-declaration`](generated/COMMAND_REFERENCE.md#export-hardware-declaration) (native V21.1, after preview.14)
 - **Compare or apply AutomationML** · [`inspect-automationml`](generated/COMMAND_REFERENCE.md#inspect-automationml) · [`apply-automationml`](generated/COMMAND_REFERENCE.md#apply-automationml)
 

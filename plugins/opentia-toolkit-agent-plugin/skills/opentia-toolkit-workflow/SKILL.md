@@ -16,7 +16,7 @@ Keep this skill thin. After routing, follow the specialized skill or the MCP too
 1. Establish the request domain:
    - TIA instance, project lifecycle, devices, PLC/HMI target discovery: use `basic-tia-interaction`.
    - Unified HMI screens, tag tables, WinCCML exchange, V21.1 Unified master copies, or engineering recipes: use `hmi-unified-agent-editing`.
-   - For native V21.1 Hardware Declaration Data or `export-hardware-declaration`, use `hardware-configuration-workflow`.
+   - For offline `inspect-hardware-declaration` without a Portal connection, native V21.1 Hardware Declaration Data or `export-hardware-declaration`, use `hardware-configuration-workflow`.
    - AutomationML AR APC inspection, preview, or reconciliation: use `hardware-configuration-workflow`.
    - Generic catalog, module/submodule, PROFINET, IO address, Startdrive telegram, GSD/GSDML parameter, or `apply-hardware-patch` work: use `hardware-configuration-workflow`.
    - PLC blocks, types, source files, compile, import/export, tags, cross-references, watch tables, technology objects, alarm text lists, CSV tag updates, or find/replace rename work: use `plc-block-and-tag-workflow`.

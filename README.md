@@ -24,9 +24,9 @@ OpenTiaToolkit connects to Siemens TIA Portal through TIA Portal Openness. Use t
 
 **Upgrade for the YAML security fix.** The Windows installer and Claude Desktop MCPB include YamlDotNet 18.1.2, which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). Update the package that supplies your worker. The portable agent plugin uses the installed toolkit.
 
-**New in source after preview.14** · [Export hardware declaration data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) with native V21.1 and inspect skipped devices.
+**New in source after preview.14** · [Inspect hardware declarations offline](docs/HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) or [export hardware declaration data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) with native V21.1 and inspect skipped devices.
 
-The [command index](docs/COMMAND_INDEX.md) groups all 212 shared commands and three MCP session tools by task. It includes a WinCC Unified binding check and a PowerShell example for validating blueprints. [Release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md)
+The [command index](docs/COMMAND_INDEX.md) groups all 213 shared commands and three MCP session tools by task. It includes a WinCC Unified binding check and a PowerShell example for validating blueprints. [Release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md)
 
 ## TIA Portal V21.1 support
 
@@ -142,7 +142,7 @@ For visual HMI work, start a capture-ready TIA session, open the intended screen
 | Simulation | PLCSIM Advanced is optional and required for simulator download/behavior workflows; physical PLC downloads are outside those guarded workflows |
 | Drives and collaboration | Appropriate Startdrive and Multiuser/Project Server components and licenses are required |
 
-Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 212 commands in the source tree. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
+Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 213 commands in the source tree. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
 
 ## Architecture and safety
 
