@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including native V21.1 hardware declaration YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including offline hardware declaration inspection, native V21.1 hardware declaration YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -11,13 +11,17 @@ Use this skill for generic TIA hardware operations through OpenTiaToolkit. The s
 
 Device-specific catalog IDs and GSD parameter byte meanings belong in project instructions or device-specific skills, not in this generic workflow.
 
+## Hardware declaration inspection
+
+For a local declaration, check that the installed worker lists `inspect-hardware-declaration`. If unavailable, report the version gap. Otherwise call `inspect-hardware-declaration` with the absolute path to the `.yml` or `.hwl.yml` file as `source-path`. No connection is needed. Keep same-base companions beside it. Stop on malformed or mismatched locks. Never pass a malformed lock to Siemens. Review diagnostics, safety and protection flags, controller ownership and unassigned addresses. Flag repeated GSDML slots for catalog review. Never remove entries to suppress a warning. Report partial or unknown source coverage explicitly. Offline validity cannot establish importability, safety or compile readiness.
+
 ## Hardware declaration export
 
 For native Hardware Declaration Data, check that `export-hardware-declaration` is listed and `capabilities` returns `data.hardwareDeclarationExport.available=true`. Use a licensed native V21.1 session. Verify the standalone project with `get-project-info` and pass its exact file as `expected-project-path`. Set `output-path` to a new directory outside the project under an existing allowed parent. No VCI workspace is needed.
 
 If a proxy blocks export, stop and report `deviceProxies`. Never delete or change hardware to force an export. On failure, review `nativeState` and `messages` when present. Do not reuse files from an earlier run.
 
-On success, keep the files at `yamlPath`, `lockPath` and `logPath` together. Report `deviceCoverage`, `exportedDeviceCount` versus `deviceCount` and `skippedDevices` even on Siemens success. Flag partial coverage explicitly and check the log for missing details. Device coverage does not certify a restorable backup.
+On success, keep the files at `yamlPath`, `lockPath`, `logPath` and `manifestPath` (when present) together. When inspection is available, inspect the exported YAML and compare `provenance.deviceCoverage` with the export result. An absent or stale manifest leaves offline coverage unknown. Report `deviceCoverage`, `exportedDeviceCount` versus `deviceCount` and `skippedDevices` even on Siemens success. Flag partial coverage explicitly and check the log for missing details. Device coverage does not certify a restorable backup.
 
 ## AutomationML reconciliation
 

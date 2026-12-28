@@ -268,6 +268,41 @@ namespace OpenTiaToolkit.Tests.Integration
         }
 
         [TestMethod]
+        public async Task Worker_InspectsOfflineAndEnforcesPolicyOnBothHardwareCompanions()
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "opentia-hwd-" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                var path = Path.Combine(directory.FullName, "Station.hwl.yml");
+                File.WriteAllText(path, "Devices: [{Name: PLC, Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: X}}]}]");
+                using var worker = await WorkerProcessTransport.StartAsync(ResolveWorkerPath(), TimeSpan.FromSeconds(30), CancellationToken.None);
+                CommandInvocation Inspect() => new()
+                {
+                    CommandName = "inspect-hardware-declaration",
+                    Arguments = new Dictionary<string, JsonElement> { ["source-path"] = JsonSerializer.SerializeToElement(path) },
+                    FilePolicy = new CommandFilePolicy { AllowedRoots = new[] { directory.FullName }, MaxInputFileBytes = 128 }
+                };
+                foreach (var suffix in new[] { ".tia.lock.json", ".opentia.json" })
+                {
+                    var companion = Path.ChangeExtension(path, suffix);
+                    File.WriteAllText(companion, new string('x', 129));
+                    var denied = await worker.ExecuteAsync(Inspect(), CancellationToken.None);
+                    Assert.IsFalse(denied.Success);
+                    Assert.AreEqual(ErrorCode.PolicyDenied, denied.Error!.Code, denied.Message);
+                    File.WriteAllText(companion, "{bad");
+                    var invalid = await worker.ExecuteAsync(Inspect(), CancellationToken.None);
+                    Assert.IsFalse(invalid.Success);
+                    Assert.IsFalse(invalid.Data!.Value.GetProperty("valid").GetBoolean());
+                    File.Delete(companion);
+                }
+                var result = await worker.ExecuteAsync(Inspect(), CancellationToken.None);
+                Assert.IsTrue(result.Success, result.Message);
+                Assert.IsFalse(result.Data!.Value.GetProperty("nativeValidationPerformed").GetBoolean());
+            }
+            finally { directory.Delete(recursive: true); }
+        }
+
+        [TestMethod]
         public async Task Worker_HardwareStructuralValidation_BlocksBeforeTiaWithValidationOutcome()
         {
             var operations = new object[]

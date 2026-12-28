@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 212,
+  "commandCount": 213,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -5773,6 +5773,22 @@
           "required": true,
           "defaultValue": null,
           "description": "Path to an AR APC AutomationML .aml or .xml file"
+        }
+      ]
+    },
+    {
+      "name": "inspect-hardware-declaration",
+      "description": "Inspects hardware declaration YAML, optional lock mappings and export coverage offline",
+      "category": "Hardware",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "source-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact .yml or .hwl.yml file"
         }
       ]
     },

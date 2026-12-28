@@ -4,6 +4,26 @@ OpenTiaToolkit exposes vendor-neutral TIA Portal hardware primitives. A device-s
 
 The toolkit checks the selected controller interface, I/O system and subnet before adding an AutomationML station. Resolve any target conflicts in preview before applying. [AutomationML configuration](AUTOMATIONML.md) · [Preview.12 release notes](RELEASE_NOTES_1.0.0-preview.12.md)
 
+## Offline hardware declaration inspection
+
+Available in source after preview.14. Use either worker with no open project. Point the CLI or MCP tool at one UTF-8 declaration, including files with the double extension `.hwl.yml`. Use an absolute path because the worker has its own working directory. After a Release build, open a fresh PowerShell session in the repository root and try the [handwritten PLC example](../examples/hardware-declaration/HandPLC.yml). The first three lines select the matching local worker for this shell.
+
+```powershell
+$env:OPEN_TIA_PORTAL_VERSION = 'V21'
+$env:OPEN_TIA_WORKER_V21_EXE = (Resolve-Path .\src\OpenTiaToolkit.Worker.V21\bin\Release\net48\OpenTiaToolkit.Worker.V21.exe).Path
+$env:OPEN_TIA_WORKER_EXE = $env:OPEN_TIA_WORKER_V21_EXE
+$source = (Resolve-Path .\examples\hardware-declaration\HandPLC.yml).Path
+& .\src\OpenTiaToolkit.CLI\bin\Release\net48\OpenTiaToolkit.CLI.exe inspect-hardware-declaration --source-path="$source" --format json
+```
+
+The inspector reads only the selected declaration and its optional same-base companions. For `Station.hwl.yml` these are `Station.hwl.tia.lock.json` and `Station.hwl.opentia.json`. The export log is unnecessary. The worker limits each input to 32 MiB. MCP also enforces its allowed roots and file size limit on every file, including companions. The MCP default is 16 MiB per file (`OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`). Keep the original files unchanged when troubleshooting.
+
+- `valid` covers the offline structural checks. Inspect `diagnostics`, `inventory`, `devices`, `subnets`, `ioSystems` and `safety`. The inspector reports declared modules, firmware, interfaces, IO start addresses, explicit controller roles and parameter flags. It cannot infer full address ranges without widths, identify every CPU from an order number or validate safety settings.
+- Review repeated IO start addresses by direction and controller. A missing or ambiguous controller leaves address conflicts unresolved. A GSDML module repeated in a nested and a top-level slot merits a catalog check. Keep both entries intact during diagnosis.
+- Invalid YAML, duplicate slots under the same parent, duplicate or unresolved interface references within a list and inconsistent lock references fail inspection. A malformed lock caused a V21.1 session to terminate in local qualification. Never submit it to Portal. Preserve the package for diagnosis.
+- `provenance.status=matched` means the export manifest matches the YAML and lock hashes and inventory. This detects drift but does not authenticate the author. Check `provenance.deviceCoverage` and `skippedDevices`. With a missing or stale manifest, coverage is unknown. A matching lock alone cannot establish completeness.
+- `nativeValidationPerformed=false` always applies. Catalog support, license checks, actual IO assignment and compilation require separate verification. The handwritten example demonstrates structure only. Native testing found missing controller credential settings during compilation.
+
 ## Hardware declaration export
 
 Available in source after preview.14. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
@@ -16,7 +36,7 @@ export-hardware-declaration --expected-project-path="C:\Engineering\Line1\Line1.
 
 Choose a new directory outside the project. Its parent must exist and be writable under the MCP file policy. The command stages and checks the package before publishing it. It never saves the project or overwrites a previous export. Known device proxies block export before calling Siemens because the V21.1 exporter can terminate Portal. Report the listed proxies. Do not remove them from an engineering project to force export.
 
-Keep `Hardware.yml`, `Hardware.tia.lock.json` and `log_export_Hardware.hwd.log` together. The lock file maps YAML identifiers to project names. Treat these files as sensitive engineering data.
+Keep `Hardware.yml`, `Hardware.tia.lock.json`, `log_export_Hardware.hwd.log` and `Hardware.opentia.json` together. The toolkit writes the last file separately and returns `manifestPath`. It records the native result, original inventory, exported and skipped device names, and SHA-256 hashes of the YAML and lock. The lock file maps YAML identifiers to project names. Treat these files as sensitive engineering data.
 
 Read the result before using the package.
 
@@ -29,6 +49,7 @@ Read the result before using the package.
 
 | Tool | Purpose |
 |------|---------|
+| `inspect-hardware-declaration` | Checks local YAML, lock references and export coverage without opening Portal. |
 | `export-hardware-declaration` | Exports standalone project hardware with the native V21.1 worker and reports device coverage. |
 | `find-hardware-catalog-items` | Searches the installed TIA hardware catalog and returns usable type identifiers. |
 | `get-hardware-tree` | Lists devices and nested device items with stable path-based targets. |

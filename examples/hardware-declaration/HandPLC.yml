@@ -1,0 +1,8 @@
+Devices:
+- Name: 'HandPLC'
+  Modules:
+  - Name: 'HandCPU'
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: '6ES7 511-1AK02-0AB0'
+      Version: 'V2.9'
