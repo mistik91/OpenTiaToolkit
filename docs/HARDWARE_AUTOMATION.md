@@ -2,12 +2,34 @@
 
 OpenTiaToolkit exposes vendor-neutral TIA Portal hardware primitives. A device-specific agent skill can translate a manufacturer's GSDML or setup guide into these operations without adding product knowledge to the core toolkit.
 
-The toolkit checks the selected controller interface, I/O system and subnet before adding an AutomationML station. Resolve any target conflicts in preview before applying. Native Hardware Declaration Data (HWL) exchange remains outside this scope. [AutomationML configuration](AUTOMATIONML.md) · [Preview.12 release notes](RELEASE_NOTES_1.0.0-preview.12.md)
+The toolkit checks the selected controller interface, I/O system and subnet before adding an AutomationML station. Resolve any target conflicts in preview before applying. [AutomationML configuration](AUTOMATIONML.md) · [Preview.12 release notes](RELEASE_NOTES_1.0.0-preview.12.md)
+
+## Hardware declaration export
+
+Available in source after preview.14. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
+
+In one connected CLI or MCP session, check `doctor`, then `capabilities` and `get-project-info`. Verify `data.hardwareDeclarationExport.available` and use the exact open project file path. The V21 compatibility worker lists the command and rejects it with `available=false`. Availability checks the API profile only. Siemens checks licensing during export.
+
+```text
+export-hardware-declaration --expected-project-path="C:\Engineering\Line1\Line1.ap21_1" --output-path="C:\Exports\Line1-Hardware"
+```
+
+Choose a new directory outside the project. Its parent must exist and be writable under the MCP file policy. The command stages and checks the package before publishing it. It never saves the project or overwrites a previous export. Known device proxies block export before calling Siemens because the V21.1 exporter can terminate Portal. Report the listed proxies. Do not remove them from an engineering project to force export.
+
+Keep `Hardware.yml`, `Hardware.tia.lock.json` and `log_export_Hardware.hwd.log` together. The lock file maps YAML identifiers to project names. Treat these files as sensitive engineering data.
+
+Read the result before using the package.
+
+- On success, `yamlPath`, `lockPath` and `logPath` point to the published files. Compare `exportedDeviceCount` with `deviceCount` and review `exportedDevices` and `skippedDevices` using their original project names.
+- `deviceCoverage=partial` means Siemens reported `PartialSuccess` or the export omitted devices. Even `nativeState=Success` can accompany a partial export. Inspect the log for details.
+- `deviceCoverage=complete` means Siemens returned success and every inventoried device appeared in the YAML. Individual parameters and safety settings can still be missing. Use a project archive for backup.
+- A proxy refusal returns `deviceProxies`. If Siemens reports failure or its package cannot be verified, the command publishes no directory. Check `nativeState` and `messages` when available.
 
 ## Tools
 
 | Tool | Purpose |
 |------|---------|
+| `export-hardware-declaration` | Exports standalone project hardware with the native V21.1 worker and reports device coverage. |
 | `find-hardware-catalog-items` | Searches the installed TIA hardware catalog and returns usable type identifiers. |
 | `get-hardware-tree` | Lists devices and nested device items with stable path-based targets. |
 | `get-hardware-io-addresses` | Lists process-image address objects exposed by device items. |

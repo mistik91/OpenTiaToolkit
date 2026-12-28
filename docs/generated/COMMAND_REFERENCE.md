@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **211**
+Commands: **212**
 
 ## Devices
 
@@ -75,6 +75,15 @@ Checks whether a hardware module or submodule can be plugged at a target positio
 | `type-identifier` | String | yes |  | TIA hardware type identifier |
 | `item-name` | String | yes |  | Name for the new hardware item |
 | `position-number` | Integer | yes |  | Target slot or subslot position |
+
+### export-hardware-declaration
+
+Exports native V21.1 hardware declaration YAML, lock file and log with device coverage
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `expected-project-path` | String | yes |  | Exact path of the open standalone project |
+| `output-path` | Path | yes |  | New directory under an existing parent outside the project |
 
 ### find-hardware-catalog-items
 

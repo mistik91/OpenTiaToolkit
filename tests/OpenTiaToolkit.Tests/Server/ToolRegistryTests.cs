@@ -25,6 +25,7 @@ namespace OpenTiaToolkit.Tests.Server
         [DataRow("sync-vci-object")]
         [DataRow("export-plc-alarm-text-list")]
         [DataRow("import-plc-alarm-text-list")]
+        [DataRow("export-hardware-declaration")]
         [DataRow("export-library-texts")]
         [DataRow("import-library-texts")]
         [DataRow("apply-blueprint")]
