@@ -309,7 +309,7 @@ namespace OpenTiaToolkit.Tests.Integration
         }
 
         [TestMethod]
-        public async Task Worker_InspectsOfflineAndEnforcesPolicyOnBothHardwareCompanions()
+        public async Task Worker_InspectsOfflineAndEnforcesPolicyOnHardwareCompanionsAndGsdml()
         {
             var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "opentia-hwd-" + Guid.NewGuid().ToString("N")));
             try
@@ -340,6 +340,19 @@ namespace OpenTiaToolkit.Tests.Integration
                 var result = await worker.ExecuteAsync(Inspect(), CancellationToken.None);
                 Assert.IsTrue(result.Success, result.Message);
                 Assert.IsFalse(result.Data!.Value.GetProperty("nativeValidationPerformed").GetBoolean());
+                Assert.IsFalse(result.Data.Value.TryGetProperty("gsdmlAnalysis", out _));
+
+                var xml = Path.Combine(directory.FullName, "vendor.xml");
+                File.WriteAllText(xml, new string('x', 129));
+                var comparison = Inspect();
+                comparison.Arguments = new Dictionary<string, JsonElement>
+                {
+                    ["source-path"] = JsonSerializer.SerializeToElement(path),
+                    ["gsdml-path"] = JsonSerializer.SerializeToElement(xml)
+                };
+                var oversized = await worker.ExecuteAsync(comparison, CancellationToken.None);
+                Assert.IsFalse(oversized.Success);
+                Assert.AreEqual(ErrorCode.PolicyDenied, oversized.Error!.Code, oversized.Message);
             }
             finally { directory.Delete(recursive: true); }
         }

@@ -285,6 +285,147 @@ public sealed class HardwareDeclarationTests
         });
     }
 
+    private static void WithGsdml(Action<string, string> test)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var source = Path.Combine(dir.FullName, Yaml);
+            var xml = Path.Combine(dir.FullName, "Vendor.xml");
+            File.WriteAllText(source, """
+                Devices:
+                - Name: Remote
+                  Modules:
+                  - Name: Head
+                    Slot: 0
+                    TypeIdentifier: {FileName: vendor.xml, GsdId: head, GsdType: DAP}
+                    Submodules:
+                    - {Name: Nested, Slot: 2, TypeIdentifier: {FileName: vendor.xml, GsdId: input, GsdType: M}}
+                    - {Name: Relative, Slot: 3, TypeIdentifier: {FileName: vendor.xml, GsdId: sub, GsdType: SM}}
+                  - {Name: Output, Slot: 1, TypeIdentifier: {FileName: vendor.xml, GsdId: short, GsdType: M}}
+                  - {Name: Input, Slot: 2, TypeIdentifier: {FileName: vendor.xml, GsdId: input, GsdType: M}}
+                  - {Name: Extra, Slot: 6, TypeIdentifier: {FileName: vendor.xml, GsdId: extra, GsdType: M}}
+                - Name: Other
+                  Modules:
+                  - {Name: OtherHead, Slot: 0, TypeIdentifier: {FileName: other.xml, GsdId: head, GsdType: DAP}}
+                """);
+            File.WriteAllText(xml, """
+                <ISO15745Profile xmlns="http://www.profibus.com/GSDML/2003/11/DeviceProfile">
+                  <ProfileBody><ApplicationProcess><DeviceAccessPointList>
+                    <DeviceAccessPointItem ID="head"><UseableModules>
+                      <ModuleItemRef ModuleItemTarget="long" UsedInSlots="1 3..4"/>
+                      <ModuleItemRef ModuleItemTarget="input" FixedInSlots="2"/>
+                      <ModuleItemRef ModuleItemTarget="extra" AllowedInSlots="6"/>
+                    </UseableModules></DeviceAccessPointItem>
+                  </DeviceAccessPointList></ApplicationProcess></ProfileBody>
+                </ISO15745Profile>
+                """);
+            test(source, xml);
+        });
+    }
+
+    [TestMethod]
+    public void ComparesOnlyStationModulesWithExplicitGsdmlDefaults()
+    {
+        WithGsdml((source, xml) =>
+        {
+            var data = (JsonElement)new HardwareDeclarationInspection().Inspect(source, null, xml).Data!;
+            Assert.IsFalse(data.GetProperty("nativeValidationPerformed").GetBoolean());
+            var analysis = data.GetProperty("gsdmlAnalysis");
+            Assert.AreEqual("other.xml", analysis.GetProperty("otherFiles")[0].GetString());
+            Assert.AreEqual(1, analysis.GetProperty("stations").GetArrayLength());
+            var slots = analysis.GetProperty("stations")[0].GetProperty("slots");
+            Assert.AreEqual(5, slots.GetArrayLength());
+            Assert.AreEqual("differentModule", slots[0].GetProperty("finding").GetString());
+            Assert.AreEqual("long", slots[0].GetProperty("catalogModule").GetString());
+            Assert.AreEqual("FixedInSlots", slots[1].GetProperty("catalogAttribute").GetString());
+            Assert.AreEqual("sameModule", slots[1].GetProperty("finding").GetString());
+            Assert.IsTrue(slots[1].GetProperty("multipleDeclarations").GetBoolean());
+            Assert.AreEqual(2, slots[1].GetProperty("declarations").GetArrayLength());
+            Assert.AreEqual("catalogOnly", slots[2].GetProperty("finding").GetString());
+            Assert.AreEqual(4, slots[3].GetProperty("slot").GetInt32());
+            Assert.AreEqual("noCatalogDefault", slots[4].GetProperty("finding").GetString());
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("head", "HEAD")]
+    [DataRow("3..4", "4..3")]
+    [DataRow("3..4", "1..65535")]
+    [DataRow("3..4", "3..65536")]
+    [DataRow("3..4", "2")]
+    [DataRow("<ISO15745Profile", "<!DOCTYPE ISO15745Profile><ISO15745Profile")]
+    [DataRow("</DeviceAccessPointList>", "<DeviceAccessPointItem ID='head'/></DeviceAccessPointList>")]
+    public void RejectsUnsafeOrAmbiguousGsdml(string before, string after)
+    {
+        WithGsdml((source, xml) =>
+        {
+            File.WriteAllText(xml, File.ReadAllText(xml).Replace(before, after));
+            Assert.ThrowsException<InvalidDataException>(() => new HardwareDeclarationInspection().Inspect(source, null, xml));
+        });
+    }
+
+    [TestMethod]
+    public void KeepsStationsSeparateAndLeavesGsdmlApplyBlocked()
+    {
+        WithGsdml((source, xml) =>
+        {
+            File.WriteAllText(source, File.ReadAllText(source).Replace("other.xml", "vendor.xml"));
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(source, null, xml).Data!;
+            var stations = data.GetProperty("gsdmlAnalysis").GetProperty("stations");
+            Assert.AreEqual(2, stations.GetArrayLength());
+            Assert.AreEqual("differentModule", stations[0].GetProperty("slots")[0].GetProperty("finding").GetString());
+            Assert.AreEqual("catalogOnly", stations[1].GetProperty("slots")[0].GetProperty("finding").GetString());
+            StringAssert.Contains(string.Join(" ", reader.Input.Check(data)), "GSDML");
+        });
+    }
+
+    [TestMethod]
+    public void CountsDeclarationOnlyPositionsAgainstTheGsdmlReportLimit()
+    {
+        WithGsdml((source, xml) =>
+        {
+            File.WriteAllText(xml, File.ReadAllText(xml).Replace("3..4", "3..16384"));
+            File.WriteAllText(source, File.ReadAllText(source).Replace("Slot: 6", "Slot: 16385"));
+            var error = Assert.ThrowsException<InvalidDataException>(() =>
+                new HardwareDeclarationInspection().Inspect(source, null, xml));
+            StringAssert.Contains(error.Message, "slot analysis limit");
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("GsdType: SM", "GsdType: unknown")]
+    [DataRow("GsdType: SM", "GsdType: DAP")]
+    [DataRow("vendor.xml, GsdId: input", "other.xml, GsdId: input")]
+    public void RejectsAmbiguousStationOnlyWhenComparingProfiles(string before, string after)
+    {
+        WithGsdml((source, xml) =>
+        {
+            File.WriteAllText(source, File.ReadAllText(source).Replace(before, after));
+            var plain = (JsonElement)new HardwareDeclarationInspection().Inspect(source, null).Data!;
+            Assert.IsFalse(plain.TryGetProperty("gsdmlAnalysis", out _));
+            Assert.ThrowsException<InvalidDataException>(() => new HardwareDeclarationInspection().Inspect(source, null, xml));
+        });
+    }
+
+    [TestMethod]
+    public void RequiresFilePolicyAndMatchingNameForGsdml()
+    {
+        WithGsdml((source, xml) =>
+        {
+            Assert.ThrowsException<UnauthorizedAccessException>(() =>
+                new HardwareDeclarationInspection().Inspect(source, (path, output) =>
+                {
+                    Assert.IsFalse(output);
+                    if (path == xml) throw new UnauthorizedAccessException();
+                }, xml));
+            var unrelated = Path.ChangeExtension(xml, "unrelated.xml");
+            File.Copy(xml, unrelated);
+            Assert.ThrowsException<InvalidDataException>(() => new HardwareDeclarationInspection().Inspect(source, null, unrelated));
+        });
+    }
+
     [TestMethod]
     public void RejectsContradictoryManifestEvenWhenHashesMatch()
     {

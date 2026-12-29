@@ -237,11 +237,12 @@ Reads an AR APC AutomationML configuration without connecting to TIA Portal
 
 ### inspect-hardware-declaration
 
-Inspects hardware declaration YAML, optional lock mappings and export coverage offline
+Inspects hardware declaration YAML, lock mappings, export coverage and optional GSDML slot defaults offline
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `source-path` | Path | yes |  | Exact .yml or .hwl.yml file |
+| `gsdml-path` | Path | no |  | Optional local GSDML XML matching a declared filename for offline default and fixed slot analysis |
 
 ## Insights
 
