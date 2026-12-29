@@ -136,6 +136,15 @@ Optional harness switches:
 - `-CliPath`: points the harness at a different built executable
 - `-OutputRoot`: overrides the default `artifacts/cli-tests` root
 
+## Native GSD layout acceptance test
+
+Use an authorized V21.1 worker and an installed `GSDML-V2.33-METALWORK-EB80-20210706.XML` profile. The test creates a separate headless instance and a disposable project under `%TEMP%\gsd-*`. It previews an explicit EB80 layout, checks rollback on a width mismatch and compares hardware and IO readbacks after saving and reopening the disposable project. The project and audit log remain available for diagnosis. Without the variable the test is skipped.
+
+```powershell
+$env:OPEN_TIA_GSD_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
+dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~GsdLayoutAcceptanceTests"
+```
+
 ## Native hardware declaration acceptance test
 
 Run this opt-in test on a licensed V21.1 installation with an authorized native worker built from the same checkout. Set the path to your actual worker executable.

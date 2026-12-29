@@ -44,7 +44,7 @@ Dry-runs or applies transactional generic TIA hardware operations
 | `operations` | Object | no |  | Operations array or { operations: [...] } object |
 | `operations-path` | Path | no |  | JSON file containing operations; CLI-friendly alternative to operations |
 | `dry-run` | Boolean | no | True | Validate without applying to the selected project; creation uses a disposable saved snapshot, other patches roll back |
-| `confirm-destructive` | Boolean | no | False | Permit delete and disconnect operations |
+| `confirm-destructive` | Boolean | no | False | Permit delete and disconnect operations. Required for create-gsd-layout even in preview. Layout apply also requires confirm=true. |
 | `transaction-description` | String | no |  | Undo unit description for TIA Portal |
 | `plc-name` | String | no |  | Optional PLC device name used with safety-password-env |
 | `safety-password-env` | String | no | OPENTIA_SAFETY_PASSWORD | Environment variable containing the optional safety password; raw passwords are never accepted |

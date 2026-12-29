@@ -49,7 +49,7 @@ The inspector allows up to 16,384 expanded default or fixed slot assignments acr
 
 Review `multipleDeclarations` and the individual declaration paths independently of the finding. Keep the source intact. These findings do not change structural validity or authorize apply.
 
-In disposable V21.1 Hotfix 1 tests, importing only the DAP populated seven slots on a PROMAG 100 and two on an EB80. Both full station imports failed. Reimporting TIA's own fresh exports of the two default configurations also failed, at PROMAG slot 2 and EB80 slot 0. The tested EB80 station requested four output bytes instead of the default sixteen. Stripping declarations could change the process image. GSDML apply remains blocked. These results cover the two tested profiles only.
+In disposable V21.1 Hotfix 1 tests, importing only the DAP populated seven slots on a PROMAG 100 and two on an EB80. Both full station imports failed. Reimporting TIA's own fresh exports of the two default configurations also failed, at PROMAG slot 2 and EB80 slot 0. The tested EB80 station requested four output bytes instead of the default sixteen. Stripping declarations could change the process image. GSDML declaration import remains blocked. These results cover the two tested profiles only.
 
 ## Hardware declaration import
 
@@ -198,11 +198,47 @@ get-hardware-network-item-attributes --device-name="IO_Master_01" --item-path="D
 
 `audit-hardware-tag-mappings` is a read-only diagnostic for cases where tag tables contain IO-looking addresses but `list-devices` and `get-hardware-tree` show no corresponding top-level `Project.Devices` entry. It reports hardware devices, discovered IO ranges, addressed PLC tags, unmatched tag ranges, optional hardware catalog matches, and whether either a configured hardware target or a PROFINET IO-system connected device matched the catalog/search hint.
 
+## GSD station reconstruction
+
+Use the `create-gsd-layout` operation of `apply-hardware-patch` to build a **new station's module layout and IO** from an explicitly reviewed plan. This uses the installed catalog and native hardware API. GSDML declaration import remains blocked. [Offline slot comparison](#compare-gsdml-slots-offline) can inform the plan. A missing declaration alone never justifies removing a default.
+
+Confirm the selected standalone project, installed profile revision, full DAP type identifier and intended station name. Use an unused device name. Verify the default inventory, required submodule IDs, IO widths and address ranges independently. Check collisions with other stations separately. The operation has no existing target and produces no patch reference.
+
+```json
+[
+  {
+    "op": "create-gsd-layout",
+    "deviceName": "Valves",
+    "itemName": "ValveHead",
+    "typeIdentifier": "GSD:GSDML-V2.33-METALWORK-EB80-20210706.XML/DAP/DIM 12",
+    "gsdSlots": [
+      {"slot": 1, "action": "replace", "expectedModule": "16byteoutput", "module": "4byteoutput", "submodule": "4byteoutput", "ioType": "Output", "lengthBits": 32, "startAddress": 2128},
+      {"slot": 2, "action": "keep", "expectedModule": "Status1byteinput", "module": "Status1byteinput", "submodule": "Status1byteinput", "ioType": "Input", "lengthBits": 8, "startAddress": 2128}
+    ]
+  }
+]
+```
+
+Use only the operation and slot fields shown above. The command rejects unsupported and repeated fields. Network, parameter and controller settings need separate operations. Use a unique slot number from 1 to 65535 for each populated or newly requested module. Use the bare GSD IDs for modules and submodules. The default inventory must match before any module is removed. Replacements and additions use the rack's plug check.
+
+| Action | Required initial state | Result |
+|---|---|---|
+| `keep` | `expectedModule` equals `module` | Retain the generated module. |
+| `remove` | `expectedModule` matches the generated module | Delete that default. Omit all final module and IO fields. |
+| `replace` | `expectedModule` differs from `module` | Delete the default and plug the requested module. |
+| `plug` | Empty slot, omit `expectedModule` | Plug the requested module. |
+
+Each final module must have a single generated `submodule` at position zero with one `Input` or `Output` address. Specify `lengthBits` in bits and `startAddress` in bytes. Byte ranges must fit 0–65535 and cannot overlap within the same direction in one layout. Any additional input or output address outside the requested modules fails verification. At least one IO module must remain. Readback checks module positions, IDs, IO direction, width and starts before the operation succeeds.
+
+Run the reviewed operations with `dry-run=true` and `confirm-destructive=true` on a saved standalone project. Verify `PreviewIsolated=true`, `PreviewDiscarded=true`, `Applied=false` and unchanged source hardware. After authorization, apply the identical plan with `dry-run=false`, `confirm=true` and `confirm-destructive=true`. Inspect `get-hardware-tree` and `get-hardware-io-addresses` afterwards. Saving is separate. If TIA reports unsaved changes after rollback, inspect the project before any further action. Never save or discard changes just to enable preview.
+
+The tested V21.1 Hotfix 1 layouts were a PROMAG 100 with three extra defaults removed and an EB80 with a smaller output module and the fixed status module retained. Both standalone devices compiled without errors or warnings after saving and reopening the test project. The PROMAG empty-slot addition was tested in isolated preview only. Verify network identity, controller assignment, parameter records, interrupt settings, safety and compilation separately in your project. The PROMAG interrupt flag was absent from the reconstruction export. Do not treat a matching layout as a complete device restore. See the [opt-in native layout test](CLI_TESTING.md#native-gsd-layout-acceptance-test).
+
 ## Transactional Patches
 
-`apply-hardware-patch` defaults to `dry-run=true`. All operations run inside a Siemens Openness transaction:
+`apply-hardware-patch` defaults to `dry-run=true`. Execution uses a Siemens Openness transaction.
 
-- A dry run performs validation and mutations in TIA, then disposes the transaction without committing it.
+- Device creation previews require a saved standalone project. TIA archives the project, executes the patch on an isolated copy and discards it. Verify `PreviewIsolated`, `PreviewDiscarded` and `Applied=false`. Other dry runs execute in a transaction that rolls back in the selected project.
 - Before opening a Siemens transaction, structural validation rejects invalid
   operation names, missing operation targets and required fields, invalid
   patch-local result references, root-bound children of `create-device-with-item`,
@@ -214,14 +250,15 @@ get-hardware-network-item-attributes --device-name="IO_Master_01" --item-path="D
   the operation array without touching TIA.
 - An apply run commits only if every operation succeeds.
 - A failed operation can report `RolledBack=true` after the uncommitted transaction disposes successfully. When disposal fails, `RollbackAttempted=true` and `RolledBack=false` indicate that rollback is unconfirmed. The result retains the operation and disposal errors.
-- `delete-device`, `delete-item`, `disconnect-node`, `disconnect-io-connector`, and `erase-drive-telegram` require `confirm-destructive=true`.
-- Put the safety password in `OPENTIA_SAFETY_PASSWORD` (or another process environment variable) and pass its name with `safety-password-env` when `apply-hardware-patch` may touch fail-safe data. Never put a password in command arguments, JSON, logs, or shell history. Dry-runs still execute Siemens mutations inside a rolled-back transaction and may require safety authorization.
+- `create-gsd-layout`, `delete-device`, `delete-item`, `disconnect-node`, `disconnect-io-connector`, and `erase-drive-telegram` require `confirm-destructive=true`.
+- Put the safety password in `OPENTIA_SAFETY_PASSWORD` (or another process environment variable) and pass its name with `safety-password-env` when `apply-hardware-patch` may touch fail-safe data. Never put a password in command arguments, JSON, logs, or shell history. Previews execute Siemens mutations and may require safety authorization.
 - Saving the project remains a separate explicit action.
 
 Supported operations:
 
 | Operation | Required fields |
 |-----------|-----------------|
+| `create-gsd-layout` | `typeIdentifier` (GSD DAP), `deviceName`, `itemName`, `gsdSlots`. See [GSD station reconstruction](#gsd-station-reconstruction). |
 | `create-device` | `typeIdentifier`, `deviceName` |
 | `create-device-with-item` | `typeIdentifier`, `deviceName`, `itemName` |
 | `plug-item` | `target` or `targetRef`, `typeIdentifier`, `itemName`, `positionNumber`; optional `allowDisplacedPlacement` |

@@ -15,7 +15,7 @@ namespace OpenTiaToolkit.Tests.Integration;
 [DoNotParallelize]
 public sealed class HardwareDeclarationAcceptanceTests
 {
-    private static async Task<ToolkitSession> StartNativeSession(string worker, string audit)
+    internal static async Task<ToolkitSession> StartNativeSession(string worker, string audit)
     {
         // TestAssemblyBootstrap pins the compatibility API root for in-process tests.
         var variables = new[] { "OPEN_TIA_PORTAL_ROOT", "TiaPortalLocation", "OPEN_TIA_PORTAL_VERSION", "OPEN_TIA_WORKER_V211_EXE" };
