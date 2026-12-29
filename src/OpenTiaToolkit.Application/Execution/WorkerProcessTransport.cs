@@ -120,8 +120,11 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
             Invocation = invocation,
             ReportTagProgress = string.Equals(invocation.CommandName, "list-hmi-tags", StringComparison.OrdinalIgnoreCase) &&
                 (invocation.ReportTagProgress != null || cancellationToken.CanBeCanceled),
+            ReportImportCheckpoints = string.Equals(invocation.CommandName, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase),
             ReportMilestones = reportMilestone != null
         }, cancellationToken, reportMilestone).ConfigureAwait(false);
+        if (response.Outcome == null && string.Equals(invocation.CommandName, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(response.Error?.Message ?? "Worker returned no hardware import outcome.");
         return response.Outcome ?? new CommandOutcome
         {
             CorrelationId = invocation.CorrelationId,
@@ -132,6 +135,13 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
             CompletedAtUtc = DateTimeOffset.UtcNow
         };
     }
+
+    private Task AcknowledgeAsync(string requestId, CancellationToken token) =>
+        _writer.WriteLineAsync(JsonSerializer.Serialize(new TagScanAcknowledgement
+        {
+            RequestId = requestId,
+            CancelRequested = token.IsCancellationRequested
+        }, JsonOptions));
 
     private async Task<WorkerResponse> SendAsync(WorkerRequest request, CancellationToken cancellationToken,
         Action<WorkerMilestone>? reportMilestone = null)
@@ -158,12 +168,20 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
                 string? responseJson = await _reader.ReadLineAsync().ConfigureAwait(false);
                 // A cancelled scan must still acknowledge its checkpoint and drain its terminal
                 // outcome before the next request can use the same session.
-                if (!request.ReportTagProgress) cancellationToken.ThrowIfCancellationRequested();
+                if (!request.ReportTagProgress && !request.ReportImportCheckpoints) cancellationToken.ThrowIfCancellationRequested();
                 if (responseJson == null)
                     throw new EndOfStreamException("V21 worker closed the IPC channel without a response.");
 
                 WorkerResponse response = JsonSerializer.Deserialize<WorkerResponse>(responseJson, JsonOptions)
                     ?? throw new InvalidDataException("V21 worker returned an empty response.");
+                if (response.ImportCheckpoint)
+                {
+                    if (!request.ReportImportCheckpoints || response.RequestId != request.RequestId ||
+                        response.ProtocolVersion != ProtocolConstants.Version)
+                        throw new InvalidDataException("Unexpected hardware import checkpoint.");
+                    await AcknowledgeAsync(request.RequestId, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
                 if (response.TagProgress is { } progress)
                 {
                     if (!request.ReportTagProgress || response.RequestId != request.RequestId ||
@@ -178,11 +196,7 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
                             Trace.TraceWarning("Tag scan progress could not be delivered: {0}", ex.Message);
                         }
                     }
-                    await _writer.WriteLineAsync(JsonSerializer.Serialize(new TagScanAcknowledgement
-                    {
-                        RequestId = request.RequestId,
-                        CancelRequested = cancellationToken.IsCancellationRequested
-                    }, JsonOptions)).ConfigureAwait(false);
+                    await AcknowledgeAsync(request.RequestId, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
                 if (!response.Milestone.HasValue)

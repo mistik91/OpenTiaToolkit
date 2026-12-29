@@ -137,7 +137,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `import-block-from-docs` | PLC | `plc-name`, `import-directory`, `file-name`, `group-path`, `import-option`, `confirm` | Imports a single block from SIMATIC SD documents (.s7dcl/.s7res) |
 | `import-blocks` | PLC | `plc-name`, `import-directory`, `filter-regex`, `group-path`, `confirm` | Imports multiple blocks from XML files in a directory |
 | `import-blocks-from-docs` | PLC | `plc-name`, `import-directory`, `filter-regex`, `group-path`, `import-option`, `confirm` | Imports multiple blocks from SIMATIC SD documents (.s7dcl/.s7res) |
-| `import-hardware-declaration` | Hardware | `expected-project-path`, `source-path`, `dry-run`, `confirm` | Previews a hardware declaration against an empty native V21.1 project without importing or saving |
+| `import-hardware-declaration` | Hardware | `expected-project-path`, `source-path`, `dry-run`, `preview-sha256`, `confirm` | Previews or transactionally imports a verified hardware declaration into an empty native V21.1 project without saving |
 | `import-hmi-json` | Unified HMI | `hmi-name`, `input-path`, `dry-run`, `apply`, `confirm`, `fail-on-warning`, `require-clean-preflight`, `backup`, `backup-path`, `screens`, `item-names`, `properties` | Preflights or imports a Unified HMI JSON export or patch |
 | `import-hmi-screen-winccml` | Unified HMI | `hmi-name`, `input-path`, `target-screen-path`, `dry-run`, `preview-sha256`, `confirm` | Previews or creates and verifies one new Unified screen from a native WinCCML package |
 | `import-hmi-tags` | Unified HMI | `hmi-name`, `table-path`, `dry-run`, `confirm`, `input-path`, `overwrite` | Imports and verifies simple Unified HMI tags from a WinCCML .hmi.yml file |
@@ -224,7 +224,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | Tool | Description |
 |---|---|
 | `operation-status` | Reports the active operation and scanned and matched counts for list-hmi-tags. |
-| `cancel-operation` | Requests a cooperative stop for list-hmi-tags. For other active operations it terminates and replaces the worker. |
+| `cancel-operation` | Requests a cooperative stop for list-hmi-tags and import-hardware-declaration. Other active commands terminate and replace their worker. |
 | `reset-session` | Requests cancellation and waits for quiescence, then replaces the worker; fails closed after the configured grace period. |
 
 MCP path parameters are restricted by `OPEN_TIA_MCP_ALLOWED_ROOTS`, input size by `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`, and explicit output overwrite by `OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE`.

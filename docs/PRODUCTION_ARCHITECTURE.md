@@ -29,7 +29,7 @@ Every mutation decision is appended to `%LOCALAPPDATA%\OpenTiaToolkit\audit\muta
 
 ## Recovery
 
-If a worker exits, IPC failures map to `WorkerUnavailable`. MCP timeout or cancellation terminates the isolated worker and creates a fresh worker/session. The host never releases a Siemens gate or disposes Siemens objects while a call is executing in the same process.
+If a worker exits, IPC failures map to `WorkerUnavailable`. MCP timeout or cancellation normally replaces the isolated worker. Tag scans and hardware declaration imports use [cooperative checkpoints](MCP_PROTOCOL.md). A hardware import waits for the terminal result so the host can report the actual transaction outcome. The host never releases a Siemens gate or disposes Siemens objects while a call is executing in the same process.
 
 For deterministic failure tests, set `OPEN_TIA_WORKER_FAILURE_INJECTION` to `throw:before-execute`, `throw:after-execute`, `crash:before-execute`, `crash:after-execute`, or `delay:<milliseconds>`. Never enable failure injection in production.
 

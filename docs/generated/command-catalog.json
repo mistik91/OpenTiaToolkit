@@ -5268,7 +5268,7 @@
     },
     {
       "name": "import-hardware-declaration",
-      "description": "Previews a hardware declaration against an empty native V21.1 project without importing or saving",
+      "description": "Previews or transactionally imports a verified hardware declaration into an empty native V21.1 project without saving",
       "category": "Hardware",
       "risk": "Mutating",
       "supportsPreview": true,
@@ -5292,14 +5292,21 @@
           "type": "Boolean",
           "required": false,
           "defaultValue": true,
-          "description": "Preview only. Applying is unavailable"
+          "description": "Preview by default. Set false only after review"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Latest eligible previewHash from this project session, required for apply"
         },
         {
           "name": "confirm",
           "type": "Boolean",
           "required": false,
           "defaultValue": false,
-          "description": "Reserved. Confirmation cannot enable apply"
+          "description": "Explicitly commit the verified import in memory"
         }
       ]
     },

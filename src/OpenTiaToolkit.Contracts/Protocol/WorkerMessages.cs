@@ -40,6 +40,8 @@ public sealed class WorkerRequest
     public bool ReportMilestones { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool ReportTagProgress { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReportImportCheckpoints { get; set; }
 }
 
 public sealed class WorkerResponse
@@ -54,4 +56,6 @@ public sealed class WorkerResponse
     public WorkerMilestone? Milestone { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public TagScanProgress? TagProgress { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ImportCheckpoint { get; set; }
 }

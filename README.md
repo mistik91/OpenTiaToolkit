@@ -24,7 +24,7 @@ OpenTiaToolkit connects to Siemens TIA Portal through TIA Portal Openness. Use t
 
 **Upgrade for the YAML security fix.** The Windows installer and Claude Desktop MCPB include YamlDotNet 18.1.2, which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). Update the package that supplies your worker. The portable agent plugin uses the installed toolkit.
 
-**New in source after preview.14** · [Inspect hardware declarations offline](docs/HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) or [export hardware declaration data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) with native V21.1. [Preview an import](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import-preview) against an empty project without changing it.
+**New in source after preview.14** · [Inspect hardware declarations offline](docs/HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) or [export hardware declaration data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) with native V21.1. [Preview and import hardware](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import) into an empty V21.1 project with transaction and readback checks. Saving is separate.
 
 The [command index](docs/COMMAND_INDEX.md) groups all 214 shared commands and three MCP session tools by task. It includes a WinCC Unified binding check and a PowerShell example for validating blueprints. [Release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md)
 

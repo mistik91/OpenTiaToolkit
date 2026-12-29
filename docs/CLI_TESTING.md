@@ -136,6 +136,17 @@ Optional harness switches:
 - `-CliPath`: points the harness at a different built executable
 - `-OutputRoot`: overrides the default `artifacts/cli-tests` root
 
+## Native hardware declaration acceptance test
+
+Run this opt-in test on a licensed V21.1 installation with an authorized native worker built from the same checkout. Set the path to your actual worker executable.
+
+```powershell
+$env:OPEN_TIA_HWD_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
+dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~HardwareDeclarationAcceptanceTests"
+```
+
+The test starts a separate headless Portal and creates a disposable project under `%TEMP%\hwd-*`. It verifies rollback when Siemens drops a requested setting, rejects reuse of a preview, imports a handwritten PLC and compiles its software. It closes without saving the import and reopens the project to check that it is empty. The scratch directory retains the project and audit log for diagnosis. Without the environment variable the test is skipped.
+
 ## What The Harness Covers
 
 ### Help

@@ -1,0 +1,188 @@
+#if OPENTIA_NATIVE_V211
+using OpenTiaToolkit.Core.Commands;
+using Siemens.Engineering;
+using Siemens.Engineering.HW;
+using Siemens.Engineering.HW.Features;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using YamlDotNet.RepresentationModel;
+using static OpenTiaToolkit.Core.Services.HardwareDeclarationDocument;
+using static OpenTiaToolkit.Core.Services.HardwareDeclarationPackage;
+
+namespace OpenTiaToolkit.Core.Services;
+
+internal sealed partial class HardwareDeclarationImport
+{
+    private CommandResult Apply(Project project, ExclusiveAccess access, HwdProvider provider,
+        HardwareDeclarationInput input, string hash, CommandExecutionContext execution)
+    {
+        var token = execution.CancellationToken;
+        void Checkpoint(string stageName)
+        {
+            execution.ReportProgress(stageName);
+            token.ThrowIfCancellationRequested();
+        }
+        var projectPath = project.Path.FullName;
+        var stage = TextExchangeFiles.CreateStage();
+        var status = "notStarted";
+        string? nativeState = null;
+        var messages = new List<string>();
+        var diagnostics = new List<string>();
+        bool invoked = false;
+        int? observedDevices = null;
+        object Report(bool verified) => CommandArtifactSupport.SerializeJson(new
+        {
+            dryRun = false, previewHash = hash, projectPath, nativeImportPerformed = invoked,
+            transactionStatus = status, nativeState, messages, diagnostics, observedDevices,
+            applied = status == "unknown" ? (bool?)null : status == "committed",
+            verified, rollbackVerified = status == "rolledBack",
+            recoveryRequired = status == "unknown" || (status == "committed" && !verified),
+            saved = false, compilePerformed = false
+        });
+
+        try
+        {
+            var directory = stage.CreateSubdirectory("input");
+            input.Stage(directory);
+            Checkpoint("Before hardware import");
+            using (var transaction = access.Transaction(project, "Import and verify hardware declaration"))
+            {
+                status = "pending";
+                token.ThrowIfCancellationRequested();
+                invoked = true;
+                var imported = provider.ImportFromDocuments(directory, BaseName, HwdImportDocumentOptions.None);
+                nativeState = imported.State.ToString();
+                messages.AddRange(imported.Messages.Select(m => m.Message));
+                observedDevices = HardwareDeclarationExport.AllDevices(project).Length;
+                CheckLog(directory, "log_import_Hardware.hwd.log", diagnostics, token);
+                if (imported.State != HwdDocumentResultState.Success)
+                    throw new InvalidDataException("Siemens did not report complete import success.");
+                Checkpoint("Before hardware verification");
+                VerifyHardware(project, input);
+                var output = stage.CreateSubdirectory("verify");
+                var exported = provider.ExportAsDocuments(output, BaseName);
+                if (exported.State != HwdDocumentResultState.Success)
+                    throw new InvalidDataException("Native verification export failed.");
+                var actual = ReadExport(output, token);
+                CheckLog(output, Log, diagnostics, token);
+                input.Compare(actual);
+                Checkpoint("Before hardware commit");
+                transaction.CommitOnDispose();
+            }
+            status = "committed";
+            VerifyHardware(project, input);
+            return CommandResult.CreateSuccess(Report(true),
+                "Imported and verified hardware in memory. Review diagnostics and compile separately before saving.");
+        }
+        catch (Exception ex)
+        {
+            var failure = _session.RecordReadFailure(ex);
+            if (status == "pending")
+            {
+                status = "unknown";
+                try
+                {
+                    if (project.Path.FullName == projectPath && HardwareDeclarationExport.AllDevices(project).Length == 0 &&
+                        !project.Subnets.Any() && !project.IsModified)
+                        status = "rolledBack";
+                }
+                catch (Exception readError) { _session.RecordReadFailure(readError); }
+            }
+            var reason = ex is OperationCanceledException ? "Import cancelled." : EngineeringFailure.Describe(failure);
+            return CommandResult.CreateFailure($"Hardware import {status}. {reason}", Report(false), failure);
+        }
+        finally { TextExchangeFiles.Cleanup(stage); }
+    }
+
+    private static void CheckLog(DirectoryInfo directory, string name, List<string> diagnostics, CancellationToken token)
+    {
+        var file = new FileInfo(Path.Combine(directory.FullName, name));
+        WaitForLog(file, token);
+        var lines = Encoding.UTF8.GetString(TextExchangeFiles.Read(file)).Split('\n');
+        bool failed = false;
+        foreach (var line in lines)
+        {
+            if (line.Contains(" ERROR:") || line.Contains(" ERROR :") || line.Contains(" FATAL:") || line.Contains(" FATAL :"))
+                failed = true;
+            else if (!line.Contains(" WARN :") && !line.Contains(" WARN:")) continue;
+            diagnostics.Add(line.Trim());
+        }
+        if (failed) throw new InvalidDataException("The native hardware log contains errors.");
+    }
+
+    private static IEnumerable<DeviceItem> Tree(IEnumerable<DeviceItem> items) =>
+        items.SelectMany(item => new[] { item }.Concat(Tree(item.DeviceItems)));
+
+    private static void VerifyHardware(Project project, HardwareDeclarationInput input)
+    {
+        var doc = input.Document;
+        string Name(string id) => input.ProjectName(id);
+        var devices = HardwareDeclarationExport.AllDevices(project);
+        if (devices.Length != doc.DeviceIds.Length || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
+            throw new InvalidDataException("Unexpected device inventory or device proxy.");
+        var networks = new Dictionary<string, NetworkInterface>(StringComparer.Ordinal);
+        foreach (var station in Rows(doc.Root, "Devices"))
+        {
+            var id = Required(station, "Name");
+            var device = devices.Single(d => d.Name == Name(id));
+            var items = Tree(device.DeviceItems).Distinct().ToArray();
+            foreach (var module in Rows(station, "Modules"))
+            {
+                var key = id + "/" + Required(module, "Name");
+                var type = (YamlMappingNode)module.Children["TypeIdentifier"];
+                var identifier = "OrderNumber:" + Required(type, "OrderNumber") + "/" + Required(type, "Version");
+                var item = items.SingleOrDefault(i => i.Name == Name(key) && i.PositionNumber.ToString() == Required(module, "Slot")
+                    && i.TypeIdentifier == identifier) ?? throw new InvalidDataException($"Module readback failed at {key}.");
+                var descendants = Tree(new[] { item }).Distinct().ToArray();
+                foreach (var io in Rows(module, "Submodules").Concat(new[] { module }))
+                {
+                    if (!io.Children.TryGetValue("IoConfiguration", out var config)) continue;
+                    foreach (var direction in new[] { "Input", "Output" })
+                    {
+                        var start = Field((YamlMappingNode)config, direction + "Address");
+                        if (start != null && !descendants.SelectMany(i => i.Addresses).Any(a =>
+                            a.IoType.ToString() == direction && a.StartAddress.ToString() == start))
+                            throw new InvalidDataException($"IO address readback failed at {key}.");
+                    }
+                }
+                foreach (var port in Rows(module, "Interfaces"))
+                {
+                    var reference = key + "/" + Required(port, "Name");
+                    var network = descendants.Select(i => i.GetService<NetworkInterface>()).OfType<NetworkInterface>().Single();
+                    networks.Add(reference, network);
+                    foreach (var address in Rows(port, "Addresses"))
+                    {
+                        var ip = Required(address, "Address").Split('/')[0];
+                        if (!network.Nodes.Any(n => n.GetAttribute("Address")?.ToString() == ip))
+                            throw new InvalidDataException($"IP address readback failed at {reference}.");
+                    }
+                }
+            }
+        }
+
+        if (project.Subnets.Count != Rows(doc.Root, "SimaticSubnets").Count())
+            throw new InvalidDataException("Subnet inventory differs.");
+        foreach (var subnet in Rows(doc.Root, "SimaticSubnets"))
+        {
+            var name = Name(Required(subnet, "Name"));
+            if (!project.Subnets.Any(s => s.Name == name) || Rows(subnet, "Interfaces").Any(link =>
+                !networks[Required(link, "Ref")].Nodes.Any(n => n.ConnectedSubnet?.Name == name)))
+                throw new InvalidDataException("Subnet binding differs.");
+        }
+        foreach (var system in Rows(doc.Root, "IoSystems"))
+        {
+            var name = Name(Required(system, "Name"));
+            foreach (var controller in Rows(system, "ControllerInterfaces"))
+                if (!networks[Required(controller, "Ref")].IoControllers.Any(c => c.IoSystem?.Name == name))
+                    throw new InvalidDataException("IO controller differs.");
+            foreach (var member in Rows(system, "DeviceInterfaces"))
+                if (!networks[Required(member, "Ref")].IoConnectors.Any(c => c.ConnectedToIoSystem?.Name == name))
+                    throw new InvalidDataException("IO membership differs.");
+        }
+    }
+}
+#endif

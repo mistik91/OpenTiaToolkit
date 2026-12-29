@@ -13,14 +13,14 @@ using System.Runtime.CompilerServices;
 
 namespace OpenTiaToolkit.Core.Services;
 
-internal sealed class HardwareDeclarationImport
+internal sealed partial class HardwareDeclarationImport
 {
-    private const string Requirement = "Hardware declaration import preview requires the native V21.1 worker and TIA Portal V21.1.";
+    private const string Requirement = "Hardware declaration import requires the native V21.1 worker and TIA Portal V21.1.";
 
     internal static object NativeCapability()
     {
         bool available = TiaPortalAssemblyResolver.SupportsNativeV211;
-        return new { available, previewOnly = true, applyAvailable = false, unavailableReason = available ? null : Requirement };
+        return new { available, previewOnly = false, applyAvailable = available, unavailableReason = available ? null : Requirement };
     }
 
     internal Task<CommandResult> ExecuteAsync(CommandArgs args, CommandExecutionContext execution)
@@ -29,10 +29,7 @@ internal sealed class HardwareDeclarationImport
         if (TiaPortalAssemblyResolver.SupportsNativeV211)
         {
             execution.CancellationToken.ThrowIfCancellationRequested();
-            var source = ReadPreviewSource(args);
-            if (!source.Success) return Task.FromResult(source);
-            return _session.RunExclusiveAsync(() => Task.FromResult(Run(args.GetString("expected-project-path"),
-                (JsonElement)source.Data!, execution)));
+            return _session.RunExclusiveAsync(() => Task.FromResult(Run(args, execution)));
         }
 #endif
         return Task.FromResult(CommandResult.CreateValidationFailure(Requirement, NativeCapability()));
@@ -40,31 +37,58 @@ internal sealed class HardwareDeclarationImport
 
 #if OPENTIA_NATIVE_V211
     private readonly EngineeringSessionContext _session;
-    private readonly ConditionalWeakTable<Project, string> _sessions = new();
+    private readonly ConditionalWeakTable<Project, HardwareReview> _sessions = new();
 
     public HardwareDeclarationImport(EngineeringSessionContext session) => _session = session;
 
-    private CommandResult Run(string expected, JsonElement source, CommandExecutionContext execution)
+    private CommandResult Run(CommandArgs args, CommandExecutionContext execution)
     {
         try
         {
             execution.CancellationToken.ThrowIfCancellationRequested();
+            var requestError = ValidateRequest(args);
+            if (requestError != null) return Blocked(requestError);
+            var expected = args.GetString("expected-project-path");
+            bool dryRun = args.GetBool("dry-run", true);
             _session.ThrowIfProjectUnavailable();
             if (_session.Session != null || _session.Project is not Project project || _session.Portal == null)
                 return Blocked("Open a standalone project before previewing hardware declaration import.");
 
-            using var access = _session.Portal.ExclusiveAccess("Preview hardware declaration import");
+            using var access = _session.Portal.ExclusiveAccess("Hardware declaration import");
+            var review = _sessions.GetValue(project, _ => new HardwareReview());
+            string? previous = review.Take();
+            var reader = new HardwareDeclarationInspection();
+            var result = reader.ReadSource(args);
+            if (!result.Success) return Blocked(result.Message, result.Data);
+            var source = (JsonElement)result.Data!;
             var path = project.Path.FullName;
             if (!MatchesProject(expected, path))
                 return Blocked("The selected project does not match expected-project-path.", projectPath: path);
             var devices = HardwareDeclarationExport.AllDevices(project);
             var proxies = devices.Where(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)).Select(d => d.Name).ToArray();
             var subnets = project.Subnets.Select(s => s.Name).ToArray();
-            if (project.GetService<HwdProvider>() == null)
+            var provider = project.GetService<HwdProvider>();
+            if (provider == null)
                 return Blocked("The hardware declaration provider is unavailable.", projectPath: path);
             execution.CancellationToken.ThrowIfCancellationRequested();
-            return Preview(source, path, _sessions.GetValue(project, _ => Guid.NewGuid().ToString("N")),
-                project.IsModified, devices.Select(d => d.Name).ToArray(), proxies, subnets);
+            var input = reader.Input;
+            var preview = Preview(source, path, review.Session, project.IsModified,
+                devices.Select(d => d.Name).ToArray(), proxies, subnets, input);
+            if (!preview.Success) return preview;
+            var data = (JsonElement)preview.Data!;
+            if (!data.GetProperty("applyAvailable").GetBoolean())
+                return dryRun ? preview : CommandResult.CreateValidationFailure("This declaration is inspection-only. Review applyBlockers.", data);
+
+            var hash = data.GetProperty("previewHash").GetString()!;
+            if (dryRun)
+            {
+                review.Remember(hash);
+                return preview;
+            }
+            if (!HardwareReview.Matches(previous, hash, args.GetString("preview-sha256")))
+                return Blocked("Missing, consumed or stale preview. Review a new dry run.");
+            review.Rotate();
+            return Apply(project, access, provider, input, hash, execution);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -74,15 +98,16 @@ internal sealed class HardwareDeclarationImport
     }
 #endif
 
-    internal static CommandResult ReadPreviewSource(CommandArgs args)
+    internal static string? ValidateRequest(CommandArgs args)
     {
-        if (args.Has("dry-run") && !args.GetBool("dry-run"))
-            return Blocked("Hardware declaration import is preview-only. Use dry-run=true.");
+        if (args.Has("dry-run") && !bool.TryParse(args.GetString("dry-run"), out _))
+            return "Specify a boolean dry-run.";
+        if (!args.GetBool("dry-run", true) && (!args.GetBool("confirm") ||
+            string.IsNullOrWhiteSpace(args.GetString("preview-sha256"))))
+            return "Apply requires confirm=true and preview-sha256 from a reviewed dry run.";
         if (!IsAbsolutePath(args.GetString("expected-project-path")) || !IsAbsolutePath(args.GetString("source-path")))
-            return Blocked("Use absolute paths for expected-project-path and source-path.");
-
-        var source = HardwareDeclarationInspection.Read(args);
-        return source.Success ? source : Blocked(source.Message, source.Data);
+            return "Use absolute paths for expected-project-path and source-path.";
+        return null;
     }
 
     private static CommandResult Blocked(string message, object? source = null, string? projectPath = null) =>
@@ -107,7 +132,7 @@ internal sealed class HardwareDeclarationImport
         IsAbsolutePath(expected) && string.Equals(Path.GetFullPath(expected), actual, StringComparison.OrdinalIgnoreCase);
 
     internal static CommandResult Preview(JsonElement source, string projectPath, string session, bool modified,
-        string[] devices, string[] deviceProxies, string[] subnets)
+        string[] devices, string[] deviceProxies, string[] subnets, HardwareDeclarationInput input)
     {
         var target = new { projectPath, modified, devices, deviceProxies, subnets };
         var provenance = source.GetProperty("provenance");
@@ -120,12 +145,13 @@ internal sealed class HardwareDeclarationImport
         if (provenance.GetProperty("deviceCoverage").GetString() == "partial")
             blockers.Add("The export is partial. Review the skipped devices.");
 
-        // This fingerprint identifies a review, never permission to apply.
-        string? previewHash = blockers.Count == 0 ? TextExchangeFiles.Hash(new
+        var applyBlockers = input.Check(source);
+        string? previewHash = blockers.Count == 0 && applyBlockers.Length == 0 ? TextExchangeFiles.Hash(new
         {
             session,
             target,
             mode = "None",
+            sourcePath = input.Path,
             yaml = source.GetProperty("sourceSha256").GetString(),
             lockFile = source.GetProperty("lockFile"),
             manifest = source.TryGetProperty("manifestSha256", out var manifest) ? manifest.GetString() : null
@@ -133,7 +159,8 @@ internal sealed class HardwareDeclarationImport
         var report = CommandArtifactSupport.SerializeJson(new
         {
             dryRun = true,
-            applyAvailable = false,
+            applyAvailable = previewHash != null,
+            applyBlockers,
             nativeImportPerformed = false,
             previewHash,
             target,
@@ -141,7 +168,9 @@ internal sealed class HardwareDeclarationImport
             source
         });
         return blockers.Count == 0
-            ? CommandResult.CreateSuccess(report, "Preview only. Review source coverage, diagnostics and safety flags. Native importability is unverified.")
+            ? CommandResult.CreateSuccess(report, applyBlockers.Length == 0
+                ? "Review coverage and settings before applying. Compilation and native importability are unverified."
+                : "Inspection only. Review applyBlockers.")
             : CommandResult.CreateValidationFailure(string.Join(" ", blockers), report);
     }
 }

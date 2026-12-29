@@ -80,7 +80,7 @@ foreach ($command in @($catalog.commands | Sort-Object name)) {
 [void]$mcpReference.AppendLine('| Tool | Description |')
 [void]$mcpReference.AppendLine('|---|---|')
 [void]$mcpReference.AppendLine('| `operation-status` | Reports the active operation and scanned and matched counts for list-hmi-tags. |')
-[void]$mcpReference.AppendLine('| `cancel-operation` | Requests a cooperative stop for list-hmi-tags. For other active operations it terminates and replaces the worker. |')
+[void]$mcpReference.AppendLine('| `cancel-operation` | Requests a cooperative stop for list-hmi-tags and import-hardware-declaration. Other active commands terminate and replace their worker. |')
 [void]$mcpReference.AppendLine('| `reset-session` | Requests cancellation and waits for quiescence, then replaces the worker; fails closed after the configured grace period. |')
 [void]$mcpReference.AppendLine()
 [void]$mcpReference.AppendLine('MCP path parameters are restricted by `OPEN_TIA_MCP_ALLOWED_ROOTS`, input size by `OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`, and explicit output overwrite by `OPEN_TIA_MCP_ALLOW_FILE_OVERWRITE`.')

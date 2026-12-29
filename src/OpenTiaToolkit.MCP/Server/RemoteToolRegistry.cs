@@ -20,6 +20,7 @@ namespace OpenTiaToolkit.MCP.Server;
 public sealed class ToolRegistry : IDisposable
 {
     private const string ApplyAlarmTool = "apply-unified-discrete-alarms";
+    private const string HardwareImportTool = "import-hardware-declaration";
     private const string ListTagsTool = "list-hmi-tags";
     private static readonly HashSet<string> InfrastructureToolNames =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -81,7 +82,7 @@ public sealed class ToolRegistry : IDisposable
     {
         var tools = _commands.Values.Select(ToTool).ToList();
         tools.Add(BuiltIn("operation-status", "Reports the active isolated worker operation."));
-        tools.Add(BuiltIn("cancel-operation", "Stops list-hmi-tags at its next scan checkpoint. Other active commands terminate and replace their worker."));
+        tools.Add(BuiltIn("cancel-operation", "Requests a cooperative stop for list-hmi-tags and import-hardware-declaration. Other active commands terminate and replace their worker."));
         tools.Add(BuiltIn("reset-session", "Replaces the isolated V21 worker and its Siemens session."));
         return tools.OrderBy(tool => tool.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -163,6 +164,10 @@ public sealed class ToolRegistry : IDisposable
                         operation.CancelRequested = true;
                     }
                     TryCancel(operationCancellation);
+                    // A synchronous Siemens import can outlast the timeout. Keep the pipe and gate
+                    // until rollback or commit is known, including a late cancellation after commit.
+                    if (string.Equals(toolName, HardwareImportTool, StringComparison.OrdinalIgnoreCase))
+                        return Result(await execution.ConfigureAwait(false));
                     var message = $"Tool '{toolName}' exceeded {_options.ToolTimeout.Value.TotalSeconds:0.###} seconds.";
                     if (operation.IsTagScan &&
                         await Task.WhenAny(execution, Task.Delay(_options.SessionResetGracePeriod)).ConfigureAwait(false) == execution)
@@ -231,6 +236,8 @@ public sealed class ToolRegistry : IDisposable
         }
         if (active == null) return Result(Success("No operation is active."));
         TryCancel(activeCancellation);
+        if (string.Equals(active.ToolName, HardwareImportTool, StringComparison.OrdinalIgnoreCase))
+            return Result(Success("Requested cancellation at the next hardware import checkpoint. Wait for the final transaction status."));
         if (active.IsTagScan)
             return Result(Success("Requested cancellation of list-hmi-tags at the next scan checkpoint. Wait for the active call to finish."));
         ReplaceWorker(force: true);

@@ -54,7 +54,7 @@ internal static class HardwareDeclarationPackage
 
     // A directory listing can still report zero bytes when Siemens returns. Check the
     // open handle and wait briefly for a pending writer without reading an unfinished log.
-    private static void WaitForLog(FileInfo file, CancellationToken token)
+    internal static void WaitForLog(FileInfo file, CancellationToken token)
     {
         for (int attempt = 0; ; attempt++)
         {
