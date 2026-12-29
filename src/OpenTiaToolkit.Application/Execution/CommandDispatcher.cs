@@ -61,6 +61,17 @@ public sealed class CommandDispatcher
                     started,
                     ErrorCode.WorkerUnavailable,
                     ex.InnerException?.Message ?? ex.Message);
+                if (!decision.Preview && descriptor.Name == "import-hardware-declaration")
+                {
+                    outcome.Message += " Hardware import outcome unknown. Inspect the project before retrying.";
+                    outcome.Error!.Message = outcome.Message;
+                    outcome.Data = System.Text.Json.JsonSerializer.SerializeToElement(new
+                    {
+                        transactionStatus = "unknown",
+                        recoveryRequired = true,
+                        verified = false
+                    });
+                }
             }
         }
 

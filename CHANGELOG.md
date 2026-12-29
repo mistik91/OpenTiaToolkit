@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- [Hardware declaration import preview](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import-preview) for empty standalone V21.1 targets. Apply remains unavailable.
+- [Hardware declaration import](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import) for empty standalone V21.1 targets, with preview by default, verified transactional apply and cooperative cancellation.
 - Offline hardware declaration inspection for CLI and MCP, with optional Siemens lock validation and source coverage tracked in a separate export manifest.
 - [Hardware declaration export](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) for standalone projects with the native V21.1 worker. CLI and MCP report device coverage, list skipped devices and block known device proxies before export.
 

@@ -164,7 +164,7 @@ For project integrity and existing PLC tag checks, use the native V21.1 worker a
 
 [Offline declaration inspection](HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) works with either worker without a Portal session.
 
-[Hardware declaration import preview](HARDWARE_AUTOMATION.md#hardware-declaration-import-preview) requires the native V21.1 worker. Check `capabilities.hardwareDeclarationImport.available`. Only dry runs are supported.
+[Hardware declaration import](HARDWARE_AUTOMATION.md#hardware-declaration-import) requires the native V21.1 worker. Check `data.hardwareDeclarationImport.applyAvailable` in `capabilities` and `data.applyAvailable` in the preview. Older workers may expose only the preview.
 
 [Hardware declaration export](HARDWARE_AUTOMATION.md#hardware-declaration-export) requires the native V21.1 profile, a standalone project and an appropriate STEP 7 license. Check `capabilities.hardwareDeclarationExport` and review device coverage after export.
 

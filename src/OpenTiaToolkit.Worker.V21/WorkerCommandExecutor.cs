@@ -98,7 +98,7 @@ internal sealed class WorkerCommandExecutor
         }
         catch (OperationCanceledException) when (context?.CancellationToken.IsCancellationRequested == true)
         {
-            return Failure(invocation, started, ErrorCode.Cancelled, "Tag scan cancelled. No partial results were written.");
+            return Failure(invocation, started, ErrorCode.Cancelled, "Command cancelled before completion.");
         }
         catch (Exception ex)
         {

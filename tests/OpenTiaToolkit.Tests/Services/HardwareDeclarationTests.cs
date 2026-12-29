@@ -334,33 +334,98 @@ public sealed class HardwareDeclarationTests
             ["confirm"] = true
         })
         { RequireResolvedFileAccess = (_, _) => Assert.Fail("Unexpected file access.") };
-        var result = HardwareDeclarationImport.ReadPreviewSource(args);
-        Assert.IsFalse(result.Success);
-        Assert.IsTrue(result.IsValidationFailure);
-        var report = (JsonElement)result.Data!;
-        Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
-        Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+        Assert.IsNotNull(HardwareDeclarationImport.ValidateRequest(args));
     }
 
     [TestMethod]
-    public void PreviewRejectsBrokenLockAsLocalValidationAndPreservesDiagnostics()
+    public void ApplyRequiresConfirmationAndReviewedHash()
+    {
+        var values = new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["source-path"] = @"C:\Export\Hardware.yml",
+            ["expected-project-path"] = @"C:\Line\Line.ap21_1",
+            ["dry-run"] = false
+        };
+        Assert.IsNotNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+        values["preview-sha256"] = "review";
+        Assert.IsNotNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+        values["confirm"] = true;
+        Assert.IsNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+        var review = new HardwareReview();
+        review.Remember("review");
+        Assert.IsFalse(HardwareReview.Matches(review.Take(), "changed", "review"));
+        Assert.IsFalse(HardwareReview.Matches(review.Take(), "review", "review"));
+        review.Remember("review");
+        Assert.IsTrue(HardwareReview.Matches(review.Take(), "review", "review"));
+        Assert.IsFalse(HardwareReview.Matches(review.Take(), "review", "review"));
+    }
+
+    private const string SimpleStation = "Devices: [{Name: PLC, Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V1.0}}]}]";
+
+    [TestMethod]
+    public void StagingUsesReviewedBytesAndIgnoresUnrelatedFiles()
     {
         WithPackage(dir =>
         {
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, SimpleStation);
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(path, null).Data!;
+            Assert.AreEqual(0, reader.Input.Check(data).Length);
+            Assert.AreEqual("CPU", reader.Input.ProjectName("PLC/CPU"));
+            File.WriteAllText(path, "changed");
             File.WriteAllText(Path.Combine(dir.FullName, Lock), "{bad");
-            var args = new CommandArgs(new()
-            {
-                ["expected-project-path"] = @"C:\Line\Line.ap21_1",
-                ["source-path"] = Path.Combine(dir.FullName, Yaml)
-            });
-            var result = HardwareDeclarationImport.ReadPreviewSource(args);
-            Assert.IsFalse(result.Success);
-            Assert.IsTrue(result.IsValidationFailure);
+            var stage = dir.CreateSubdirectory("apply");
+            reader.Input.Stage(stage);
+            Assert.AreEqual(1, stage.GetFiles().Length);
+            Assert.AreEqual(SimpleStation, File.ReadAllText(Path.Combine(stage.FullName, Yaml)));
+            Assert.AreEqual("changed", File.ReadAllText(path));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("Parameters: {Failsafe_Activated: True}")]
+    [DataRow("Parameters: {MasterSecretConfiguration: Other}")]
+    [DataRow("AccessProtection: {AccessLevel: FullAccess}")]
+    [DataRow("Parameters: {Password: sensitive}")]
+    [DataRow("Parameters: {FilePath: external}")]
+    [DataRow("Submodules: [{Name: Sub, Slot: 1, Interfaces: [{Name: X1}]}]")]
+    [DataRow("Submodules: [{Name: Sub, Slot: 1, Submodules: [{Name: Deep, Slot: 1}]}]")]
+    [DataRow("Interfaces: [{Name: X1}, {Name: X2}]")]
+    public void UnsupportedSettingsAndLayoutsAreInspectionOnly(string setting)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, SimpleStation.Replace("Slot: 1", "Slot: 1, " + setting));
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(path, null).Data!;
+            var result = HardwareDeclarationImport.Preview(data, "target", "session", false,
+                Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), reader.Input);
             var report = (JsonElement)result.Data!;
-            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.IsTrue(report.GetProperty("applyBlockers").GetArrayLength() > 0);
+            Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
             Assert.IsFalse(report.TryGetProperty("previewHash", out _));
-            Assert.AreEqual(result.Message, report.GetProperty("source").GetProperty("diagnostics")[0].GetString());
-            Assert.AreEqual(result.Message, report.GetProperty("blockers")[0].GetString());
+        });
+    }
+
+    [TestMethod]
+    public void VerificationAllowsGeneratedDefaultsButRequiresAllRequestedValuesAndTypes()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, SimpleStation);
+            var reader = new HardwareDeclarationInspection();
+            reader.Inspect(path, null);
+            void Compare(string actual) => reader.Input.Compare(new HardwareDeclarationDocument(System.Text.Encoding.UTF8.GetBytes(actual), null));
+            Compare(SimpleStation.Replace("Slot: 1", "Parameters: {Extra: True}, Slot: 1"));
+            Assert.ThrowsException<InvalidDataException>(() => Compare(SimpleStation.Replace("Slot: 1", "Slot: 2")));
+            Assert.ThrowsException<InvalidDataException>(() => Compare(SimpleStation.Replace(", Version: V1.0", "")));
+            Assert.ThrowsException<InvalidDataException>(() => Compare(SimpleStation.Replace("Slot: 1", "Slot: [1]")));
         });
     }
 
@@ -390,8 +455,10 @@ public sealed class HardwareDeclarationTests
             Assert.IsTrue(Publish(dir, output, "line.ap21_1", inventory, "Success", Array.Empty<string>, null, default).Success);
             if (condition == "stale") File.AppendAllText(Path.Combine(output.FullName, Yaml), "\n");
             string[] If(string key) => condition == key ? new[] { key } : Array.Empty<string>();
-            var result = HardwareDeclarationImport.Preview(Inspect(output), "target", "session", condition == "modified",
-                If("device"), If("proxy"), If("subnet"));
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+            var result = HardwareDeclarationImport.Preview(source, "target", "session", condition == "modified",
+                If("device"), If("proxy"), If("subnet"), reader.Input);
             Assert.IsFalse(result.Success);
             Assert.IsTrue(result.IsValidationFailure);
             var report = (JsonElement)result.Data!;
@@ -407,14 +474,20 @@ public sealed class HardwareDeclarationTests
         WithPackage(dir =>
         {
             var output = Destination(dir);
-            Assert.IsTrue(Publish(dir, output, "line.ap21_1", new[] { "My PLC" }, "Success", Array.Empty<string>, null, default).Success);
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation);
+            File.WriteAllText(Path.Combine(dir.FullName, Lock), """
+                {"Version":1,"TiaImExEntries":[{"Ref":"PLC","Parameters":{"Name":"PLC"}},{"Ref":"PLC/CPU","Parameters":{"Name":"CPU"}}]}
+                """);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", new[] { "PLC" }, "Success", Array.Empty<string>, null, default).Success);
             string Hash(string session = "one", string target = "line")
             {
-                var result = HardwareDeclarationImport.Preview(Inspect(output), target, session, false,
-                    Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>());
+                var reader = new HardwareDeclarationInspection();
+                var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+                var result = HardwareDeclarationImport.Preview(source, target, session, false,
+                    Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), reader.Input);
                 Assert.IsTrue(result.Success, result.Message);
                 var report = (JsonElement)result.Data!;
-                Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
+                Assert.IsTrue(report.GetProperty("applyAvailable").GetBoolean());
                 return report.GetProperty("previewHash").GetString()!;
             }
             var initial = Hash();

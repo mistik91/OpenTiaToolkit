@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including offline hardware declaration inspection, native V21.1 hardware declaration import preview and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including offline hardware declaration inspection, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -15,11 +15,15 @@ Device-specific catalog IDs and GSD parameter byte meanings belong in project in
 
 For a local declaration, check that the installed worker lists `inspect-hardware-declaration`. If unavailable, report the version gap. Otherwise call `inspect-hardware-declaration` with the absolute path to the `.yml` or `.hwl.yml` file as `source-path`. No connection is needed. Keep same-base companions beside it. Stop on malformed or mismatched locks. Never pass a malformed lock to Siemens. Review diagnostics, safety and protection flags, controller ownership and unassigned addresses. Flag repeated GSDML slots for catalog review. Never remove entries to suppress a warning. Report partial or unknown source coverage explicitly. Offline validity cannot establish importability, safety or compile readiness.
 
-## Hardware declaration import preview
+## Hardware declaration import
 
-Inspect offline first. Use `doctor` to verify the native V21.1 worker. Check that `capabilities` returns `data.hardwareDeclarationImport.available=true`. The compatibility worker also lists the command. Confirm the intended standalone disposable project with `get-project-info`. Pass its `data.Path` as `expected-project-path`, the absolute YAML file as `source-path` and `dry-run=true` to `import-hardware-declaration`.
+Inspect offline first. Use `doctor` to verify the native V21.1 worker. Check that `capabilities` returns `data.hardwareDeclarationImport.available=true`. The compatibility worker also lists the command. Use a separate Portal instance for import and confirm the intended standalone disposable project with `get-project-info`. Pass its `data.Path` as `expected-project-path`, the absolute YAML file as `source-path` and `dry-run=true` to `import-hardware-declaration`.
 
-The preview checks for devices, proxies, subnets and unsaved changes. Report `data.target` and `data.blockers` when available. Stop on conflicts. Never clear hardware, discard edits or remove companions to force a preview. Report partial or unknown coverage from `data.source.provenance`, diagnostics and safety or protection flags. A successful preview has `nativeImportPerformed=false`. Its `previewHash` is session-specific. Apply is unavailable even with confirmation. Do not claim a native import or a successful compile.
+The preview checks for devices, proxies, subnets and unsaved changes. Report `data.target` and `data.blockers` when available. Stop on conflicts. Never clear hardware, discard edits or remove companions to force a preview. Report partial or unknown coverage from `data.source.provenance`, diagnostics and safety or protection flags. A successful preview has `nativeImportPerformed=false`. Require both `data.hardwareDeclarationImport.applyAvailable=true` from capabilities and `data.applyAvailable=true` from the preview. Report `applyBlockers` and stop for inspection-only inputs, including GSDML, failsafe parameters, unsupported protection settings, multiple interfaces on a module, interfaces on submodules or deeper nesting. Review the actual YAML locally before applying. The preview omits parameter values. Avoid copying sensitive settings into reports.
+
+After explicit authorization, call `import-hardware-declaration` directly with the same paths in the same project session with `dry-run=false`, `confirm=true` and `preview-sha256` set to the latest reviewed `data.previewHash`. Preview again after a failed attempt or change. Verify `transactionStatus=committed`, `applied=true` and `verified=true`. Inspect messages and diagnostics, read hardware back and compile separately. Saving requires separate authorization.
+
+For cancellation or timeout, wait for the terminal result. Report rollback only with `rollbackVerified=true`. If status is unknown, the response is missing or `recoveryRequired=true`, stop and verify the actual project before any retry or save.
 
 ## Hardware declaration export
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "Hardware Configuration Workflow"
   short_description: "Plan greenfield and safe OpenTiaToolkit hardware automation."
-  default_prompt: "Use $hardware-configuration-workflow to inspect hardware declarations offline, export them or preview their import with V21.1, check device coverage, bootstrap devices, or apply guarded hardware patches."
+  default_prompt: "Use $hardware-configuration-workflow to inspect hardware declarations offline, export them or preview and verify transactional imports with V21.1, check device coverage, bootstrap devices, or apply guarded hardware patches."

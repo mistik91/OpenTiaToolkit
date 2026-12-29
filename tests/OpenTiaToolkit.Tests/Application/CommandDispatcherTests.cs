@@ -81,6 +81,38 @@ namespace OpenTiaToolkit.Tests.Application
             StringAssert.Contains(outcome.Message, "pipe closed");
         }
 
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task LostHardwareImportResponseRequiresRecoveryOnlyForApply(bool preview)
+        {
+            const string name = "import-hardware-declaration";
+            var dispatcher = new CommandDispatcher(
+                new RecordingTransport { Failure = new IOException("pipe closed") },
+                new MutationPolicy(), new RecordingJournal(),
+                new[] { new CommandDescriptor { Name = name, Risk = CommandRisk.Mutating, SupportsPreview = true } });
+            var outcome = await dispatcher.ExecuteAsync(new CommandInvocation
+            {
+                CommandName = name,
+                Arguments = new Dictionary<string, JsonElement>
+                {
+                    ["dry-run"] = Json(preview ? "true" : "false"),
+                    ["confirm"] = Json("true")
+                }
+            }, CancellationToken.None);
+
+            Assert.AreEqual(ErrorCode.WorkerUnavailable, outcome.Error?.Code);
+            Assert.AreEqual(outcome.Message, outcome.Error?.Message);
+            if (preview) Assert.IsNull(outcome.Data);
+            else
+            {
+                var report = outcome.Data.GetValueOrDefault();
+                Assert.AreEqual("unknown", report.GetProperty("transactionStatus").GetString());
+                Assert.IsTrue(report.GetProperty("recoveryRequired").GetBoolean());
+                Assert.IsFalse(report.GetProperty("verified").GetBoolean());
+            }
+        }
+
         private static CommandDispatcher CreateDispatcher(
             RecordingTransport transport,
             RecordingJournal journal,

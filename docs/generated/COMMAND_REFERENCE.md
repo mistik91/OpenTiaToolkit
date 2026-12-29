@@ -207,14 +207,15 @@ Gets nested hardware devices and device items with reusable hardware target path
 
 ### import-hardware-declaration
 
-Previews a hardware declaration against an empty native V21.1 project without importing or saving
+Previews or transactionally imports a verified hardware declaration into an empty native V21.1 project without saving
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---:|---|---|
 | `expected-project-path` | String | yes |  | Absolute path of the open standalone project file |
 | `source-path` | Path | yes |  | Absolute path of the .yml or .hwl.yml file |
-| `dry-run` | Boolean | no | True | Preview only. Applying is unavailable |
-| `confirm` | Boolean | no | False | Reserved. Confirmation cannot enable apply |
+| `dry-run` | Boolean | no | True | Preview by default. Set false only after review |
+| `preview-sha256` | String | no |  | Latest eligible previewHash from this project session, required for apply |
+| `confirm` | Boolean | no | False | Explicitly commit the verified import in memory |
 
 ### inspect-automationml
 

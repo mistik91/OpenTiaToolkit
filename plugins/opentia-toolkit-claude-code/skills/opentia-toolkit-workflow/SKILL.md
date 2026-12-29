@@ -16,7 +16,7 @@ Keep this skill thin. After routing, follow the specialized skill or the MCP too
 1. Establish the request domain:
    - TIA instance, project lifecycle, devices, PLC/HMI target discovery: use `basic-tia-interaction`.
    - Unified HMI screens, tag tables, WinCCML exchange, V21.1 Unified master copies, or engineering recipes: use `hmi-unified-agent-editing`.
-   - For Hardware Declaration Data, use `hardware-configuration-workflow`. Run `inspect-hardware-declaration` offline. Native V21.1 supports `export-hardware-declaration` and preview-only `import-hardware-declaration`.
+   - For Hardware Declaration Data, use `hardware-configuration-workflow`. Run `inspect-hardware-declaration` offline. Native V21.1 supports `export-hardware-declaration` and guarded `import-hardware-declaration`. Preview before applying and verify the transaction outcome.
    - AutomationML AR APC inspection, preview, or reconciliation: use `hardware-configuration-workflow`.
    - Generic catalog, module/submodule, PROFINET, IO address, Startdrive telegram, GSD/GSDML parameter, or `apply-hardware-patch` work: use `hardware-configuration-workflow`.
    - PLC blocks, types, source files, compile, import/export, tags, cross-references, watch tables, technology objects, alarm text lists, CSV tag updates, or find/replace rename work: use `plc-block-and-tag-workflow`.
@@ -35,7 +35,7 @@ Keep this skill thin. After routing, follow the specialized skill or the MCP too
 
 ## Shared MCP Rules
 
-Keep OpenTiaToolkit MCP calls serial. If the server reports an active operation or a client timeout hides a result, call `operation-status` to inspect the active operation and latest progress, then wait for the in-flight operation to finish and verify the target state before retrying. Use `cancel-operation` for cooperative cancellation when a tool supports it, and reserve `reset-session` for recovery when the MCP gate or TIA attachment must be discarded. Reset waits for quiescence and fails closed if a vendor call remains alive; when that happens, terminate and restart the MCP process rather than retrying reset or another TIA command in the same process. PLC batch tag commands (`modify-tags`, `find-replace-tags`, `find-replace-db-members`, and `find-replace-udt-members`) report item progress and honor cancellation between items and before TIA write calls.
+Keep OpenTiaToolkit MCP calls serial. If the server reports an active operation or a client timeout hides a result, call `operation-status` to inspect the active operation and latest progress, then wait for the in-flight operation to finish and verify the target state before retrying. Use `cancel-operation` for cooperative cancellation when a tool supports it, and reserve `reset-session` for recovery when the MCP gate or TIA attachment must be discarded. Reset waits for active calls to finish. During a hardware declaration import, wait for the final transaction result even after a timeout. Do not force a restart while the import is active. If the result is lost, treat the outcome as unknown and inspect the project before any retry or save. For other operations, if reset fails because a vendor call remains stuck, restart the MCP process before issuing another TIA command. PLC batch tag commands (`modify-tags`, `find-replace-tags`, `find-replace-db-members`, and `find-replace-udt-members`) report item progress and honor cancellation between items and before TIA write calls.
 
 Prefer read-only discovery before mutation:
 

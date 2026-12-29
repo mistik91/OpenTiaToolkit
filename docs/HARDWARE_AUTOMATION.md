@@ -24,22 +24,43 @@ The inspector reads only the selected declaration and its optional same-base com
 - `provenance.status=matched` means the export manifest matches the YAML and lock hashes and inventory. This detects drift but does not authenticate the author. Check `provenance.deviceCoverage` and `skippedDevices`. With a missing or stale manifest, coverage is unknown. A matching lock alone cannot establish completeness.
 - `nativeValidationPerformed=false` always applies. Catalog support, license checks, actual IO assignment and compilation require separate verification. The handwritten example demonstrates structure only. Native testing found missing controller credential settings during compilation.
 
-## Hardware declaration import preview
+## Hardware declaration import
 
-Available in source after preview.14. First inspect the declaration offline. The PowerShell example above pins its shell to the V21 compatibility worker, which lists the preview command but returns `available=false`. Start a separate native V21.1 session and verify the worker with `doctor`. The `capabilities` response should show `data.hardwareDeclarationImport.available=true`, `previewOnly=true` and `applyAvailable=false`.
+Available in source after preview.14. Start with [offline inspection](#offline-hardware-declaration-inspection). For import, use a licensed native V21.1 session. The offline PowerShell example above pins its shell to the V21 compatibility worker. Start a separate session and check `doctor` and `capabilities`. Verify `data.hardwareDeclarationImport.applyAvailable=true` before planning a write.
 
-Select a clean, empty standalone disposable project. Use `get-project-info` to confirm its identity and copy `data.Path`. In the same connected CLI or MCP session, supply absolute paths for both files.
+### Hardware declaration import preview
+
+Use a clean, empty standalone disposable project in a separate Portal instance. During V21.1 testing, one session ended during the verification export after Siemens reported import success. A fresh session showed the saved project was still empty. If the connection drops, verify the project in a new session before retrying.
+
+Confirm `data.Path` with `get-project-info`. In one interactive CLI or MCP session, pass absolute paths for both files. Preview is the default.
 
 ```text
 import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=true
 ```
 
-The command defaults to `dry-run=true`. Even with confirmation, `dry-run=false` fails. The worker inspects the source offline, then checks the selected project under exclusive access. It never calls the Siemens importer, stages files, compiles or saves. A successful preview does not verify licenses, catalog compatibility, safety, protection or native importability.
+- Review `target`, `blockers`, `source.provenance`, `source.safety` and `source.diagnostics`. A mismatched project, devices in any group, proxies, subnets, unsaved edits, stale manifests or known partial exports block the operation. Invalid lock mappings fail before native import. Handwritten YAML without a manifest has unknown source coverage.
+- Require `data.applyAvailable=true` on this preview. Check `applyBlockers` even if the command succeeded. Review the YAML itself before authorizing an import. The preview summarizes the inventory and omits parameter values. Keep the original package intact. Never delete companions, hardware or settings to bypass checks.
+- Apply supports order-number modules with explicit versions, at most one network interface per module and one level of submodules. Interfaces on submodules and deeper nesting are inspection-only. Each IO system needs one controller interface. GSDML, unresolved IO diagnostics, detected failsafe parameters, external references and unrecognized protection settings are inspection-only. The verifier accepts the default protection fields observed in the V21.1 PLC fixture, including `NoAccess` and `WithoutPassword`. This does not certify safety or provision credentials. Review security settings separately.
+- A lock must use version 1 name mappings and preserve device identifiers. A successful preview does not test the installed catalog or native importability.
 
-- On success, check `data.dryRun=true` and `data.nativeImportPerformed=false`. Review `target`, `source.provenance`, `source.safety` and `source.diagnostics` in the same response.
-- Local preview validation failures return `ValidationFailed`. Read `data.blockers` when present. Source errors can stop the preview before the target check. Devices in any group, device proxies, subnets, unsaved changes, partial exports and stale manifests block the preview. Keep the original package intact. Never remove hardware or companions to bypass a blocker.
-- A declaration without a manifest can be previewed, including handwritten YAML. Report unknown coverage explicitly. Treat safety and protection settings as requiring separate engineering review.
-- `previewHash` identifies the inspected file bytes, companion presence, target inventory, project session and default import mode. It is a review fingerprint only. Reopening the project requires a fresh preview. No apply token is issued.
+### Transactional apply
+
+After review and explicit authorization, call the command directly in the same session with the same paths. Substitute the latest eligible `data.previewHash` below. Starting another CLI process loses the review. Repeat preview after any failed attempt, file edit or project change.
+
+```text
+import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=false --confirm=true --preview-sha256="<previewHash>"
+```
+
+The worker rechecks the project and source under exclusive access. It stages the reviewed YAML and optional lock bytes privately and uses the Siemens default import mode. Before commit it reads devices, module identities and slots, network links and IO starts directly, then compares a native re-export with the requested fields and lock names. Omitted defaults may appear. Changed values, missing fields, reordered or resized requested lists, native errors and failed readback prevent commit. Review `messages` and `diagnostics` for native warnings even when verification succeeds.
+
+| Result | Action |
+|---|---|
+| `committed`, `applied=true`, `verified=true` | Read back the project, check diagnostics and compile separately. The import leaves changes in memory. Save only after separate authorization. |
+| `rolledBack`, `rollbackVerified=true` | The worker verified the original empty, unmodified hardware inventory. Resolve the cause and preview again. |
+| `notStarted` or `nativeImportPerformed=false` | Resolve the preflight or staging failure before previewing again. |
+| `unknown`, `recoveryRequired=true`, unverified commit or lost response | Stop. Inspect the actual project and session before any retry or save. Never assume rollback. |
+
+For a direct MCP apply, cancellation and timeout request a stop at the next [checkpoint](MCP_PROTOCOL.md). Wait for the result. A vendor call can delay cancellation and the final commit may already have occurred. PLC software compilation alone does not establish hardware compile readiness.
 
 ## Hardware declaration export
 
@@ -67,7 +88,7 @@ Read the result before using the package.
 | Tool | Purpose |
 |------|---------|
 | `inspect-hardware-declaration` | Checks local YAML, lock references and export coverage without opening Portal. |
-| `import-hardware-declaration` | Previews a declaration against an empty standalone native V21.1 project. Apply is unavailable. |
+| `import-hardware-declaration` | Previews and transactionally imports hardware into an empty native V21.1 project without saving. |
 | `export-hardware-declaration` | Exports standalone project hardware with the native V21.1 worker and reports device coverage. |
 | `find-hardware-catalog-items` | Searches the installed TIA hardware catalog and returns usable type identifiers. |
 | `get-hardware-tree` | Lists devices and nested device items with stable path-based targets. |

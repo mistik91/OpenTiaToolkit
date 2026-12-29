@@ -20,11 +20,15 @@ internal sealed class HardwareDeclarationInspection
     private readonly List<(string Device, string Path, string Direction, int Address)> _io = new();
     private int _modules, _submodules;
 
-    internal static CommandResult Read(CommandArgs args)
+    internal static CommandResult Read(CommandArgs args) => new HardwareDeclarationInspection().ReadSource(args);
+
+    internal HardwareDeclarationInput Input { get; private set; } = null!;
+
+    internal CommandResult ReadSource(CommandArgs args)
     {
         try
         {
-            return new HardwareDeclarationInspection().Inspect(args.GetString("source-path"), args.RequireResolvedFileAccess);
+            return Inspect(args.GetString("source-path"), args.RequireResolvedFileAccess);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or FormatException or System.Text.Json.JsonException or YamlDotNet.Core.YamlException)
@@ -52,6 +56,7 @@ internal sealed class HardwareDeclarationInspection
         var companion = Companion(".tia.lock.json");
         var metadata = Companion(".opentia.json");
         var doc = new HardwareDeclarationDocument(source, companion);
+        Input = new HardwareDeclarationInput(file.FullName, source, companion, doc);
         string yamlHash = doc.YamlHash;
         string? lockHash = doc.LockHash;
         object provenance;

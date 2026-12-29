@@ -690,6 +690,36 @@ namespace OpenTiaToolkit.Tests.Server
             }
         }
 
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public async Task ImportWaitsForTransactionOutcomeAfterTimeoutOrCancellation(bool timeout)
+        {
+            var descriptor = Descriptor("import-hardware-declaration");
+            descriptor.EnforcesResolvedFilePolicy = true;
+            var session = new FakeToolSession(descriptor);
+            var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource<CommandOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+            session.Execute = (invocation, token) =>
+            {
+                token.Register(() => cancelled.TrySetResult(true));
+                return release.Task;
+            };
+            using var registry = CreateRegistry(() => session, new McpRuntimeOptions
+            {
+                ToolTimeout = timeout ? TimeSpan.FromMilliseconds(50) : null
+            });
+            var active = registry.CallToolAsync(descriptor.Name, null, CancellationToken.None).AsTask();
+            if (!timeout) await registry.CallToolAsync("cancel-operation", null, CancellationToken.None);
+            Assert.AreSame(cancelled.Task, await Task.WhenAny(cancelled.Task, Task.Delay(5000)));
+            Assert.IsFalse(session.Terminated);
+            Assert.IsFalse(active.IsCompleted);
+            release.SetResult(Outcome(false, "verified rollback"));
+            var result = await active;
+            Assert.AreEqual("verified rollback", result.StructuredContent!.Value.GetProperty("message").GetString());
+            Assert.IsFalse(session.Terminated);
+        }
+
         [TestMethod]
         public async Task TagScan_StatusAndCancellationKeepTheWorkerAndWaitForTheTerminalResponse()
         {

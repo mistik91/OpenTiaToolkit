@@ -92,11 +92,13 @@ internal sealed class WorkerServer
                         ? milestone => writer.WriteLine(JsonSerializer.Serialize(
                             new WorkerResponse { RequestId = request.RequestId, Milestone = milestone }, JsonOptions))
                         : null;
-                    using var cancellation = request.ReportTagProgress &&
-                        string.Equals(request.Invocation.CommandName, "list-hmi-tags", StringComparison.OrdinalIgnoreCase)
+                    bool importing = request.ReportImportCheckpoints &&
+                        string.Equals(request.Invocation.CommandName, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase);
+                    using var cancellation = importing || (request.ReportTagProgress &&
+                        string.Equals(request.Invocation.CommandName, "list-hmi-tags", StringComparison.OrdinalIgnoreCase))
                         ? new CancellationTokenSource() : null;
                     var context = cancellation == null ? null : new CommandExecutionContext(cancellation.Token,
-                        new ScanCheckpoints(request.RequestId, reader, writer, cancellation));
+                        new Checkpoints(request.RequestId, reader, writer, cancellation, importing));
                     CommandOutcome outcome = await _executor.ExecuteAsync(request.Invocation, reportMilestone, context).ConfigureAwait(false);
                     return new WorkerResponse { RequestId = request.RequestId, Success = outcome.Success, Outcome = outcome, Error = outcome.Error };
                 }
@@ -109,21 +111,22 @@ internal sealed class WorkerServer
 
     // The executing command owns the pipe until its terminal response. Keep each progress
     // exchange synchronous so a late cancellation can never apply to a subsequent command.
-    private sealed class ScanCheckpoints(string requestId, StreamReader reader, StreamWriter writer,
-        CancellationTokenSource cancellation) : IProgress<CommandProgressUpdate>
+    private sealed class Checkpoints(string requestId, StreamReader reader, StreamWriter writer,
+        CancellationTokenSource cancellation, bool importing) : IProgress<CommandProgressUpdate>
     {
         public void Report(CommandProgressUpdate update)
         {
-            if (update.Scanned is not int scanned || update.Matched is not int matched) return;
-            writer.WriteLine(JsonSerializer.Serialize(new WorkerResponse
+            var response = new WorkerResponse { RequestId = requestId, ImportCheckpoint = importing };
+            if (!importing)
             {
-                RequestId = requestId,
-                TagProgress = new TagScanProgress { Scanned = scanned, Matched = matched }
-            }, JsonOptions));
-            string line = reader.ReadLine() ?? throw new EndOfStreamException("Host disconnected during tag scan.");
+                if (update.Scanned is not int scanned || update.Matched is not int matched) return;
+                response.TagProgress = new TagScanProgress { Scanned = scanned, Matched = matched };
+            }
+            writer.WriteLine(JsonSerializer.Serialize(response, JsonOptions));
+            string line = reader.ReadLine() ?? throw new EndOfStreamException("Host disconnected during checkpoint.");
             var reply = JsonSerializer.Deserialize<TagScanAcknowledgement>(line, JsonOptions);
             if (reply == null || reply.RequestId != requestId)
-                throw new InvalidDataException("Unexpected tag scan acknowledgement.");
+                throw new InvalidDataException("Unexpected checkpoint acknowledgement.");
             if (reply.CancelRequested) cancellation.Cancel();
         }
     }
