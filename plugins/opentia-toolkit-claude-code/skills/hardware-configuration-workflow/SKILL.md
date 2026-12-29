@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including station compilation and hardware diagnostics, offline hardware declaration inspection, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including station compilation and hardware diagnostics, offline hardware declaration inspection and GSDML slot comparison, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -14,6 +14,8 @@ Device-specific catalog IDs and GSD parameter byte meanings belong in project in
 ## Hardware declaration inspection
 
 For a local declaration, check that the installed worker lists `inspect-hardware-declaration`. If unavailable, report the version gap. Otherwise call `inspect-hardware-declaration` with the absolute path to the `.yml` or `.hwl.yml` file as `source-path`. No connection is needed. Keep same-base companions beside it. Stop on malformed or mismatched locks. Never pass a malformed lock to Siemens. Review diagnostics, safety and protection flags, controller ownership and unassigned addresses. Flag repeated GSDML slots for catalog review. Never remove entries to suppress a warning. Report partial or unknown source coverage explicitly. Offline validity cannot establish importability, safety or compile readiness.
+
+For GSDML, check the inspection schema for `gsdml-path`. If the parameter and a matching XML file are available, pass one explicit local path per run. Never resolve a filename from YAML automatically. Check `data.gsdmlAnalysis.sha256` against the intended profile and review each station’s slots. Track completed profiles across runs because `otherFiles` lists all other declared profiles each time. Report any profiles left unchecked. Compare `UsedInSlots` defaults and `FixedInSlots` fixed modules with declaration paths and `multipleDeclarations`. Flag `differentModule` for IO width review. Even `sameModule` can collide during import. `catalogOnly` can indicate automatic population and `noCatalogDefault` cannot prove a slot is allowed. Preserve the source. Never strip modules or use a DAP-only import as a workaround. GSDML apply remains blocked.
 
 ## Hardware declaration import
 

@@ -16,13 +16,40 @@ $source = (Resolve-Path .\examples\hardware-declaration\HandPLC.yml).Path
 & .\src\OpenTiaToolkit.CLI\bin\Release\net48\OpenTiaToolkit.CLI.exe inspect-hardware-declaration --source-path="$source" --format json
 ```
 
-The inspector reads only the selected declaration and its optional same-base companions. For `Station.hwl.yml` these are `Station.hwl.tia.lock.json` and `Station.hwl.opentia.json`. The export log is unnecessary. The worker limits each input to 32 MiB. MCP also enforces its allowed roots and file size limit on every file, including companions. The MCP default is 16 MiB per file (`OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`). Keep the original files unchanged when troubleshooting.
+By default the inspector reads only the selected declaration and its optional same-base companions. For `Station.hwl.yml` these are `Station.hwl.tia.lock.json` and `Station.hwl.opentia.json`. The export log is unnecessary. The worker limits each input to 32 MiB. MCP also enforces its allowed roots and file size limit on every file, including companions. The MCP default is 16 MiB per file (`OPEN_TIA_MCP_MAX_INPUT_FILE_BYTES`). Keep the original files unchanged when troubleshooting.
 
 - `valid` covers the offline structural checks. Inspect `diagnostics`, `inventory`, `devices`, `subnets`, `ioSystems` and `safety`. The inspector reports declared modules, firmware, interfaces, IO start addresses, explicit controller roles and parameter flags. It cannot infer full address ranges without widths, identify every CPU from an order number or validate safety settings.
 - Review repeated IO start addresses by direction and controller. A missing or ambiguous controller leaves address conflicts unresolved. A GSDML module repeated in a nested and a top-level slot merits a catalog check. Keep both entries intact during diagnosis.
 - Invalid YAML, duplicate slots under the same parent, duplicate or unresolved interface references within a list and inconsistent lock references fail inspection. A malformed lock caused a V21.1 session to terminate in local qualification. Never submit it to Portal. Preserve the package for diagnosis.
 - `provenance.status=matched` means the export manifest matches the YAML and lock hashes and inventory. This detects drift but does not authenticate the author. Check `provenance.deviceCoverage` and `skippedDevices`. With a missing or stale manifest, coverage is unknown. A matching lock alone cannot establish completeness.
 - `nativeValidationPerformed=false` always applies. Catalog support, license checks, actual IO assignment and compilation require separate verification. The handwritten example demonstrates structure only. Native testing found missing controller credential settings during compilation.
+
+### Compare GSDML slots offline
+
+When a declaration contains GSDML devices, supply one local vendor XML file per run. Use the actual declaration and matching profile in place of these example paths.
+
+```powershell
+$source = 'C:\Exchange\Station.yml'
+$profile = 'C:\Exchange\GSDML-V2.33-Vendor-Station.xml'
+& .\src\OpenTiaToolkit.CLI\bin\Release\net48\OpenTiaToolkit.CLI.exe inspect-hardware-declaration --source-path="$source" --gsdml-path="$profile" --format json
+```
+
+The inspector never searches for or installs profiles. It matches the declared filename ignoring case, then requires an exact device access point (DAP) ID. An unrelated filename, missing or ambiguous DAP, mixed profiles on one station, DTD or conflicting defaults fail the comparison. The same file policy applies to the XML. Check the returned `gsdmlAnalysis.sha256` against your intended revision. A filename match alone cannot verify the installed catalog.
+
+Review `gsdmlAnalysis.stations[].slots` for each matching device. For any profiles still unexamined, run the comparison once per file using an explicitly selected local path. Each result lists all other declared profiles in `gsdmlAnalysis.otherFiles` regardless of previous runs. The comparison includes nested and top-level modules (M). Submodule (SM) positions belong to their parent. `UsedInSlots` indicates a default and `FixedInSlots` indicates a fixed module.
+
+| Finding | Interpretation |
+|---|---|
+| `sameModule` | All declared IDs match the catalog occupant. TIA may still try to plug it twice. |
+| `differentModule` | At least one requested ID differs. Check the intended module and IO width. |
+| `catalogOnly` | The profile specifies an occupant without a corresponding module declaration. |
+| `noCatalogDefault` | The profile specifies no default or fixed occupant. Allowed slot ranges remain unchecked. |
+
+The inspector allows up to 16,384 expanded default or fixed slot assignments across the selected DAP definitions and up to 16,384 reported station slots in total. Slots found only in YAML count toward the report limit.
+
+Review `multipleDeclarations` and the individual declaration paths independently of the finding. Keep the source intact. These findings do not change structural validity or authorize apply.
+
+In disposable V21.1 Hotfix 1 tests, importing only the DAP populated seven slots on a PROMAG 100 and two on an EB80. Both full station imports failed. Reimporting TIA's own fresh exports of the two default configurations also failed, at PROMAG slot 2 and EB80 slot 0. The tested EB80 station requested four output bytes instead of the default sixteen. Stripping declarations could change the process image. GSDML apply remains blocked. These results cover the two tested profiles only.
 
 ## Hardware declaration import
 
@@ -106,7 +133,7 @@ Read the result before using the package.
 | Tool | Purpose |
 |------|---------|
 | `compile-device` | Runs the Siemens device compiler for one station and reports diagnostics. |
-| `inspect-hardware-declaration` | Checks local YAML, lock references and export coverage without opening Portal. |
+| `inspect-hardware-declaration` | Checks local YAML, lock references, export coverage and optional GSDML slot defaults without opening Portal. |
 | `import-hardware-declaration` | Previews and transactionally imports hardware into an empty native V21.1 project without saving. |
 | `export-hardware-declaration` | Exports standalone project hardware with the native V21.1 worker and reports device coverage. |
 | `find-hardware-catalog-items` | Searches the installed TIA hardware catalog and returns usable type identifiers. |

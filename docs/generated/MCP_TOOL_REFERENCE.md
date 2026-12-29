@@ -149,7 +149,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `import-type` | PLC | `plc-name`, `import-path`, `group-path`, `confirm` | Imports a single type (UDT) from XML file |
 | `import-types` | PLC | `plc-name`, `import-directory`, `filter-regex`, `group-path`, `confirm` | Imports multiple types (UDT) from XML files in a directory |
 | `inspect-automationml` | Hardware | `source-path` | Reads an AR APC AutomationML configuration without connecting to TIA Portal |
-| `inspect-hardware-declaration` | Hardware | `source-path` | Inspects hardware declaration YAML, optional lock mappings and export coverage offline |
+| `inspect-hardware-declaration` | Hardware | `source-path`, `gsdml-path` | Inspects hardware declaration YAML, lock mappings, export coverage and optional GSDML slot defaults offline |
 | `inspect-hmi-screen-json-capabilities` | Unified HMI | `hmi-name`, `screen-path`, `item-names`, `properties`, `include-item-types`, `include-writable-properties`, `include-snapshot`, `working-path` | Inspects one Unified HMI screen and returns agent-oriented patch capabilities and guidance |
 | `inspect-project-security` | Insights |  | Inspects project security metadata and certificate/password/syslog service availability through V21 Openness. |
 | `list-devices` | Portal | `page-size`, `continuation-token` | Lists all devices in the currently open project |

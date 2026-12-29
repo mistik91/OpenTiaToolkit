@@ -5852,7 +5852,7 @@
     },
     {
       "name": "inspect-hardware-declaration",
-      "description": "Inspects hardware declaration YAML, optional lock mappings and export coverage offline",
+      "description": "Inspects hardware declaration YAML, lock mappings, export coverage and optional GSDML slot defaults offline",
       "category": "Hardware",
       "risk": "ReadOnly",
       "supportsPreview": false,
@@ -5863,6 +5863,13 @@
           "required": true,
           "defaultValue": null,
           "description": "Exact .yml or .hwl.yml file"
+        },
+        {
+          "name": "gsdml-path",
+          "type": "Path",
+          "required": false,
+          "defaultValue": null,
+          "description": "Optional local GSDML XML matching a declared filename for offline default and fixed slot analysis"
         }
       ]
     },

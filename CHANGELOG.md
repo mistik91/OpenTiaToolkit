@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Optional [GSDML slot comparison](docs/HARDWARE_AUTOMATION.md#compare-gsdml-slots-offline) in offline CLI and MCP hardware declaration inspection. GSDML apply remains blocked.
 - [Device compilation](docs/HARDWARE_AUTOMATION.md#device-compilation) with station-level hardware diagnostics and explicit project and device selection.
 - [Hardware declaration import](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import) for empty standalone V21.1 targets, with preview by default, verified transactional apply and cooperative cancellation.
 - Offline hardware declaration inspection for CLI and MCP, with optional Siemens lock validation and source coverage tracked in a separate export manifest.

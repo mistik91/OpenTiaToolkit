@@ -18,17 +18,19 @@ internal sealed class HardwareDeclarationInspection
     private readonly Dictionary<string, string?> _owners = new(StringComparer.Ordinal);
     private readonly HashSet<(string Device, int Slot, string File, string Id)> _gsdModules = new();
     private readonly List<(string Device, string Path, string Direction, int Address)> _io = new();
+    private readonly List<GsdmlSlotAnalysis.Member> _gsdItems = new();
     private int _modules, _submodules;
 
-    internal static CommandResult Read(CommandArgs args) => new HardwareDeclarationInspection().ReadSource(args);
+    internal static CommandResult Read(CommandArgs args) => new HardwareDeclarationInspection().ReadSource(args,
+        args.Has("gsdml-path") ? args.GetString("gsdml-path") : null);
 
     internal HardwareDeclarationInput Input { get; private set; } = null!;
 
-    internal CommandResult ReadSource(CommandArgs args)
+    internal CommandResult ReadSource(CommandArgs args, string? gsdmlPath = null)
     {
         try
         {
-            return Inspect(args.GetString("source-path"), args.RequireResolvedFileAccess);
+            return Inspect(args.GetString("source-path"), args.RequireResolvedFileAccess, gsdmlPath);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or FormatException or System.Text.Json.JsonException or YamlDotNet.Core.YamlException)
@@ -40,7 +42,7 @@ internal sealed class HardwareDeclarationInspection
         }
     }
 
-    internal CommandResult Inspect(string path, Action<string, bool>? check)
+    internal CommandResult Inspect(string path, Action<string, bool>? check, string? gsdmlPath = null)
     {
         var file = TextExchangeFiles.Input(path, ".yml", check);
         var source = TextExchangeFiles.Read(file);
@@ -126,6 +128,7 @@ internal sealed class HardwareDeclarationInspection
         var data = CommandArtifactSupport.SerializeJson(new
         {
             valid = true,
+            gsdmlAnalysis = gsdmlPath == null ? null : GsdmlSlotAnalysis.Analyze(gsdmlPath, check, _gsdItems),
             nativeValidationPerformed = false,
             sourceSha256 = yamlHash,
             manifestSha256 = metadata == null ? null : PlcWorkflowPrimitives.Hash(metadata),
@@ -227,7 +230,9 @@ internal sealed class HardwareDeclarationInspection
                     throw new InvalidDataException("Expected a GSDML filename without a directory.");
                 var gsdId = Required(type!, "GsdId");
                 var station = path.Split('/')[0];
-                if (Required(type!, "GsdType") == "M" && !_gsdModules.Add((station, slot, gsd, gsdId)))
+                var kind = Required(type!, "GsdType");
+                _gsdItems.Add(new GsdmlSlotAnalysis.Member(station, id, slot, gsd, gsdId, kind));
+                if (kind == "M" && !_gsdModules.Add((station, slot, gsd, gsdId)))
                     _warnings.Add($"Repeated GSDML module at slot {slot} on '{station}'. Check nested and top-level entries.");
                 _warnings.Add("GSDML devices require catalog and slot checks. Preinstalled modules can collide.");
             }
