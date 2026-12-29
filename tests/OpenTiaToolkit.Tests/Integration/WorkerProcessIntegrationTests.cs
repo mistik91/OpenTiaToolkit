@@ -125,6 +125,46 @@ namespace OpenTiaToolkit.Tests.Integration
             }
         }
 
+        [TestMethod]
+        public async Task Worker_DeviceCompileRequiresConfirmationAndAnExactTarget()
+        {
+            using var transport = await WorkerProcessTransport.StartAsync(
+                ResolveWorkerPath(), TimeSpan.FromSeconds(20), CancellationToken.None);
+            var commands = await transport.GetCommandsAsync(CancellationToken.None);
+            var command = commands.Single(c => c.Name == "compile-device");
+            Assert.AreEqual(CommandRisk.Mutating, command.Risk);
+            Assert.IsFalse(command.SupportsPreview);
+            CollectionAssert.AreEquivalent(new[] { "expected-project-path", "device-name", "confirm" },
+                command.Parameters.Select(p => p.Name).ToArray());
+            // Call the worker directly so host mutation policy cannot mask a missing worker guard.
+            var args = new Dictionary<string, JsonElement>
+            {
+                ["device-name"] = JsonSerializer.SerializeToElement("HandPLC"),
+                ["expected-project-path"] = JsonSerializer.SerializeToElement(@"C:\Engineering\Empty\Empty.ap21_1")
+            };
+            async Task Reject(string reason)
+            {
+                var outcome = await transport.ExecuteAsync(new CommandInvocation
+                {
+                    CommandName = command.Name,
+                    Arguments = args
+                }, CancellationToken.None);
+                Assert.IsFalse(outcome.Success);
+                Assert.AreEqual(ErrorCode.ValidationFailed, outcome.Error?.Code);
+                StringAssert.Contains(outcome.Message, reason);
+                Assert.IsFalse(outcome.Data!.Value.GetProperty("compilePerformed").GetBoolean());
+            }
+
+            await Reject("confirm=true");
+            args["confirm"] = JsonSerializer.SerializeToElement(false);
+            await Reject("confirm=true");
+            args["confirm"] = JsonSerializer.SerializeToElement(true);
+            args["dry-run"] = JsonSerializer.SerializeToElement(true);
+            await Reject("no dry run");
+            args.Remove("dry-run");
+            await Reject("standalone project");
+        }
+
         [DataTestMethod]
         [DataRow("export-plc-alarm-text-list", "plcAlarmTextDocuments", false, "output-path")]
         [DataRow("import-plc-alarm-text-list", "plcAlarmTextDocuments", true, "input-path")]

@@ -62,6 +62,24 @@ The worker rechecks the project and source under exclusive access. It stages the
 
 For a direct MCP apply, cancellation and timeout request a stop at the next [checkpoint](MCP_PROTOCOL.md). Wait for the result. A vendor call can delay cancellation and the final commit may already have occurred. PLC software compilation alone does not establish hardware compile readiness.
 
+## Device compilation
+
+Available in source after preview.14. After a verified import, inspect the hardware tree, network, IO addresses and diagnostics. Use `get-project-info` and `list-devices` to identify the exact standalone project and station. Copy the full project file path and preserve the case of the device name. With authorization, invoke the Siemens device compiler in the same CLI or MCP session.
+
+```text
+compile-device --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --device-name="HandPLC" --confirm=true
+```
+
+This command calls the device's `ICompilable.Compile()` service. It includes hardware and can change the in-memory project. It has no dry run, save or download step. Run it separately for each applicable station. A device without a compiler, a proxy, an ambiguous name or a mismatched project is rejected before compilation.
+
+When `data.compilePerformed=true`, check `state`, `errorCount`, `warningCount` and `diagnostics` in the same object. Use Siemens' counts. The diagnostic list also includes parent groups and summaries. A warning-only result can succeed. A compiler error returns a failed command with diagnostics and leaves the imported configuration in place.
+
+Check the hardware tree again even when `modifiedBefore` and `modifiedAfter` are both true. In V21.1 and V21.1 Hotfix 1 tests, compiling the distributed station added an ET 200SP server module in memory despite compiler errors. The PLC software compile alone left the hardware export unchanged. If the result is missing or `recoveryRequired=true`, inspect the project before any retry or save.
+
+On both tested builds, the handwritten PLC passed software compilation but device compilation reported missing access and confidential configuration passwords and a dependent communication certificate error. Report those separately from import verification. Never disable protection or invent credentials to obtain a clean build.
+
+For a persistence check on a disposable project with native V21.1, compare a fresh export before an independently authorized `save-project` with another after reopening. Check device inventory, YAML and lock mappings. Review any changes from compilation before saving. Keep the original declaration and project archive intact.
+
 ## Hardware declaration export
 
 Available in source after preview.14. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
@@ -87,6 +105,7 @@ Read the result before using the package.
 
 | Tool | Purpose |
 |------|---------|
+| `compile-device` | Runs the Siemens device compiler for one station and reports diagnostics. |
 | `inspect-hardware-declaration` | Checks local YAML, lock references and export coverage without opening Portal. |
 | `import-hardware-declaration` | Previews and transactionally imports hardware into an empty native V21.1 project without saving. |
 | `export-hardware-declaration` | Exports standalone project hardware with the native V21.1 worker and reports device coverage. |

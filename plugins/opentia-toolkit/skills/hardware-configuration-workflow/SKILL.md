@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including offline hardware declaration inspection, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including station compilation and hardware diagnostics, offline hardware declaration inspection, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -24,6 +24,12 @@ The preview checks for devices, proxies, subnets and unsaved changes. Report `da
 After explicit authorization, call `import-hardware-declaration` directly with the same paths in the same project session with `dry-run=false`, `confirm=true` and `preview-sha256` set to the latest reviewed `data.previewHash`. Preview again after a failed attempt or change. Verify `transactionStatus=committed`, `applied=true` and `verified=true`. Inspect messages and diagnostics, read hardware back and compile separately. Saving requires separate authorization.
 
 For cancellation or timeout, wait for the terminal result. Report rollback only with `rollbackVerified=true`. If status is unknown, the response is missing or `recoveryRequired=true`, stop and verify the actual project before any retry or save.
+
+## Device compilation and persistence
+
+Check the installed command catalog for `compile-device`. Use `get-project-info` and `list-devices` to verify the standalone project and case-sensitive station name. Compilation can change in-memory hardware. With authorization call `compile-device` with `expected-project-path`, `device-name` and `confirm=true`. No dry run is available. If `data.compilePerformed=true`, use the Siemens error and warning counts and report relevant diagnostics even on failure. Counting diagnostic rows includes summaries. If the response is lost or `recoveryRequired=true`, inspect the actual project before retrying or saving. A successful `compile-software` cannot establish hardware readiness. Report import verification and compilation separately. Never weaken protection to clear compiler errors.
+
+Recheck the hardware tree even after a failed compile. Siemens can add modules in memory. Save only with separate authorization. When checking persistence on a disposable native V21.1 project, compare inventory and fresh declaration exports before save and after reopening, including YAML and lock mappings. Never close an unsaved user project for this test.
 
 ## Hardware declaration export
 

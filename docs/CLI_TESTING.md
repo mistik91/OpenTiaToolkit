@@ -145,7 +145,7 @@ $env:OPEN_TIA_HWD_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.e
 dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~HardwareDeclarationAcceptanceTests"
 ```
 
-The test starts a separate headless Portal and creates a disposable project under `%TEMP%\hwd-*`. It verifies rollback when Siemens drops a requested setting, rejects reuse of a preview, imports a handwritten PLC and compiles its software. It closes without saving the import and reopens the project to check that it is empty. The scratch directory retains the project and audit log for diagnosis. Without the environment variable the test is skipped.
+The test starts a separate headless Portal and creates a disposable project under `%TEMP%\hwd-*`. It verifies rollback when Siemens drops a requested setting, rejects reuse of a preview, imports a handwritten PLC and compiles its software. One case closes without saving and checks that the reopened project is empty. The other explicitly saves the disposable import and verifies the reopened inventory, YAML and lock bytes. Both cases reject missing or incorrectly cased device names and relative or mismatched project paths, compare a fresh export after rejection and run the device compiler. A passing test confirms diagnostic reporting even when Siemens reports configuration errors. The scratch directory retains the project and audit log for diagnosis. Without the environment variable the test is skipped.
 
 ## What The Harness Covers
 

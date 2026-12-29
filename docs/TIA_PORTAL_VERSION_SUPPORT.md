@@ -166,6 +166,8 @@ For project integrity and existing PLC tag checks, use the native V21.1 worker a
 
 [Hardware declaration import](HARDWARE_AUTOMATION.md#hardware-declaration-import) requires the native V21.1 worker. Check `data.hardwareDeclarationImport.applyAvailable` in `capabilities` and `data.applyAvailable` in the preview. Older workers may expose only the preview.
 
+[Device compilation](HARDWARE_AUTOMATION.md#device-compilation) is available in both worker builds for standalone projects. It depends on the selected station exposing a Siemens device compiler. Live tests of device compilation and hardware declaration persistence used native V21.1 both before and after Hotfix 1. The intermittent session loss during verification did not recur in the repeat run. Its cause remains unknown.
+
 [Hardware declaration export](HARDWARE_AUTOMATION.md#hardware-declaration-export) requires the native V21.1 profile, a standalone project and an appropriate STEP 7 license. Check `capabilities.hardwareDeclarationExport` and review device coverage after export.
 
 Standalone PLC alarm text documents and library translation workbooks use the native V21.1 worker. Check `capabilities.plcAlarmTextDocuments` and `capabilities.libraryTextExchange` after selecting a Portal instance. Mapped alarm text lists use the VCI capability checks. [Portable alarm texts and library translations](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md)

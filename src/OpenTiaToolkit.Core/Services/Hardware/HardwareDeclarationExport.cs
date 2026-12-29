@@ -1,15 +1,15 @@
 using OpenTiaToolkit.Core.Commands;
+using Siemens.Engineering;
+using Siemens.Engineering.HW;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using static OpenTiaToolkit.Core.Services.HardwareDeclarationPackage;
 #if OPENTIA_NATIVE_V211
-using Siemens.Engineering;
-using Siemens.Engineering.HW;
 using Siemens.Engineering.HW.Features;
-using System.Collections.Generic;
-using System.Linq;
 #endif
 
 namespace OpenTiaToolkit.Core.Services;
@@ -89,6 +89,7 @@ internal sealed class HardwareDeclarationExport
             return CommandResult.CreateFailure(EngineeringFailure.Describe(failure), failure);
         }
     }
+#endif
 
     internal static Device[] AllDevices(Project project) =>
         project.Devices.Concat(project.UngroupedDevicesGroup.Devices)
@@ -96,7 +97,6 @@ internal sealed class HardwareDeclarationExport
 
     private static IEnumerable<Device> GroupDevices(DeviceUserGroup group) =>
         group.Devices.Concat(group.Groups.SelectMany(GroupDevices));
-#endif
 
     internal static bool IsDeviceProxy(string typeIdentifier)
     {

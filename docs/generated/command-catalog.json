@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 214,
+  "commandCount": 215,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -1375,6 +1375,36 @@
           "required": false,
           "defaultValue": null,
           "description": "Optional JSON file or folder path for compare results"
+        }
+      ]
+    },
+    {
+      "name": "compile-device",
+      "description": "Runs the Siemens device compiler for one station, including hardware, without saving or downloading",
+      "category": "Hardware",
+      "risk": "Mutating",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "expected-project-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Absolute path of the open standalone project file"
+        },
+        {
+          "name": "device-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact device name from list-devices"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Allow compilation to change the in-memory project"
         }
       ]
     },

@@ -1,6 +1,6 @@
 # Command index
 
-Choose a task, then expand its row. Open a command to see its parameters and defaults. The 24 groups below cover **214 commands shared by the CLI and MCP** and **3 MCP-only session tools**.
+Choose a task, then expand its row. Open a command to see its parameters and defaults. The 24 groups below cover **215 commands shared by the CLI and MCP** and **3 MCP-only session tools**.
 
 [PLC hardware and programming](#plc-hardware-and-programming) · [WinCC Unified](#wincc-unified-engineering) · [Projects and team workflows](#tia-projects-and-team-workflows) · [Examples](#examples)
 
@@ -21,6 +21,7 @@ Choose a task, then expand its row. Open a command to see its parameters and def
 - **Inspect hardware declarations offline** · [`inspect-hardware-declaration`](generated/COMMAND_REFERENCE.md#inspect-hardware-declaration) (either worker, after preview.14)
 - **Preview or import a hardware declaration** · [`import-hardware-declaration`](generated/COMMAND_REFERENCE.md#import-hardware-declaration) (native V21.1, after preview.14)
 - **Export hardware declaration data** · [`export-hardware-declaration`](generated/COMMAND_REFERENCE.md#export-hardware-declaration) (native V21.1, after preview.14)
+- **Compile one station** · [`compile-device`](generated/COMMAND_REFERENCE.md#compile-device) (includes hardware, after preview.14)
 - **Compare or apply AutomationML** · [`inspect-automationml`](generated/COMMAND_REFERENCE.md#inspect-automationml) · [`apply-automationml`](generated/COMMAND_REFERENCE.md#apply-automationml)
 
 </details>
