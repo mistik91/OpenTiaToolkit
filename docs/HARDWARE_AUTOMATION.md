@@ -30,7 +30,9 @@ Available in source after preview.14. Start with [offline inspection](#offline-h
 
 ### Hardware declaration import preview
 
-Use a clean, empty standalone disposable project. Confirm `data.Path` with `get-project-info`. In one interactive CLI or MCP session, pass absolute paths for both files. Preview is the default.
+Use a clean, empty standalone disposable project in a separate Portal instance. During V21.1 testing, one session ended during the verification export after Siemens reported import success. A fresh session showed the saved project was still empty. If the connection drops, verify the project in a new session before retrying.
+
+Confirm `data.Path` with `get-project-info`. In one interactive CLI or MCP session, pass absolute paths for both files. Preview is the default.
 
 ```text
 import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=true
