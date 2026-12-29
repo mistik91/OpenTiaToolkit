@@ -34,6 +34,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `close-tia-portal` | Portal | `confirm` | Closes the current TIA Portal instance |
 | `commit-multiuser-session` | Multiuser | `comment`, `require-up-to-date`, `require-no-conflicts`, `confirm` | Blocks unsupported automated local-session check-in and directs the caller to TIA Portal. |
 | `compare-software` | PLC | `plc-name`, `target`, `output-path` | Compares PLC software to the online target |
+| `compile-device` | Hardware | `expected-project-path`, `device-name`, `confirm` | Runs the Siemens device compiler for one station, including hardware, without saving or downloading |
 | `compile-software` | PLC | `plc-name`, `password` | Compiles the PLC software |
 | `connect-instance` | Portal | `instance-id` | Connects to a specific TIA Portal instance by process ID |
 | `connect-portal` | Portal |  | Connects to a running TIA Portal instance or starts a new one |

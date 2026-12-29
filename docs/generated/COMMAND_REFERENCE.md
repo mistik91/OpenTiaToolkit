@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **214**
+Commands: **215**
 
 ## Devices
 
@@ -75,6 +75,16 @@ Checks whether a hardware module or submodule can be plugged at a target positio
 | `type-identifier` | String | yes |  | TIA hardware type identifier |
 | `item-name` | String | yes |  | Name for the new hardware item |
 | `position-number` | Integer | yes |  | Target slot or subslot position |
+
+### compile-device
+
+Runs the Siemens device compiler for one station, including hardware, without saving or downloading
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `expected-project-path` | String | yes |  | Absolute path of the open standalone project file |
+| `device-name` | String | yes |  | Exact device name from list-devices |
+| `confirm` | Boolean | no | False | Allow compilation to change the in-memory project |
 
 ### export-hardware-declaration
 

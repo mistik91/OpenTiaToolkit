@@ -49,7 +49,7 @@ Open a new terminal and check the installed identity before connecting:
 & "C:\Program Files\OpenTiaToolkit\cli\OpenTiaToolkit.CLI.exe"
 ```
 
-Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. `compile-software` is PLC-only; HMI and hardware compiler checks use normal TIA UI.
+Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. Use `compile-software` for PLC software. Builds after preview.14 also offer [`compile-device`](HARDWARE_AUTOMATION.md#device-compilation) for station hardware. Use the TIA UI for HMI checks or when the station compiler is unavailable.
 
 ### Select a Portal release
 

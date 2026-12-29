@@ -177,6 +177,16 @@ OpenTiaToolkit.CLI.exe add-device --order-number="OrderNumber:6ES7 214-1AG40-0XB
 - `version` (optional): Catalog version appended to the order number when needed
 - `name` (required): Name for the device and primary item
 
+#### compile-device
+
+Available in source after preview.14. In the interactive CLI session with the standalone project open, use the exact path from `get-project-info` and the case-sensitive station name from `list-devices`.
+
+```text
+compile-device --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --device-name="HandPLC" --confirm=true
+```
+
+This runs the Siemens device compiler, including hardware. Confirmation is required and there is no dry run. Even a failed compile can add hardware in memory. Review [the diagnostics and hardware changes](HARDWARE_AUTOMATION.md#device-compilation) before any separately authorized save. For PLC software alone use [`compile-software`](#compile-software).
+
 #### archive-project
 
 Archives the current project to a `.zap21` file.
@@ -1085,7 +1095,7 @@ PLC_1 (PlcSoftware)
 
 #### compile-software
 
-Compiles PLC software.
+Compiles PLC software. Use [`compile-device`](#compile-device) for station hardware diagnostics.
 
 ```bash
 OpenTiaToolkit.CLI.exe compile-software --plc-name="PLC_1"
