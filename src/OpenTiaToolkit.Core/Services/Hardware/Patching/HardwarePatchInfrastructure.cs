@@ -181,7 +181,7 @@ namespace OpenTiaToolkit.Core.Services.Hardware.Patching
     {
         private static readonly HashSet<string> Destructive = new HashSet<string>(new[]
         {
-            "erase-drive-telegram", "disconnect-node", "disconnect-io-connector", "delete-device", "delete-item"
+            "create-gsd-layout", "erase-drive-telegram", "disconnect-node", "disconnect-io-connector", "delete-device", "delete-item"
         }, StringComparer.OrdinalIgnoreCase);
         private readonly IReadOnlyDictionary<string, HardwarePatchOperationRegistration> _registrations;
 

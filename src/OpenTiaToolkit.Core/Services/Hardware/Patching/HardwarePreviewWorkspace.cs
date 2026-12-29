@@ -12,7 +12,7 @@ namespace OpenTiaToolkit.Core.Services.Hardware.Patching
     {
         public static bool RequiresIsolation(bool dryRun, IEnumerable<HardwarePatchOperation> operations) =>
             dryRun && operations.Any(operation =>
-                HardwarePatchRules.NormalizeOperation(operation.Op) is "create-device" or "create-device-with-item");
+                HardwarePatchRules.NormalizeOperation(operation.Op) is "create-gsd-layout" or "create-device" or "create-device-with-item");
     }
 
     /// <summary>A saved snapshot and an independently owned portal; never closes or saves the source.</summary>

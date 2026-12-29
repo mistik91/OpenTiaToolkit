@@ -63,17 +63,18 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
                 : raw == null
                     ? throw new ArgumentException("Missing required parameter: operations or operations-path")
                     : RawJson(raw);
-            if (json.TrimStart().StartsWith("{", StringComparison.Ordinal))
+            using var document = JsonDocument.Parse(json);
+            var operations = document.RootElement;
+            if (operations.ValueKind == JsonValueKind.Object)
             {
-                using var document = JsonDocument.Parse(json);
-                if (!document.RootElement.TryGetProperty("operations", out var operations))
-                {
-                    throw new ArgumentException("operations object must contain an operations array.");
-                }
-                json = operations.GetRawText();
+                if (!document.RootElement.TryGetProperty("operations", out operations)
+                    || document.RootElement.EnumerateObject().Count(p => p.NameEquals("operations")) != 1)
+                    throw new ArgumentException("operations object must contain one operations array.");
             }
-
-            var parsed = JsonSerializer.Deserialize<List<HardwarePatchOperation>>(json, JsonOptions);
+            if (operations.ValueKind != JsonValueKind.Array)
+                throw new ArgumentException("Expected a hardware operations array.");
+            HardwarePatchCommandValidation.CheckGsdFields(operations);
+            var parsed = operations.Deserialize<List<HardwarePatchOperation>>(JsonOptions);
             if (parsed == null || parsed.Count == 0)
             {
                 throw new ArgumentException("operations must contain at least one hardware operation.");
@@ -869,7 +870,7 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
             new CommandParameter("operations", CommandParameterType.Object, "Operations array or { operations: [...] } object", required: false),
             new CommandParameter("operations-path", CommandParameterType.Path, "JSON file containing operations; CLI-friendly alternative to operations", required: false),
             new CommandParameter("dry-run", CommandParameterType.Boolean, "Validate without applying to the selected project; creation uses a disposable saved snapshot, other patches roll back", required: false, defaultValue: true),
-            new CommandParameter("confirm-destructive", CommandParameterType.Boolean, "Permit delete and disconnect operations", required: false, defaultValue: false),
+            new CommandParameter("confirm-destructive", CommandParameterType.Boolean, "Permit delete and disconnect operations. Required for create-gsd-layout even in preview. Layout apply also requires confirm=true.", required: false, defaultValue: false),
             new CommandParameter("transaction-description", CommandParameterType.String, "Undo unit description for TIA Portal", required: false),
             new CommandParameter("plc-name", CommandParameterType.String, "Optional PLC device name used with safety-password-env", required: false),
             new CommandParameter("safety-password-env", CommandParameterType.String, "Environment variable containing the optional safety password; raw passwords are never accepted", required: false, defaultValue: CommandSecretSupport.DefaultSafetyPasswordEnvironmentVariable)
@@ -937,7 +938,7 @@ namespace OpenTiaToolkit.Core.Commands.Hardware
                 }
 
                 context.Checkpoint(
-                    dryRun ? "Dry-running hardware patch in a rolled-back transaction." : "Applying hardware patch in TIA Portal.",
+                    dryRun ? "Previewing hardware patch without applying to the selected project." : "Applying hardware patch in TIA Portal.",
                     55,
                     dryRun ? "dry-run-hardware-patch" : "apply-hardware-patch");
                 var result = await _service.ApplyPatchAsync(

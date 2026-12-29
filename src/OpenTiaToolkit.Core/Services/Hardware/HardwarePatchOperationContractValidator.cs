@@ -8,7 +8,7 @@ namespace OpenTiaToolkit.Core.Services.Hardware
     {
         private static readonly HashSet<string> SupportedOperations = new HashSet<string>(new[]
         {
-            "create-device", "create-device-with-item", "plug-item", "delete-device", "delete-item",
+            "create-gsd-layout", "create-device", "create-device-with-item", "plug-item", "delete-device", "delete-item",
             "create-subnet", "connect-node-to-subnet", "disconnect-node", "create-io-system",
             "connect-io-connector", "disconnect-io-connector",
             "set-attributes", "get-feature-attributes", "set-feature-attributes",
@@ -52,8 +52,17 @@ namespace OpenTiaToolkit.Core.Services.Hardware
                     $"Operation {index} ({op}) requires targetRef or target.deviceName."));
             }
 
+            if (operation.GsdSlots != null && op != "create-gsd-layout")
+                issues.Add(Issue(index, "unexpected-gsd-slots", "gsdSlots requires create-gsd-layout."));
+
             switch (op)
             {
+                case "create-gsd-layout":
+                    RequireText(operation.DeviceName, "deviceName", op, index, issues);
+                    RequireText(operation.ItemName, "itemName", op, index, issues);
+                    var error = GsdLayout.Validate(operation);
+                    if (error != null) issues.Add(Issue(index, "invalid-gsd-layout", error));
+                    break;
                 case "create-device":
                     RequireText(operation.TypeIdentifier, "typeIdentifier", op, index, issues);
                     RequireText(operation.DeviceName, "deviceName", op, index, issues);

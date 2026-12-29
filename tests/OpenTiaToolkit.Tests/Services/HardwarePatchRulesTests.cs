@@ -36,10 +36,70 @@ namespace OpenTiaToolkit.Tests.Services
                 new HardwareGsdPatchHandler(), new HardwareNetworkPatchHandler()
             };
             var catalog = new HardwarePatchOperationCatalog(handlers);
-            Assert.AreEqual(26, catalog.OperationNames.Count);
+            Assert.AreEqual(27, catalog.OperationNames.Count);
             Assert.AreEqual("set-io-address-start", catalog.Resolve("  SET_IO_ADDRESS_START ").Name);
             Assert.ThrowsException<InvalidOperationException>(() =>
                 new HardwarePatchOperationCatalog(new IHardwarePatchOperationHandler[] { handlers[0], handlers[0] }));
+        }
+
+        private static HardwarePatchOperation Layout() => new()
+        {
+            Op = "create-gsd-layout",
+            DeviceName = "Station",
+            ItemName = "Head",
+            TypeIdentifier = "GSD:GSDML-V2.33-Station.XML/DAP/Head 1",
+            GsdSlots = new[]
+            {
+                new GsdLayoutSlot { Slot = 1, Action = "replace", ExpectedModule = "long", Module = "short",
+                    Submodule = "short", IoType = "Output", StartAddress = 8, LengthBits = 32 },
+                new GsdLayoutSlot { Slot = 2, Action = "keep", ExpectedModule = "status", Module = "status",
+                    Submodule = "input", IoType = "Input", StartAddress = 8, LengthBits = 8 },
+                new GsdLayoutSlot { Slot = 3, Action = "remove", ExpectedModule = "unused" },
+                new GsdLayoutSlot { Slot = 4, Action = "plug", Module = "extra", Submodule = "extra",
+                    IoType = "Output", StartAddress = 12, LengthBits = 1 }
+            }
+        };
+
+        [TestMethod]
+        public void GsdLayoutRequiresIsolationAndConfirmationEvenForPreview()
+        {
+            var op = Layout();
+            Assert.AreEqual(0, HardwarePatchStructuralValidator.Validate(new[] { op }).Count);
+            Assert.IsTrue(HardwarePreviewPolicy.RequiresIsolation(true, new[] { op }));
+            Assert.IsFalse(HardwarePreviewPolicy.RequiresIsolation(false, new[] { op }));
+            var catalog = new HardwarePatchOperationCatalog(new[] { new HardwareStructurePatchHandler() });
+            var registration = catalog.Resolve(op.Op);
+            Assert.IsTrue(HardwarePatchSafetyPolicy.RequiresConfirmation(registration, op, true));
+            Assert.IsTrue(HardwarePatchSafetyPolicy.RequiresConfirmation(registration, op, false));
+        }
+
+        [TestMethod]
+        public void InvalidGsdLayoutsStopBeforePortal()
+        {
+            foreach (var corrupt in new Action<HardwarePatchOperation>[]
+            {
+                op => op.GsdSlots = null,
+                op => op.GsdSlots![0] = null!,
+                op => op.GsdSlots![0].Slot = 2,
+                op => op.GsdSlots![0].Slot = 0,
+                op => op.GsdSlots![0].Action = "keep",
+                op => op.GsdSlots![0].ExpectedModule = null,
+                op => op.GsdSlots![0].Module = "a/b",
+                op => op.GsdSlots![0].LengthBits = 33,
+                op => op.GsdSlots![0].StartAddress = 65535,
+                op => op.GsdSlots![0].Submodule = null,
+                op => op.GsdSlots![1].IoType = "Output",
+                op => op.GsdSlots![2].StartAddress = 1,
+                op => op.GsdSlots![3].ExpectedModule = "other",
+                op => op.TypeIdentifier = "GSD:GSDML-Profile.XML/M/1",
+                op => op.Target = new HardwareObjectRef { DeviceName = "Existing" },
+                op => op.Op = "create-device-with-item"
+            })
+            {
+                var op = Layout();
+                corrupt(op);
+                Assert.IsTrue(HardwarePatchStructuralValidator.Validate(new[] { op }).Any(i => i.Code.Contains("gsd")));
+            }
         }
 
         [TestMethod]

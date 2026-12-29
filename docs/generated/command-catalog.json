@@ -425,7 +425,7 @@
           "type": "Boolean",
           "required": false,
           "defaultValue": false,
-          "description": "Permit delete and disconnect operations"
+          "description": "Permit delete and disconnect operations. Required for create-gsd-layout even in preview. Layout apply also requires confirm=true."
         },
         {
           "name": "transaction-description",

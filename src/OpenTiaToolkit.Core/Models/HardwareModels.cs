@@ -231,8 +231,21 @@ namespace OpenTiaToolkit.Core.Models
         public List<string> ExampleTags { get; set; } = new List<string>();
     }
 
+    public sealed class GsdLayoutSlot
+    {
+        public int? Slot { get; set; }
+        public string? Action { get; set; }
+        public string? ExpectedModule { get; set; }
+        public string? Module { get; set; }
+        public string? Submodule { get; set; }
+        public string? IoType { get; set; }
+        public int? LengthBits { get; set; }
+        public int? StartAddress { get; set; }
+    }
+
     public sealed class HardwarePatchOperation
     {
+        public GsdLayoutSlot[]? GsdSlots { get; set; }
         public string Op { get; set; } = string.Empty;
         public string? ResultId { get; set; }
         public string? TargetRef { get; set; }

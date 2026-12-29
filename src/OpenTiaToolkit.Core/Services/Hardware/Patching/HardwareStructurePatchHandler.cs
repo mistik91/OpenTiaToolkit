@@ -9,13 +9,14 @@ namespace OpenTiaToolkit.Core.Services.Hardware.Patching
     {
         public IReadOnlyCollection<string> Operations { get; } = new[]
         {
-            "create-device", "create-device-with-item", "plug-item", "delete-device", "delete-item"
+            "create-gsd-layout", "create-device", "create-device-with-item", "plug-item", "delete-device", "delete-item"
         };
 
         public HardwareOperationResult Execute(string operation, int index, HardwarePatchOperation request, HardwarePatchExecutionContext context)
         {
             switch (operation)
             {
+                case "create-gsd-layout": return GsdLayout.Create(index, request, context);
                 case "create-device": return CreateDevice(index, request, context);
                 case "create-device-with-item": return CreateDeviceWithItem(index, request, context);
                 case "plug-item": return PlugItem(index, request, context);

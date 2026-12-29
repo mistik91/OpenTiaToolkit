@@ -244,6 +244,43 @@ namespace OpenTiaToolkit.Tests.Commands
                 null), Times.Once);
         }
 
+        private const string GsdPatch = """
+            [{"op":"CREATE_GSD_LAYOUT","deviceName":"Valve","itemName":"Head",
+              "typeIdentifier":"GSD:GSDML-V2.33-Station.XML/DAP/1",
+              "gsdSlots":[{"slot":1,"action":"keep","expectedModule":"out","module":"out",
+              "submodule":"out","ioType":"Output","startAddress":10,"lengthBits":32}]}]
+            """;
+
+        [DataTestMethod]
+        [DataRow(true, false, false)]
+        [DataRow(false, true, false)]
+        [DataRow(false, false, true)]
+        public async Task GsdPatchRequiresConfirmationBeforeService(bool preview, bool destructive, bool confirm)
+        {
+            var service = new Mock<IHardwareService>(MockBehavior.Strict);
+            var result = await new ApplyHardwarePatchCommand(service.Object).ExecuteAsync(
+                Args(("operations", GsdPatch), ("dry-run", preview), ("confirm-destructive", destructive), ("confirm", confirm)),
+                NullLogger.Instance);
+            Assert.IsFalse(result.Success);
+            StringAssert.Contains(result.Message, "confirm-destructive");
+            service.VerifyNoOtherCalls();
+        }
+
+        [DataTestMethod]
+        [DataRow("\"deviceName\":", "\"ipAddress\":\"192.0.2.1\",\"deviceName\":")]
+        [DataRow("\"slot\":1", "\"slot\":1,\"Slot\":2")]
+        [DataRow("\"slot\":1", "\"slot\":1,\"parameters\":{}")]
+        [DataRow("\"op\":", "\"Op\":\"create-device\",\"op\":")]
+        public async Task GsdPatchRejectsIgnoredOrRepeatedFields(string before, string after)
+        {
+            var service = new Mock<IHardwareService>(MockBehavior.Strict);
+            var result = await new ApplyHardwarePatchCommand(service.Object).ExecuteAsync(
+                Args(("operations", GsdPatch.Replace(before, after)), ("confirm-destructive", true)), NullLogger.Instance);
+            Assert.IsFalse(result.Success);
+            StringAssert.Contains(result.Message, "create-gsd-layout field");
+            service.VerifyNoOtherCalls();
+        }
+
         [TestMethod]
         public async Task ApplyHardwarePatch_BlocksStructuralIssuesBeforeCallingService()
         {
