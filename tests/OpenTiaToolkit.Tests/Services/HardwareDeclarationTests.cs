@@ -235,6 +235,101 @@ public sealed class HardwareDeclarationTests
           DeviceInterfaces: [{Ref: Remote/Head/X1}]
         """;
 
+    [DataTestMethod]
+    [DataRow(2, true)]
+    [DataRow(1, false)]
+    [DataRow(0, false)]
+    public void ReportsStationNumbersAndBlocksAmbiguousProfinetAssignments(int second, bool allowed)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var source = Path.Combine(dir.FullName, Yaml);
+            var yaml = $$"""
+                Devices:
+                - Name: PLC
+                  Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V2.9}, Interfaces: [{Name: X1}]}]
+                - Name: Remote
+                  Modules: [{Name: Head, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V6.4}, Interfaces: [{Name: X1}]}]
+                - Name: Remote2
+                  Modules: [{Name: Head, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V4.2}, Interfaces: [{Name: X1}]}]
+                SimaticSubnets:
+                - Name: PN
+                  Interfaces: [{Ref: PLC/CPU/X1}, {Ref: Remote/Head/X1}, {Ref: Remote2/Head/X1}]
+                IoSystems:
+                - Name: IO
+                  ControllerInterfaces: [{Ref: PLC/CPU/X1}]
+                  DeviceInterfaces:
+                  - Ref: Remote/Head/X1
+                    Parameters: {PnDeviceNumber: 1}
+                  - Ref: Remote2/Head/X1
+                    Parameters: {PnDeviceNumber: {{second}} }
+                """;
+            File.WriteAllText(source, yaml);
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(source, null).Data!;
+            var member = data.GetProperty("ioSystems")[0].GetProperty("deviceInterfaces")[1];
+            Assert.AreEqual("Remote2/Head/X1", member.GetProperty("reference").GetString());
+            Assert.AreEqual(second, member.GetProperty("pnDeviceNumber").GetInt32());
+            var result = HardwareDeclarationImport.Preview(data, "target", "session", false,
+                Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), reader.Input);
+            var preview = (JsonElement)result.Data!;
+            Assert.AreEqual(allowed, preview.GetProperty("applyAvailable").GetBoolean());
+            Assert.AreEqual(allowed, preview.TryGetProperty("previewHash", out _));
+            if (!allowed) StringAssert.Contains(data.GetProperty("diagnostics").GetRawText(), "PnDeviceNumber");
+        });
+    }
+
+    [TestMethod]
+    public void AllowsTheSameProfinetNumberOnSeparateIoSystems()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), """
+                Devices:
+                - Name: PLC
+                  Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V2.9}, Interfaces: [{Name: X1}, {Name: X2}]}]
+                - Name: Remote
+                  Modules: [{Name: Head, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V6.4}, Interfaces: [{Name: X1}]}]
+                - Name: Remote2
+                  Modules: [{Name: Head2, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V4.2}, Interfaces: [{Name: X1}]}]
+                SimaticSubnets:
+                - Name: PN
+                  Interfaces: [{Ref: PLC/CPU/X1}, {Ref: Remote/Head/X1}]
+                - Name: PN2
+                  Interfaces: [{Ref: PLC/CPU/X2}, {Ref: Remote2/Head2/X1}]
+                IoSystems:
+                - Name: IO
+                  ControllerInterfaces: [{Ref: PLC/CPU/X1}]
+                  DeviceInterfaces: [{Ref: Remote/Head/X1, Parameters: {PnDeviceNumber: 7}}]
+                - Name: IO2
+                  ControllerInterfaces: [{Ref: PLC/CPU/X2}]
+                  DeviceInterfaces: [{Ref: Remote2/Head2/X1, Parameters: {PnDeviceNumber: 7}}]
+                """);
+            var report = Inspect(dir);
+            Assert.AreEqual(0, report.GetProperty("diagnostics").GetArrayLength());
+            Assert.AreEqual(2, report.GetProperty("ioSystems").GetArrayLength());
+            foreach (var system in report.GetProperty("ioSystems").EnumerateArray())
+                Assert.AreEqual(7, system.GetProperty("deviceInterfaces")[0].GetProperty("pnDeviceNumber").GetInt32());
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("-1")]
+    [DataRow("65536")]
+    [DataRow("invalid")]
+    public void RejectsMalformedProfinetDeviceNumber(string value)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), Network.Replace(
+                "DeviceInterfaces: [{Ref: Remote/Head/X1}]", "DeviceInterfaces: [{Ref: Remote/Head/X1, Parameters: {PnDeviceNumber: " + value + "}}]"));
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(dir));
+        });
+    }
+
     [TestMethod]
     public void ComparesStartsByControllerAndDirectionOnlyWhenOwnershipIsKnown()
     {
@@ -244,6 +339,9 @@ public sealed class HardwareDeclarationTests
             var source = Path.Combine(dir.FullName, Yaml);
             File.WriteAllText(source, Network);
             var report = Inspect(dir);
+            var system = report.GetProperty("ioSystems")[0];
+            Assert.AreEqual("Remote/Head/X1", system.GetProperty("members")[0].GetString());
+            Assert.IsFalse(system.GetProperty("deviceInterfaces")[0].TryGetProperty("pnDeviceNumber", out _));
             Assert.AreEqual("PLC", report.GetProperty("inventory").GetProperty("controllers")[0].GetString());
             var diagnostics = report.GetProperty("diagnostics");
             Assert.AreEqual(1, diagnostics.GetArrayLength());

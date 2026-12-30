@@ -106,7 +106,19 @@ internal sealed class HardwareDeclarationInspection
                 }
                 else _owners[station] = owner;
             }
-            return new { name = Required(s, "Name"), controllers, members };
+            var name = Required(s, "Name");
+            var numbers = new HashSet<int>();
+            var deviceInterfaces = Rows(s, "DeviceInterfaces").Select(link =>
+            {
+                var reference = Required(link, "Ref");
+                var pnDeviceNumber = PnDeviceNumber(link);
+                if (pnDeviceNumber == 0)
+                    _warnings.Add($"Unassigned PnDeviceNumber at '{reference}'.");
+                else if (pnDeviceNumber.HasValue && !numbers.Add(pnDeviceNumber.Value))
+                    _warnings.Add($"Repeated PnDeviceNumber {pnDeviceNumber} in IO system '{name}'.");
+                return new { reference, pnDeviceNumber };
+            }).ToArray();
+            return new { name, controllers, members, deviceInterfaces };
         }).ToArray();
 
         var used = new HashSet<(string, string, int)>();

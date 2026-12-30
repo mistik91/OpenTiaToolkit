@@ -33,6 +33,12 @@ After explicit authorization, call `import-hardware-declaration` directly with t
 
 For cancellation or timeout, wait for the terminal result. Report rollback only with `rollbackVerified=true`. If status is unknown, the response is missing or `recoveryRequired=true`, stop and verify the actual project before any retry or save.
 
+## Distributed IO declarations
+
+For ET 200SP, inspect `ioSystems[].deviceInterfaces` and check each interface reference, controller, subnet and declared `pnDeviceNumber`. Stop on zero or repeated device numbers within one IO system. For handwritten stations use distinct names across the declaration and specify the intended server module and version explicitly. Never rename entries in a native export to silence a mismatch. Keep failsafe declarations inspection-only.
+
+After verified import, compare `data.verifiedIo` with the intended module path, slot, submodule slot, direction, byte start and observed bit length. Check full ranges and ownership with fresh tree, IO and network reads. A connected remote can report controller diagnostics during compile. Report the affected component and check for added server modules even if compilation failed.
+
 ## Device compilation and persistence
 
 Check the installed command catalog for `compile-device`. Use `get-project-info` and `list-devices` to verify the standalone project and case-sensitive station name. Compilation can change in-memory hardware. With authorization call `compile-device` with `expected-project-path`, `device-name` and `confirm=true`. No dry run is available. If `data.compilePerformed=true`, use the Siemens error and warning counts and report relevant diagnostics even on failure. Counting diagnostic rows includes summaries. If the response is lost or `recoveryRequired=true`, inspect the actual project before retrying or saving. A successful `compile-software` cannot establish hardware readiness. Report import verification and compilation separately. Never weaken protection to clear compiler errors.
