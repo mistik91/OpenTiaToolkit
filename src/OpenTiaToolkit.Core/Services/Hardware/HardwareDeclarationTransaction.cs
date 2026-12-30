@@ -163,7 +163,7 @@ internal sealed partial class HardwareDeclarationImport
                         ranges.Add(range);
                         verified.Add(new
                         {
-                            module = key, slot = item.PositionNumber,
+                            module = key, typeIdentifier = item.TypeIdentifier, slot = item.PositionNumber,
                             submoduleSlot = subSlot == null ? (int?)null : matches[0].owner.PositionNumber,
                             direction, startAddress = address.StartAddress, lengthBits = address.Length,
                             controller = range.Controller, endAddress = range.End

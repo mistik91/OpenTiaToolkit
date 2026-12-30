@@ -409,6 +409,31 @@ public sealed class HardwareDeclarationTests
     }
 
     [TestMethod]
+    public void Et200MpExampleKeepsBothDirectionsAtTheSameSubmoduleAddress()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200Mp.yml"));
+            File.WriteAllText(path, text);
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(path, null).Data!;
+            Assert.AreEqual(0, reader.Input.Check(source).Length);
+            var modules = source.GetProperty("devices")[1].GetProperty("modules");
+            Assert.AreEqual(1, modules[0].GetProperty("slot").GetInt32());
+            var combo = modules.EnumerateArray().Single(m => m.GetProperty("slot").GetInt32() == 6);
+            Assert.AreEqual("6ES7 523-1BL00-0AA0", combo.GetProperty("orderNumber").GetString());
+            var io = combo.GetProperty("submodules")[0].GetProperty("io");
+            Assert.AreEqual(64, io.GetProperty("InputAddress").GetInt32());
+            Assert.AreEqual(64, io.GetProperty("OutputAddress").GetInt32());
+
+            File.WriteAllText(path, text.Replace("OutputAddress: '64'", "OutputAddress: '20'"));
+            StringAssert.Contains(Inspect(dir).GetProperty("diagnostics").GetRawText(), "Repeated OutputAddress 20");
+        });
+    }
+
+    [TestMethod]
     public void ResolvesIndependentIoOwnersAndBlocksSharedStationBeforeApply()
     {
         WithPackage(dir =>

@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Hardware declaration imports now report the observed module `typeIdentifier` in `verifiedIo`. Added a [mixed ET 200MP example](examples/hardware-declaration/Et200Mp.yml) and licensed tests for two MP heads, combined DI/DQ and 8-bit ET 200SP modules.
+
 - [Multiple PROFINET interfaces](docs/HARDWARE_AUTOMATION.md#multiple-profinet-interfaces) on one module during hardware declaration import, with label and mapped-name checks and a dual-network example.
 - Hardware declaration import checks requested IO ranges by controller and direction using observed bit lengths. Verified assignments include controller IDs and inclusive end bytes.
 - [ET 200SP distributed IO](docs/HARDWARE_AUTOMATION.md#et-200sp-distributed-io) example, PROFINET number checks and verified IO readback with submodule positions and bit lengths after hardware declaration import.
