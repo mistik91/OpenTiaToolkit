@@ -90,6 +90,8 @@ public sealed class HardwareDeclarationAcceptanceTests
                 Assert.AreEqual(direction, io[slot].GetProperty("direction").GetString());
                 Assert.AreEqual(start, io[slot].GetProperty("startAddress").GetInt32());
                 Assert.AreEqual(length, io[slot].GetProperty("lengthBits").GetInt32());
+                Assert.AreEqual("MainPLC", io[slot].GetProperty("controller").GetString());
+                Assert.AreEqual(start + length / 8 - 1, io[slot].GetProperty("endAddress").GetInt32());
             }
 
             var reads = new[] { "get-hardware-tree", "get-hardware-networks", "get-hardware-io-addresses" };

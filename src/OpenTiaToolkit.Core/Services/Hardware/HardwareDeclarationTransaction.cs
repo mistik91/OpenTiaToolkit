@@ -122,6 +122,7 @@ internal sealed partial class HardwareDeclarationImport
     {
         var doc = input.Document;
         var verified = new List<object>();
+        var ranges = new List<HardwareIoRange>();
         string Name(string id) => input.ProjectName(id);
         var devices = HardwareDeclarationExport.AllDevices(project);
         if (devices.Length != doc.DeviceIds.Length || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
@@ -158,11 +159,14 @@ internal sealed partial class HardwareDeclarationImport
                         if (matches.Length != 1 || (subSlot != null && candidates.Length != 1))
                             throw new InvalidDataException($"IO address readback failed at {key} ({direction} {start}).");
                         var address = matches[0].address;
+                        var range = new HardwareIoRange(input.IoController(id), direction, key, address.StartAddress, address.Length);
+                        ranges.Add(range);
                         verified.Add(new
                         {
                             module = key, slot = item.PositionNumber,
                             submoduleSlot = subSlot == null ? (int?)null : matches[0].owner.PositionNumber,
-                            direction, startAddress = address.StartAddress, lengthBits = address.Length
+                            direction, startAddress = address.StartAddress, lengthBits = address.Length,
+                            controller = range.Controller, endAddress = range.End
                         });
                     }
                 }
@@ -207,6 +211,7 @@ internal sealed partial class HardwareDeclarationImport
                     throw new InvalidDataException($"PROFINET device number differs at {reference}.");
             }
         }
+        HardwareIoRange.CheckOverlaps(ranges);
         return verified.ToArray();
     }
 }

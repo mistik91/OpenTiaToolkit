@@ -58,7 +58,6 @@ internal sealed class HardwareDeclarationInspection
         var companion = Companion(".tia.lock.json");
         var metadata = Companion(".opentia.json");
         var doc = new HardwareDeclarationDocument(source, companion);
-        Input = new HardwareDeclarationInput(file.FullName, source, companion, doc);
         string yamlHash = doc.YamlHash;
         string? lockHash = doc.LockHash;
         object provenance;
@@ -121,6 +120,7 @@ internal sealed class HardwareDeclarationInspection
             return new { name, controllers, members, deviceInterfaces };
         }).ToArray();
 
+        var ioControllers = new Dictionary<string, string>(StringComparer.Ordinal);
         var used = new HashSet<(string, string, int)>();
         foreach (var io in _io)
         {
@@ -133,10 +133,12 @@ internal sealed class HardwareDeclarationInspection
                 _warnings.Add("IO addresses without confirmed controller ownership.");
                 continue;
             }
+            ioControllers[io.Device] = owner;
             if (!used.Add((owner, io.Direction, io.Address)))
                 _warnings.Add($"Repeated {io.Direction} {io.Address} at '{io.Path}'.");
         }
 
+        Input = new HardwareDeclarationInput(file.FullName, source, companion, doc, ioControllers);
         var data = CommandArtifactSupport.SerializeJson(new
         {
             valid = true,

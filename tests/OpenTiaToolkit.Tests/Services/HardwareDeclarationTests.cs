@@ -330,6 +330,37 @@ public sealed class HardwareDeclarationTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow(1, 20)]
+    [DataRow(8, 20)]
+    [DataRow(9, 21)]
+    [DataRow(16, 21)]
+    [DataRow(128, 35)]
+    public void ChecksInclusiveIoByteRangesByControllerAndDirection(int bits, int last)
+    {
+        var first = new HardwareIoRange("PLC", "Input", "Remote/A", 20, bits);
+        Assert.AreEqual((long)last, first.End);
+        HardwareIoRange.CheckOverlaps(new[]
+        {
+            new HardwareIoRange("PLC", "Input", "Remote2/B", last + 1, 8),
+            new HardwareIoRange("PLC", "Output", "Remote2/C", 20, 16),
+            new HardwareIoRange("PLC2", "Input", "Remote2/D", 20, 16),
+            first
+        });
+        var conflict = new HardwareIoRange("PLC", "Input", "Remote2/B", last, 8);
+        var error = Assert.ThrowsException<InvalidDataException>(() => HardwareIoRange.CheckOverlaps(new[] { conflict, first }));
+        StringAssert.Contains(error.Message, "Remote/A");
+        StringAssert.Contains(error.Message, "Remote2/B");
+    }
+
+    [TestMethod]
+    public void RejectsUnknownIoWidthsAndAvoidsWrappingEndAddresses()
+    {
+        Assert.ThrowsException<InvalidDataException>(() => new HardwareIoRange("PLC", "Output", "Remote/B", 0, 0));
+        Assert.ThrowsException<InvalidDataException>(() => new HardwareIoRange("PLC", "Input", "Remote/A", -1, 8));
+        Assert.AreEqual(2147483648L, new HardwareIoRange("PLC", "Input", "Remote/A", int.MaxValue, 9).End);
+    }
+
     [TestMethod]
     public void ComparesStartsByControllerAndDirectionOnlyWhenOwnershipIsKnown()
     {

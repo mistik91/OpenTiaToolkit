@@ -147,7 +147,7 @@ dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~G
 
 ## ET 200SP acceptance test
 
-Use an authorized V21.1 worker and the catalog versions in [Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml). This opt-in test creates an isolated project under `%TEMP%\et-*`, imports mixed digital and analog IO and verifies the four address starts and widths. Independent reads check PROFINET device number 17 on SeedIO, the SeedPN subnet and the server module in slot 5. The test saves and reopens the disposable project to compare hardware, IO and networks. It leaves the scratch project and audit log for diagnosis. Hardware compilation is separate.
+Use an authorized V21.1 worker and the catalog versions in [Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml). This opt-in test creates an isolated project under `%TEMP%\et-*`, imports mixed digital and analog IO and verifies the controller, byte starts, inclusive ends and widths for all four addresses. Independent reads check PROFINET device number 17 on SeedIO, the SeedPN subnet and the server module in slot 5. The test saves and reopens the disposable project to compare hardware, IO and networks. It leaves the scratch project and audit log for diagnosis. Hardware compilation is separate.
 
 ```powershell
 $env:OPEN_TIA_ET200SP_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
