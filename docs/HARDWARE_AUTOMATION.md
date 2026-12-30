@@ -92,7 +92,7 @@ After review and explicit authorization, call the command directly in the same s
 import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=false --confirm=true --preview-sha256="<previewHash>"
 ```
 
-The worker rechecks the project and source under exclusive access. It stages the reviewed YAML and optional lock bytes privately and uses the Siemens default import mode. Before commit it reads devices, module identities and slots, network links and IO starts directly, then compares a native re-export with the requested fields and lock names. Omitted defaults may appear. Changed values, missing fields, reordered or resized requested lists, native errors and failed readback prevent commit. Review `messages` and `diagnostics` for native warnings even when verification succeeds.
+The worker rechecks the project and source under exclusive access. It stages the reviewed YAML and optional lock bytes privately and uses the Siemens default import mode. Before commit it reads devices, module identities and slots, network links and requested IO ranges directly, then compares a native re-export with the requested fields and lock names. The worker repeats the direct checks after commit. A failed post-commit check requires recovery. Omitted defaults may appear. Changed values, missing fields, reordered or resized requested lists, native errors and failed readback prevent commit. Review `messages` and `diagnostics` for native warnings even when verification succeeds.
 
 | Result | Action |
 |---|---|

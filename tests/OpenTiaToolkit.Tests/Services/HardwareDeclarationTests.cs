@@ -362,6 +362,54 @@ public sealed class HardwareDeclarationTests
     }
 
     [TestMethod]
+    public void ResolvesIndependentIoOwnersAndBlocksSharedStationBeforeApply()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var source = Path.Combine(dir.FullName, Yaml);
+            var yaml = """
+                Devices:
+                - Name: PLC1
+                  Modules: [{Name: CPU1, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V2.9}, Interfaces: [{Name: X1}], IoConfiguration: {InputAddress: 10}}]
+                - Name: PLC2
+                  Modules: [{Name: CPU2, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V2.9}, Interfaces: [{Name: X1}]}]
+                - Name: Remote1
+                  Modules: [{Name: Head1, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V6.4}, Interfaces: [{Name: X1}], IoConfiguration: {InputAddress: 20}}]
+                - Name: Remote2
+                  Modules: [{Name: Head2, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V6.4}, Interfaces: [{Name: X1}], IoConfiguration: {InputAddress: 20}}]
+                IoSystems:
+                - Name: IO1
+                  ControllerInterfaces: [{Ref: PLC1/CPU1/X1}]
+                  DeviceInterfaces: [{Ref: Remote1/Head1/X1}]
+                - Name: IO2
+                  ControllerInterfaces: [{Ref: PLC2/CPU2/X1}]
+                  DeviceInterfaces: [{Ref: Remote2/Head2/X1}]
+                """;
+
+            HardwareDeclarationInput Preview(string text, bool allowed)
+            {
+                File.WriteAllText(source, text);
+                var reader = new HardwareDeclarationInspection();
+                var report = (JsonElement)reader.Inspect(source, null).Data!;
+                var result = HardwareDeclarationImport.Preview(report, "target", "session", false,
+                    Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), reader.Input);
+                var preview = (JsonElement)result.Data!;
+                Assert.AreEqual(allowed, preview.GetProperty("applyAvailable").GetBoolean());
+                Assert.AreEqual(allowed, preview.TryGetProperty("previewHash", out _));
+                return reader.Input;
+            }
+
+            var input = Preview(yaml, true);
+            Assert.AreEqual("PLC1", input.IoController("PLC1"));
+            Assert.AreEqual("PLC1", input.IoController("Remote1"));
+            Assert.AreEqual("PLC2", input.IoController("Remote2"));
+            var shared = Preview(yaml.Replace("[{Ref: Remote2/Head2/X1}]", "[{Ref: Remote2/Head2/X1}, {Ref: Remote1/Head1/X1}]"), false);
+            Assert.ThrowsException<InvalidDataException>(() => shared.IoController("Remote1"));
+        });
+    }
+
+    [TestMethod]
     public void ComparesStartsByControllerAndDirectionOnlyWhenOwnershipIsKnown()
     {
         WithPackage(dir =>
