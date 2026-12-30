@@ -35,6 +35,101 @@ public sealed class HardwareDeclarationAcceptanceTests
         }
     }
 
+    private static async Task<JsonElement> Execute(ToolkitSession session, string name,
+        Dictionary<string, object>? arguments, bool success)
+    {
+        var outcome = await session.ExecuteAsync(new CommandInvocation
+        {
+            CommandName = name,
+            Arguments = (arguments ?? new()).ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value))
+        }, CancellationToken.None);
+        Assert.AreEqual(success, outcome.Success, $"{name} {outcome.Message}");
+        return outcome.Data.GetValueOrDefault();
+    }
+
+    [TestMethod]
+    public async Task NativeDualProfinetImportVerifiesBothControllerBindingsAfterRollback()
+    {
+        var worker = Environment.GetEnvironmentVariable("OPEN_TIA_DUAL_PN_ACCEPTANCE_WORKER_EXE");
+        if (string.IsNullOrWhiteSpace(worker))
+            Assert.Inconclusive("Set OPEN_TIA_DUAL_PN_ACCEPTANCE_WORKER_EXE to an authorized native V21.1 worker.");
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "pn-" + Guid.NewGuid().ToString("N").Substring(0, 10)));
+        using var session = await StartNativeSession(worker!, Path.Combine(root.FullName, "audit.jsonl"));
+
+        Task<JsonElement> Call(string name, Dictionary<string, object>? arguments = null, bool success = true) =>
+            Execute(session, name, arguments, success);
+
+        await Call("open-tia-portal", new() { ["with-ui"] = false, ["portal-version"] = "V21.1" });
+        try
+        {
+            await Call("create-project", new() { ["project-path"] = Path.Combine(root.FullName, "Dual"), ["confirm"] = true });
+            var info = await Call("get-project-info");
+            var target = info.GetProperty("Path").GetString()!;
+            Assert.IsTrue(info.GetProperty("IsToolkitOwned").GetBoolean());
+            Assert.IsTrue(target.StartsWith(root.FullName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+            var source = Path.Combine(root.FullName, "DualProfinet.yml");
+            var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DualProfinet.yml"));
+            const string command = "import-hardware-declaration";
+            async Task<JsonElement> Apply(string text, bool success)
+            {
+                File.WriteAllText(source, text);
+                var args = new Dictionary<string, object> { ["expected-project-path"] = target, ["source-path"] = source };
+                var preview = await Call(command, args);
+                Assert.IsTrue(preview.GetProperty("applyAvailable").GetBoolean());
+                args["preview-sha256"] = preview.GetProperty("previewHash").GetString()!;
+                args["dry-run"] = false;
+                args["confirm"] = true;
+                return await Call(command, args, success);
+            }
+
+            var rejected = await Apply(yaml.Replace("Label: X2", "Label: X8"), false);
+            Assert.IsTrue(rejected.GetProperty("rollbackVerified").GetBoolean());
+            Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+            Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
+
+            var result = await Apply(yaml, true);
+            Assert.IsTrue(result.GetProperty("verified").GetBoolean());
+            Assert.IsFalse(result.GetProperty("saved").GetBoolean());
+            var io = result.GetProperty("verifiedIo");
+            Assert.AreEqual(8, io.GetArrayLength());
+            foreach (var row in io.EnumerateArray())
+                Assert.AreEqual("MainPLC", row.GetProperty("controller").GetString());
+
+            var networks = await Call("get-hardware-networks");
+            foreach (var (label, name, subnet, system, address, remote) in new[]
+            {
+                ("X1", "PROFINETinterface_1", "SeedPN", "SeedIO", "192.168.10.1", "Remote1"),
+                ("X2", "ControllerTwo", "SecondPN", "SecondIO", "192.168.20.1", "Remote2")
+            })
+            {
+                var port = networks.EnumerateArray().Single(n =>
+                    n.GetProperty("Target").GetProperty("DeviceName").GetString() == "MainPLC" &&
+                    n.GetProperty("Target").GetProperty("ItemPath")[1].GetString() == name);
+                var node = port.GetProperty("Nodes").EnumerateArray().Single();
+                Assert.AreEqual(label, node.GetProperty("Name").GetString());
+                Assert.AreEqual(subnet, node.GetProperty("ConnectedSubnet").GetString());
+                Assert.AreEqual(address, node.GetProperty("Attributes").EnumerateArray()
+                    .Single(a => a.GetProperty("Name").GetString() == "Address").GetProperty("Value").GetString());
+                Assert.AreEqual(system, port.GetProperty("IoControllers")[0].GetProperty("IoSystemName").GetString());
+                var station = networks.EnumerateArray().Single(n =>
+                    n.GetProperty("Target").GetProperty("DeviceName").GetString() == remote);
+                Assert.AreEqual(subnet, station.GetProperty("Nodes")[0].GetProperty("ConnectedSubnet").GetString());
+                var connector = station.GetProperty("IoConnectors").EnumerateArray()
+                    .Single(c => c.TryGetProperty("ConnectedIoSystemName", out var connected) && connected.GetString() == system);
+                Assert.AreEqual("17", connector.GetProperty("Attributes").EnumerateArray()
+                    .Single(a => a.GetProperty("Name").GetString() == "PnDeviceNumber").GetProperty("Value").GetString());
+            }
+
+            await Call("save-project", new() { ["confirm"] = true });
+            await Call("close-project", new() { ["confirm"] = true });
+            await Call("open-project", new() { ["project-path"] = target });
+            Assert.AreEqual(target, (await Call("get-project-info")).GetProperty("Path").GetString());
+            Assert.AreEqual(networks.GetRawText(), (await Call("get-hardware-networks")).GetRawText());
+        }
+        finally { await Call("close-tia-portal", new() { ["confirm"] = true }); }
+    }
+
     [TestMethod]
     public Task NativeEt200SpImportVerifiesMixedIoAndPersistsTheStation() =>
         VerifyEt200SpImport(testOverlap: false);
@@ -51,16 +146,8 @@ public sealed class HardwareDeclarationAcceptanceTests
         var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "et-" + Guid.NewGuid().ToString("N").Substring(0, 10)));
         using var session = await StartNativeSession(worker!, Path.Combine(root.FullName, "audit.jsonl"));
 
-        async Task<JsonElement> Call(string name, Dictionary<string, object>? arguments = null, bool success = true)
-        {
-            var outcome = await session.ExecuteAsync(new CommandInvocation
-            {
-                CommandName = name,
-                Arguments = (arguments ?? new()).ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value))
-            }, CancellationToken.None);
-            Assert.AreEqual(success, outcome.Success, $"{name} {outcome.Message}");
-            return outcome.Data.GetValueOrDefault();
-        }
+        Task<JsonElement> Call(string name, Dictionary<string, object>? arguments = null, bool success = true) =>
+            Execute(session, name, arguments, success);
 
         await Call("open-tia-portal", new() { ["with-ui"] = false, ["portal-version"] = "V21.1" });
         try

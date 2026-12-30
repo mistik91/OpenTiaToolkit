@@ -70,14 +70,65 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
                     issues.Add("Apply requires an order number and firmware version on every module.");
                 if (Rows(module, "Submodules").Any(sub => Rows(sub, "Interfaces").Any() || Rows(sub, "Submodules").Any()))
                     issues.Add("Direct verification supports one submodule level and interfaces on modules only.");
-                if (Rows(module, "Interfaces").Count() > 1)
-                    issues.Add("Only one network interface per module is supported for direct verification.");
+                var ports = Rows(module, "Interfaces").ToArray();
+                if (ports.Length <= 1) continue;
+                var key = id + "/" + Required(module, "Name");
+                var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var port in ports)
+                {
+                    var label = Field(port, "Label");
+                    if (string.IsNullOrWhiteSpace(label) || label != label!.Trim() || !labels.Add(label))
+                        issues.Add($"Multiple interfaces at {key} require distinct nonempty labels.");
+                    if (!names.Add(ProjectName(key + "/" + Required(port, "Name"))))
+                        issues.Add($"Ambiguous interface names at {key}.");
+                }
             }
         }
-        foreach (var system in Rows(Document.Root, "IoSystems"))
-            if (Rows(system, "ControllerInterfaces").Count() != 1)
-                issues.Add("Each IO system needs exactly one controller interface.");
+        CheckNetworkBindings(issues);
         return issues.ToArray();
+    }
+
+    private void CheckNetworkBindings(HashSet<string> issues)
+    {
+        // Readback uses project names, which may differ from the unique YAML IDs.
+        var subnetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var systemNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var subnetByInterface = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var subnet in Rows(Document.Root, "SimaticSubnets"))
+        {
+            var subnetId = Required(subnet, "Name");
+            if (!subnetNames.Add(ProjectName(subnetId)))
+                issues.Add("Ambiguous mapped subnet names.");
+            foreach (var link in Rows(subnet, "Interfaces"))
+            {
+                var reference = Required(link, "Ref");
+                if (subnetByInterface.ContainsKey(reference))
+                    issues.Add($"Multiple subnet assignments at {reference}.");
+                subnetByInterface[reference] = subnetId;
+            }
+        }
+        var assigned = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var system in Rows(Document.Root, "IoSystems"))
+        {
+            var systemId = Required(system, "Name");
+            if (!systemNames.Add(ProjectName(systemId)))
+                issues.Add("Ambiguous mapped IO system names.");
+            var controllers = Rows(system, "ControllerInterfaces").ToArray();
+            if (controllers.Length != 1)
+                issues.Add("Each IO system needs exactly one controller interface.");
+            string? network = null;
+            foreach (var link in controllers.Concat(Rows(system, "DeviceInterfaces")))
+            {
+                var reference = Required(link, "Ref");
+                if (!assigned.Add(reference))
+                    issues.Add($"Multiple IO system assignments at {reference}.");
+                if (!subnetByInterface.TryGetValue(reference, out var subnet)) continue;
+                if (network != null && subnet != network)
+                    issues.Add($"Conflicting subnets in IO system {systemId}.");
+                network = subnet;
+            }
+        }
     }
 
     // Do not forward unvalidated extra JSON to the native lock deserializer.

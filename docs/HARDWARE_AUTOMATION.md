@@ -67,8 +67,24 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.
 
 - Review `target`, `blockers`, `source.provenance`, `source.safety` and `source.diagnostics`. A mismatched project, devices in any group, proxies, subnets, unsaved edits, stale manifests or known partial exports block the operation. Invalid lock mappings fail before native import. Handwritten YAML without a manifest has unknown source coverage.
 - Require `data.applyAvailable=true` on this preview. Check `applyBlockers` even if the command succeeded. Review the YAML itself before authorizing an import. The preview summarizes the inventory and omits parameter values. Keep the original package intact. Never delete companions, hardware or settings to bypass checks.
-- Apply supports order-number modules with explicit versions, at most one network interface per module and one level of submodules. Interfaces on submodules and deeper nesting are inspection-only. Each IO system needs one controller interface. GSDML, unresolved IO diagnostics, detected failsafe parameters, external references and unrecognized protection settings are inspection-only. The verifier accepts the default protection fields observed in the V21.1 PLC fixture, including `NoAccess` and `WithoutPassword`. This does not certify safety or provision credentials. Review security settings separately.
+- Apply supports order-number modules with explicit versions, [multiple network interfaces](#multiple-profinet-interfaces) on a module and one level of submodules. Interfaces on submodules and deeper nesting are inspection-only. Each IO system needs one controller interface. GSDML, unresolved IO diagnostics, detected failsafe parameters, external references and unrecognized protection settings are inspection-only. The verifier accepts the default protection fields observed in the V21.1 PLC fixture, including `NoAccess` and `WithoutPassword`. This does not certify safety or provision credentials. Review security settings separately.
 - A lock must use version 1 name mappings and preserve device identifiers. A successful preview does not test the installed catalog or native importability.
+
+### Multiple PROFINET interfaces
+
+[DualProfinet.yml](../examples/hardware-declaration/DualProfinet.yml) is a handwritten example for a disposable empty project. A CPU 1515-2 PN V2.9 controls two ET 200SP stations on separate networks. The example contains no credentials and is unsuitable for download as supplied.
+
+| CPU node | Interface ID | IP | Subnet | IO system | Remote |
+|---|---|---|---|---|---|
+| X1 | PROFINETinterface_1 | 192.168.10.1 | SeedPN | SeedIO | Remote1 |
+| X2 | ControllerTwo | 192.168.20.1 | SecondPN | SecondIO | Remote2 |
+
+- Inspect `devices[].modules[].interfaces[]` for `reference`, `label` and addresses. For multiple interfaces on one module, provide distinct nonempty labels and distinct project names after lock mapping. The worker matches each name exactly and requires the single node on that interface to match its label. It checks interface counts, IP addresses, subnet and IO system membership. Missing or ambiguous bindings prevent commit.
+- Each IO system needs exactly one controller interface. Preview blocks repeated interface assignments, conflicting declared subnets and ambiguous mapped subnet or IO system names. Use `get-hardware-networks` to check the bindings again after import.
+- Both networks can use PROFINET device number 17. Both belong to MainPLC, so their IO ranges must remain separate within each direction. A separate two-PLC test reused the same IO starts and device numbers on independent networks.
+- On this CPU, V21.1 Hotfix 1 rejected `SyncRole` and `RtClass` settings on X2 that worked on X1. Re-export lost requested fields and the transaction rolled back. Check the actual interface capabilities before authoring a new declaration. Never remove settings from a native export to bypass verification.
+
+On V21.1 Hotfix 1 the example retained all eight requested IO assignments, network bindings and identical export files after save and reopen in a fresh session. Siemens logged warnings for the remote IE1 nodes. Independent reads confirmed both remote IPs and masks. PLC software compiled cleanly. Hardware compilation still reported three controller credential and certificate errors and one display warning per device.
 
 ### ET 200SP distributed IO
 

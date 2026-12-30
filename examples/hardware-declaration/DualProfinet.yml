@@ -1,0 +1,201 @@
+Devices:
+- Name: MainPLC
+  Modules:
+  - Name: SeedCPU
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 515-2AM02-0AB0
+      Version: V2.9
+    Interfaces:
+    - Name: PROFINETinterface_1
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.10.1/24
+      Parameters:
+        InterfaceOperatingMode: IoController
+    - Name: ControllerTwo
+      Label: X2
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.20.1/24
+      Parameters:
+        InterfaceOperatingMode: IoController
+- Name: Remote1
+  Modules:
+  - Name: Remote1Head
+    Slot: 0
+    TypeIdentifier:
+      OrderNumber: 6ES7 155-6AU02-0BN0
+      Version: V6.4
+    Interfaces:
+    - Name: PROFINETinterface
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.10.2/24
+  - Name: Inputs
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 131-6BH01-0BA0
+      Version: V0.0
+    Parameters:
+      PotentialGroup: 1
+    Submodules:
+    - Name: Inputs_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '20'
+  - Name: Outputs
+    Slot: 2
+    TypeIdentifier:
+      OrderNumber: 6ES7 132-6BH01-0BA0
+      Version: V0.0
+    Parameters:
+      PotentialGroup: 0
+    Submodules:
+    - Name: Outputs_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '20'
+  - Name: AnalogIn
+    Slot: 3
+    TypeIdentifier:
+      OrderNumber: 6ES7 134-6GF00-0AA1
+      Version: V1.0
+    Parameters:
+      PotentialGroup: 0
+    Submodules:
+    - Name: AnalogIn_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '32'
+  - Name: AnalogOut
+    Slot: 4
+    TypeIdentifier:
+      OrderNumber: 6ES7 135-6HD00-0BA1
+      Version: V1.1
+    Parameters:
+      PotentialGroup: 0
+    Submodules:
+    - Name: AnalogOut_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '32'
+  - Name: Server
+    Slot: 5
+    TypeIdentifier:
+      OrderNumber: 6ES7 193-6PA00-0AA0
+      Version: V1.2
+- Name: Remote2
+  Modules:
+  - Name: Remote2Head
+    Slot: 0
+    TypeIdentifier:
+      OrderNumber: 6ES7 155-6AU01-0BN0
+      Version: V4.2
+    Interfaces:
+    - Name: StationTwoPN
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.20.2/24
+  - Name: SecondInputs
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 131-6BH01-0BA0
+      Version: V0.0
+    Parameters:
+      PotentialGroup: 1
+    Submodules:
+    - Name: SecondInputs_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '120'
+  - Name: SecondOutputs
+    Slot: 2
+    TypeIdentifier:
+      OrderNumber: 6ES7 132-6BH01-0BA0
+      Version: V0.0
+    Parameters:
+      PotentialGroup: 0
+    Submodules:
+    - Name: SecondOutputs_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '120'
+  - Name: SecondAnalogIn
+    Slot: 3
+    TypeIdentifier:
+      OrderNumber: 6ES7 134-6GF00-0AA1
+      Version: V1.0
+    Parameters:
+      PotentialGroup: 0
+    Submodules:
+    - Name: SecondAnalogIn_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '132'
+  - Name: SecondAnalogOut
+    Slot: 4
+    TypeIdentifier:
+      OrderNumber: 6ES7 135-6HD00-0BA1
+      Version: V1.1
+    Parameters:
+      PotentialGroup: 0
+    Submodules:
+    - Name: SecondAnalogOut_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '132'
+  - Name: SecondServer
+    Slot: 5
+    TypeIdentifier:
+      OrderNumber: 6ES7 193-6PA00-0AA0
+      Version: V1.1
+SimaticSubnets:
+- Name: SeedPN
+  S7SubnetId: 809-1
+  Type: Ethernet
+  Interfaces:
+  - Ref: MainPLC/SeedCPU/PROFINETinterface_1
+  - Ref: Remote1/Remote1Head/PROFINETinterface
+- Name: SecondPN
+  S7SubnetId: 809-2
+  Type: Ethernet
+  Interfaces:
+  - Ref: MainPLC/SeedCPU/ControllerTwo
+  - Ref: Remote2/Remote2Head/StationTwoPN
+IoSystems:
+- Name: SeedIO
+  Type: Ethernet
+  ControllerInterfaces:
+  - Ref: MainPLC/SeedCPU/PROFINETinterface_1
+    Parameters:
+      SyncRole: NotSynchronized
+  DeviceInterfaces:
+  - Ref: Remote1/Remote1Head/PROFINETinterface
+    Parameters:
+      PnDeviceNumber: 17
+      PnUpdateTimeAutoCalculation: True
+      PnWatchdogFactor: 3
+      RtClass: RT
+      SyncRole: NotSynchronized
+  Parameters:
+    MultipleUseIoSystem: False
+    Number: 100
+    UseIoSystemNameAsDeviceNameExtension: False
+- Name: SecondIO
+  Type: Ethernet
+  ControllerInterfaces:
+  - Ref: MainPLC/SeedCPU/ControllerTwo
+  DeviceInterfaces:
+  - Ref: Remote2/Remote2Head/StationTwoPN
+    Parameters:
+      PnDeviceNumber: 17
+      PnUpdateTimeAutoCalculation: True
+      PnWatchdogFactor: 3
+  Parameters:
+    MultipleUseIoSystem: False
+    Number: 101
+    UseIoSystemNameAsDeviceNameExtension: False
