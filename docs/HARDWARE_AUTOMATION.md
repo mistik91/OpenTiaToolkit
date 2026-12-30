@@ -98,9 +98,11 @@ The following configurations retained their hardware tree, IO addresses, network
 | ET 200MP IM 155-5 PN HF `155-5AA00-0AC0/V4.4` | Same five modules and addresses as the ST example |
 | ET 200SP IM 155-6 `155-6AU02-0BN0/V6.4` | In [Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml), substitute `131-6BF01-0BA0/V0.0` and `132-6BF01-0BA0/V0.0` for 8-bit DI and DQ at 20. Retain the analog and server modules. |
 
+Siemens logged a warning about attributes on the remote IE1 node in all three cases. Independent network reads confirmed the requested controller and remote addresses (`192.168.10.1/24` and `192.168.10.2/24`), subnet and IO system. Check these values with `get-hardware-networks` before saving.
+
 The ST and 8-bit SP exports also imported into separate empty projects. Re-exporting each produced byte-identical `Hardware.yml` and `Hardware.tia.lock.json` files.
 
-Check the observed module `typeIdentifier` in each `data.verifiedIo` row. Match by module path, submodule slot and direction. The MP combination module `6ES7 523-1BL00-0AA0/V1.0` produces two rows for slot 6, submodule 1. Both span bytes 64–65 in separate address spaces. Expect six assignments in total. Putting the MP head in slot 0 or fitting the SP input module in slot 6 failed native import and left the scratch device and network inventories empty after rollback.
+Check the observed module `typeIdentifier` in each `data.verifiedIo` row. Match by module path, submodule slot and direction. The MP combination module `6ES7 523-1BL00-0AA0/V1.0` produces two rows for slot 6, submodule 1. Both span bytes 64–65 in separate address spaces. Expect six assignments in total. Siemens rejected the MP head in slot 0 and the SP input module in MP slot 2. Each rejection left the scratch device and network inventories empty after rollback.
 
 PLC software compiled cleanly. MP hardware compilation reported the same three controller credential and certificate errors as SP, plus display and device replacement topology warnings. Compilation left the exports unchanged. These examples are unsuitable for download.
 

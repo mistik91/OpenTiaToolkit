@@ -58,16 +58,25 @@ public sealed class Et200FamilyAcceptanceTests
                 return await Call(command, args, success);
             }
 
-            if (head == "155-5AA01-0AB0")
+            async Task ExpectSlotRejection(string invalid, string module, int slot)
             {
-                var invalid = text.Replace("Remote1Head\n    Slot: 1", "Remote1Head\n    Slot: 0");
                 Assert.AreNotEqual(text, invalid);
                 var rejected = await Import(invalid, false);
                 Assert.IsTrue(rejected.GetProperty("nativeImportPerformed").GetBoolean());
                 Assert.IsTrue(rejected.GetProperty("rollbackVerified").GetBoolean());
-                StringAssert.Contains(rejected.GetProperty("diagnostics").GetRawText(), "Remote1Head");
+                var diagnostics = rejected.GetProperty("diagnostics");
+                Assert.IsTrue(diagnostics.EnumerateArray().Any(d =>
+                    d.GetString()!.Contains(module) && d.GetString()!.Contains($"#{slot}")), diagnostics.GetRawText());
                 Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
                 Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
+            }
+
+            if (head == "155-5AA01-0AB0")
+            {
+                await ExpectSlotRejection(text.Replace("Remote1Head\n    Slot: 1", "Remote1Head\n    Slot: 0"), "Remote1Head", 0);
+                // Replace a DI with a DI so the only invalid choice is the module family.
+                await ExpectSlotRejection(text.Replace("521-1BL00-0AB0\n      Version: V1.0",
+                    "131-6BF01-0BA0\n      Version: V0.0"), "Inputs", 2);
             }
 
             var result = await Import(text, true);
@@ -78,8 +87,19 @@ public sealed class Et200FamilyAcceptanceTests
             var io = await Call("get-hardware-io-addresses");
             var network = await Call("get-hardware-networks");
             CheckModules(mp, $"OrderNumber:6ES7 {head}/{version}", result.GetProperty("verifiedIo"), tree, io);
-            var remote = network.EnumerateArray().Single(n => n.GetProperty("Target").GetProperty("DeviceName").GetString() == "Remote1");
-            Assert.AreEqual("SeedPN", remote.GetProperty("Nodes")[0].GetProperty("ConnectedSubnet").GetString());
+            JsonElement CheckInterface(string device, string address)
+            {
+                var port = network.EnumerateArray().Single(n => n.GetProperty("Target").GetProperty("DeviceName").GetString() == device);
+                var node = port.GetProperty("Nodes").EnumerateArray().Single();
+                Assert.AreEqual("SeedPN", node.GetProperty("ConnectedSubnet").GetString());
+                Assert.AreEqual(address, Attribute(node, "Address"));
+                Assert.AreEqual("255.255.255.0", Attribute(node, "SubnetMask"));
+                return port;
+            }
+
+            var controller = CheckInterface("MainPLC", "192.168.10.1");
+            Assert.AreEqual("SeedIO", controller.GetProperty("IoControllers").EnumerateArray().Single().GetProperty("IoSystemName").GetString());
+            var remote = CheckInterface("Remote1", "192.168.10.2");
             var connector = remote.GetProperty("IoConnectors").EnumerateArray()
                 .Single(c => c.TryGetProperty("ConnectedIoSystemName", out var name) && name.GetString() == "SeedIO");
             Assert.AreEqual("17", Attribute(connector, "PnDeviceNumber"));
@@ -138,6 +158,9 @@ public sealed class Et200FamilyAcceptanceTests
         }
         else
         {
+            var server = Module("Server");
+            Assert.AreEqual(5, server.GetProperty("PositionNumber").GetInt32());
+            Assert.AreEqual("OrderNumber:6ES7 193-6PA00-0AA0/V1.2", server.GetProperty("TypeIdentifier").GetString());
             Check(1, "Inputs", "131-6BF01-0BA0/V0.0", "Input", 20, 8);
             Check(2, "Outputs", "132-6BF01-0BA0/V0.0", "Output", 20, 8);
             Check(3, "AnalogIn", "134-6GF00-0AA1/V1.0", "Input", 32, 128);

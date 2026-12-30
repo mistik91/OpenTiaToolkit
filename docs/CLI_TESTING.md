@@ -156,7 +156,7 @@ dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~N
 
 ## ET 200 family acceptance tests
 
-Use a licensed, authorized native V21.1 worker and the catalog versions in [ET 200MP and module variants](HARDWARE_AUTOMATION.md#et-200mp-and-module-variants). Each case creates a disposable project under `%TEMP%\io-*` and retains it with its audit log. The ST case first verifies rollback for an invalid head slot. Both MP cases check six assignments including both directions of the combination module. The SP case checks the 8-bit variants. All three compare the tree, IO and network after save and reopen. Run compile diagnostics separately.
+Use a licensed, authorized native V21.1 worker and the catalog versions in [ET 200MP and module variants](HARDWARE_AUTOMATION.md#et-200mp-and-module-variants). Each case creates a disposable project under `%TEMP%\io-*` and retains it with its audit log. The ST case first checks that Siemens identifies the failing module and slot for a misplaced head and an SP input module in an MP station. After each rejection it checks rollback and reads back empty device and network inventories. Both MP cases check six assignments including both directions of the combination module. The SP case checks the 8-bit variants and the server module. All three check both IP addresses and masks, the controller binding and device number, then compare the tree, IO and network after save and reopen. Run compile diagnostics separately.
 
 ```powershell
 $env:OPEN_TIA_ET200_FAMILY_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
