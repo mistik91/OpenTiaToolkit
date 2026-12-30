@@ -3,6 +3,7 @@ using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Core.Services;
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -281,7 +282,7 @@ public sealed class HardwareDeclarationTests
     }
 
     [TestMethod]
-    public void AllowsTheSameProfinetNumberOnSeparateIoSystems()
+    public void VerifiesMultiInterfaceBindingsAndAllowsDeviceNumberReuseAcrossIoSystems()
     {
         WithPackage(dir =>
         {
@@ -289,7 +290,7 @@ public sealed class HardwareDeclarationTests
             File.WriteAllText(Path.Combine(dir.FullName, Yaml), """
                 Devices:
                 - Name: PLC
-                  Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V2.9}, Interfaces: [{Name: X1}, {Name: X2}]}]
+                  Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V2.9}, Interfaces: [{Name: X1, Label: X1}, {Name: X2, Label: X2}]}]
                 - Name: Remote
                   Modules: [{Name: Head, Slot: 0, TypeIdentifier: {OrderNumber: IM, Version: V6.4}, Interfaces: [{Name: X1}]}]
                 - Name: Remote2
@@ -307,7 +308,53 @@ public sealed class HardwareDeclarationTests
                   ControllerInterfaces: [{Ref: PLC/CPU/X2}]
                   DeviceInterfaces: [{Ref: Remote2/Head2/X1, Parameters: {PnDeviceNumber: 7}}]
                 """);
-            var report = Inspect(dir);
+            var path = Path.Combine(dir.FullName, Yaml);
+            var original = File.ReadAllText(path);
+            JsonElement Preview(string text, bool allowed, string? blocker = null)
+            {
+                File.WriteAllText(path, text);
+                var reader = new HardwareDeclarationInspection();
+                var source = (JsonElement)reader.Inspect(path, null).Data!;
+                var result = HardwareDeclarationImport.Preview(source, "target", "session", false,
+                    Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), reader.Input);
+                var preview = (JsonElement)result.Data!;
+                Assert.AreEqual(allowed, preview.GetProperty("applyAvailable").GetBoolean(), text);
+                Assert.AreEqual(allowed, preview.TryGetProperty("previewHash", out _));
+                if (blocker != null) StringAssert.Contains(preview.GetProperty("applyBlockers").GetRawText(), blocker);
+                return source;
+            }
+
+            var report = Preview(original, true);
+            var declared = new HardwareDeclarationDocument(File.ReadAllBytes(path), null);
+            void WithMapping(string id, string mapped, bool allowed)
+            {
+                var entries = declared.Objects.Keys.Select(key => new
+                {
+                    Ref = key,
+                    Parameters = new { Name = key == id ? mapped : key.Split('/').Last() }
+                });
+                File.WriteAllText(Path.Combine(dir.FullName, Lock),
+                    JsonSerializer.Serialize(new { Version = 1, TiaImExEntries = entries }));
+                Preview(original, allowed);
+            }
+
+            WithMapping("PLC/CPU/X2", "PROFINET interface_2", true);
+            WithMapping("PLC/CPU/X2", "x1", false);
+            WithMapping("IO2", "IO", false);
+            WithMapping("PN2", "PN", false);
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var ports = report.GetProperty("devices")[0].GetProperty("modules")[0].GetProperty("interfaces");
+            Assert.AreEqual("X2", ports[1].GetProperty("label").GetString());
+            Preview(original.Replace("Label: X2", "Label: x1"), false, "distinct nonempty labels");
+            Preview(original.Replace("ControllerInterfaces: [{Ref: PLC/CPU/X1}]",
+                "ControllerInterfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X2}]"), false, "exactly one controller interface");
+            Preview(original.Replace("ControllerInterfaces: [{Ref: PLC/CPU/X2}]", "ControllerInterfaces: [{Ref: PLC/CPU/X1}]"),
+                false, "Multiple IO system assignments");
+            Preview(original.Replace("Interfaces: [{Ref: PLC/CPU/X2},", "Interfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X2},"),
+                false, "Multiple subnet assignments");
+            // Swap controller subnet attachments while retaining distinct IO system assignments.
+            Preview(original.Replace("PLC/CPU/X1}, {Ref: Remote/", "PLC/CPU/X2}, {Ref: Remote/")
+                .Replace("PLC/CPU/X2}, {Ref: Remote2/", "PLC/CPU/X1}, {Ref: Remote2/"), false, "Conflicting subnets");
             Assert.AreEqual(0, report.GetProperty("diagnostics").GetArrayLength());
             Assert.AreEqual(2, report.GetProperty("ioSystems").GetArrayLength());
             foreach (var system in report.GetProperty("ioSystems").EnumerateArray())
@@ -711,6 +758,8 @@ public sealed class HardwareDeclarationTests
     [DataRow("Submodules: [{Name: Sub, Slot: 1, Interfaces: [{Name: X1}]}]")]
     [DataRow("Submodules: [{Name: Sub, Slot: 1, Submodules: [{Name: Deep, Slot: 1}]}]")]
     [DataRow("Interfaces: [{Name: X1}, {Name: X2}]")]
+    [DataRow("Interfaces: [{Name: A, Label: X1}, {Name: a, Label: X2}]")]
+    [DataRow("Interfaces: [{Name: A, Label: X1}, {Name: B, Label: ' '}]")]
     public void UnsupportedSettingsAndLayoutsAreInspectionOnly(string setting)
     {
         WithPackage(dir =>

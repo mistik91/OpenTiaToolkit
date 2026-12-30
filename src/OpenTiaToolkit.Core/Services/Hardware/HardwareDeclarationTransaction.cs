@@ -170,10 +170,24 @@ internal sealed partial class HardwareDeclarationImport
                         });
                     }
                 }
-                foreach (var port in Rows(module, "Interfaces"))
+                var ports = Rows(module, "Interfaces").ToArray();
+                if (ports.Length == 0) continue;
+                var candidatesByName = descendants.Select(i => (i.Name, Network: i.GetService<NetworkInterface>()))
+                    .Where(i => i.Network != null).ToArray();
+                if (candidatesByName.Length != ports.Length)
+                    throw new InvalidDataException($"Network interface count differs at {key}.");
+                foreach (var port in ports)
                 {
                     var reference = key + "/" + Required(port, "Name");
-                    var network = descendants.Select(i => i.GetService<NetworkInterface>()).OfType<NetworkInterface>().Single();
+                    // Preserve single-interface matching. Never guess a multi-interface binding by order or IP.
+                    var matches = ports.Length == 1 ? candidatesByName :
+                        candidatesByName.Where(i => i.Name == Name(reference)).ToArray();
+                    if (matches.Length != 1)
+                        throw new InvalidDataException($"Missing or ambiguous interface at {reference}.");
+                    var network = matches[0].Network!;
+                    if (ports.Length > 1 && (network.Nodes.Count != 1 ||
+                        network.Nodes.Single().Name != Required(port, "Label")))
+                        throw new InvalidDataException($"Interface node label differs at {reference}.");
                     networks.Add(reference, network);
                     foreach (var address in Rows(port, "Addresses"))
                     {
@@ -198,8 +212,8 @@ internal sealed partial class HardwareDeclarationImport
         {
             var name = Name(Required(system, "Name"));
             foreach (var controller in Rows(system, "ControllerInterfaces"))
-                if (!networks[Required(controller, "Ref")].IoControllers.Any(c => c.IoSystem?.Name == name))
-                    throw new InvalidDataException("IO controller differs.");
+                if (networks[Required(controller, "Ref")].IoControllers.Count(c => c.IoSystem?.Name == name) != 1)
+                    throw new InvalidDataException($"Missing or ambiguous IO controller for {name}.");
             foreach (var member in Rows(system, "DeviceInterfaces"))
             {
                 var reference = Required(member, "Ref");

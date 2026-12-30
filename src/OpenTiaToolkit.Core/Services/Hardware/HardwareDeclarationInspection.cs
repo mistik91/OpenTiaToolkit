@@ -267,7 +267,7 @@ internal sealed class HardwareDeclarationInspection
                     else _warnings.Add("Non-IPv4 interface address not validated.");
                     return new { kind, address };
                 }).ToArray();
-                return new { reference, addresses };
+                return new { reference, label = Field(i, "Label"), addresses };
             }).ToArray();
             var addresses = new Dictionary<string, int>();
             if (m.Children.TryGetValue("IoConfiguration", out var io))
