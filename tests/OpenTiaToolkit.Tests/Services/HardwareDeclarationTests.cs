@@ -310,7 +310,7 @@ public sealed class HardwareDeclarationTests
                 """);
             var path = Path.Combine(dir.FullName, Yaml);
             var original = File.ReadAllText(path);
-            JsonElement Preview(string text, bool allowed)
+            JsonElement Preview(string text, bool allowed, string? blocker = null)
             {
                 File.WriteAllText(path, text);
                 var reader = new HardwareDeclarationInspection();
@@ -320,6 +320,7 @@ public sealed class HardwareDeclarationTests
                 var preview = (JsonElement)result.Data!;
                 Assert.AreEqual(allowed, preview.GetProperty("applyAvailable").GetBoolean(), text);
                 Assert.AreEqual(allowed, preview.TryGetProperty("previewHash", out _));
+                if (blocker != null) StringAssert.Contains(preview.GetProperty("applyBlockers").GetRawText(), blocker);
                 return source;
             }
 
@@ -344,14 +345,16 @@ public sealed class HardwareDeclarationTests
             File.Delete(Path.Combine(dir.FullName, Lock));
             var ports = report.GetProperty("devices")[0].GetProperty("modules")[0].GetProperty("interfaces");
             Assert.AreEqual("X2", ports[1].GetProperty("label").GetString());
-            Preview(original.Replace("Label: X2", "Label: x1"), false);
+            Preview(original.Replace("Label: X2", "Label: x1"), false, "distinct nonempty labels");
             Preview(original.Replace("ControllerInterfaces: [{Ref: PLC/CPU/X1}]",
-                "ControllerInterfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X2}]"), false);
-            Preview(original.Replace("ControllerInterfaces: [{Ref: PLC/CPU/X2}]", "ControllerInterfaces: [{Ref: PLC/CPU/X1}]"), false);
-            Preview(original.Replace("Interfaces: [{Ref: PLC/CPU/X2},", "Interfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X2},"), false);
+                "ControllerInterfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X2}]"), false, "exactly one controller interface");
+            Preview(original.Replace("ControllerInterfaces: [{Ref: PLC/CPU/X2}]", "ControllerInterfaces: [{Ref: PLC/CPU/X1}]"),
+                false, "Multiple IO system assignments");
+            Preview(original.Replace("Interfaces: [{Ref: PLC/CPU/X2},", "Interfaces: [{Ref: PLC/CPU/X1}, {Ref: PLC/CPU/X2},"),
+                false, "Multiple subnet assignments");
             // Swap controller subnet attachments while retaining distinct IO system assignments.
             Preview(original.Replace("PLC/CPU/X1}, {Ref: Remote/", "PLC/CPU/X2}, {Ref: Remote/")
-                .Replace("PLC/CPU/X2}, {Ref: Remote2/", "PLC/CPU/X1}, {Ref: Remote2/"), false);
+                .Replace("PLC/CPU/X2}, {Ref: Remote2/", "PLC/CPU/X1}, {Ref: Remote2/"), false, "Conflicting subnets");
             Assert.AreEqual(0, report.GetProperty("diagnostics").GetArrayLength());
             Assert.AreEqual(2, report.GetProperty("ioSystems").GetArrayLength());
             foreach (var system in report.GetProperty("ioSystems").EnumerateArray())

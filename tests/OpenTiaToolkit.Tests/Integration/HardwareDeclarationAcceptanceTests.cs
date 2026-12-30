@@ -84,6 +84,8 @@ public sealed class HardwareDeclarationAcceptanceTests
             }
 
             var rejected = await Apply(yaml.Replace("Label: X2", "Label: X8"), false);
+            Assert.IsTrue(rejected.GetProperty("nativeImportPerformed").GetBoolean());
+            StringAssert.Contains(rejected.GetProperty("diagnostics").GetRawText(), "X8");
             Assert.IsTrue(rejected.GetProperty("rollbackVerified").GetBoolean());
             Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
             Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
@@ -91,16 +93,26 @@ public sealed class HardwareDeclarationAcceptanceTests
             var result = await Apply(yaml, true);
             Assert.IsTrue(result.GetProperty("verified").GetBoolean());
             Assert.IsFalse(result.GetProperty("saved").GetBoolean());
-            var io = result.GetProperty("verifiedIo");
-            Assert.AreEqual(8, io.GetArrayLength());
-            foreach (var row in io.EnumerateArray())
-                Assert.AreEqual("MainPLC", row.GetProperty("controller").GetString());
-
+            var io = result.GetProperty("verifiedIo").EnumerateArray()
+                .ToDictionary(row => row.GetProperty("module").GetString()!);
+            Assert.AreEqual(8, io.Count);
+            var addresses = await Call("get-hardware-io-addresses");
             var networks = await Call("get-hardware-networks");
-            foreach (var (label, name, subnet, system, address, remote) in new[]
+
+            static string? Attribute(JsonElement item, string key) => item.GetProperty("Attributes").EnumerateArray()
+                .Single(a => a.GetProperty("Name").GetString() == key).GetProperty("Value").GetString();
+
+            static void CheckNode(JsonElement node, string subnet, string address)
             {
-                ("X1", "PROFINETinterface_1", "SeedPN", "SeedIO", "192.168.10.1", "Remote1"),
-                ("X2", "ControllerTwo", "SecondPN", "SecondIO", "192.168.20.1", "Remote2")
+                Assert.AreEqual(subnet, node.GetProperty("ConnectedSubnet").GetString());
+                Assert.AreEqual(address, Attribute(node, "Address"));
+                Assert.AreEqual("255.255.255.0", Attribute(node, "SubnetMask"));
+            }
+
+            foreach (var (label, name, subnet, system, prefix, remote) in new[]
+            {
+                ("X1", "PROFINETinterface_1", "SeedPN", "SeedIO", "192.168.10.", "Remote1"),
+                ("X2", "ControllerTwo", "SecondPN", "SecondIO", "192.168.20.", "Remote2")
             })
             {
                 var port = networks.EnumerateArray().Single(n =>
@@ -108,17 +120,33 @@ public sealed class HardwareDeclarationAcceptanceTests
                     n.GetProperty("Target").GetProperty("ItemPath")[1].GetString() == name);
                 var node = port.GetProperty("Nodes").EnumerateArray().Single();
                 Assert.AreEqual(label, node.GetProperty("Name").GetString());
-                Assert.AreEqual(subnet, node.GetProperty("ConnectedSubnet").GetString());
-                Assert.AreEqual(address, node.GetProperty("Attributes").EnumerateArray()
-                    .Single(a => a.GetProperty("Name").GetString() == "Address").GetProperty("Value").GetString());
-                Assert.AreEqual(system, port.GetProperty("IoControllers")[0].GetProperty("IoSystemName").GetString());
+                CheckNode(node, subnet, prefix + "1");
+                Assert.AreEqual(system, port.GetProperty("IoControllers").EnumerateArray().Single().GetProperty("IoSystemName").GetString());
                 var station = networks.EnumerateArray().Single(n =>
                     n.GetProperty("Target").GetProperty("DeviceName").GetString() == remote);
-                Assert.AreEqual(subnet, station.GetProperty("Nodes")[0].GetProperty("ConnectedSubnet").GetString());
+                CheckNode(station.GetProperty("Nodes").EnumerateArray().Single(), subnet, prefix + "2");
                 var connector = station.GetProperty("IoConnectors").EnumerateArray()
                     .Single(c => c.TryGetProperty("ConnectedIoSystemName", out var connected) && connected.GetString() == system);
-                Assert.AreEqual("17", connector.GetProperty("Attributes").EnumerateArray()
-                    .Single(a => a.GetProperty("Name").GetString() == "PnDeviceNumber").GetProperty("Value").GetString());
+                Assert.AreEqual("17", Attribute(connector, "PnDeviceNumber"));
+
+                foreach (var (module, direction, start, bits) in new[]
+                {
+                    ("Inputs", "Input", 20, 16), ("Outputs", "Output", 20, 16),
+                    ("AnalogIn", "Input", 32, 128), ("AnalogOut", "Output", 32, 64)
+                })
+                {
+                    var item = remote == "Remote1" ? module : "Second" + module;
+                    var expectedStart = remote == "Remote1" ? start : start + 100;
+                    var row = io[remote + "/" + item];
+                    Assert.AreEqual("MainPLC", row.GetProperty("controller").GetString());
+                    Assert.AreEqual(expectedStart, row.GetProperty("startAddress").GetInt32());
+                    var read = addresses.EnumerateArray().Single(a =>
+                        a.GetProperty("Target").GetProperty("DeviceName").GetString() == remote &&
+                        a.GetProperty("Target").GetProperty("ItemPath")[0].GetString() == item);
+                    Assert.AreEqual(direction, Attribute(read, "IoType"));
+                    Assert.AreEqual(expectedStart.ToString(), Attribute(read, "StartAddress"));
+                    Assert.AreEqual(bits.ToString(), Attribute(read, "Length"));
+                }
             }
 
             await Call("save-project", new() { ["confirm"] = true });
@@ -126,6 +154,7 @@ public sealed class HardwareDeclarationAcceptanceTests
             await Call("open-project", new() { ["project-path"] = target });
             Assert.AreEqual(target, (await Call("get-project-info")).GetProperty("Path").GetString());
             Assert.AreEqual(networks.GetRawText(), (await Call("get-hardware-networks")).GetRawText());
+            Assert.AreEqual(addresses.GetRawText(), (await Call("get-hardware-io-addresses")).GetRawText());
         }
         finally { await Call("close-tia-portal", new() { ["confirm"] = true }); }
     }

@@ -37,7 +37,7 @@ For cancellation or timeout, wait for the terminal result. Report rollback only 
 
 Inspect each module’s interface references, labels and lock names. For a module with multiple interfaces, require distinct labels and project names. Confirm the preview allows apply on the installed build. Match each controller to its intended subnet, IP and IO system. Require one controller interface per system. Never reuse an interface across systems. Separate PLCs can reuse IO bytes. Interfaces on one PLC share its address space per direction.
 
-Check actual node names, IPs, subnet and controller bindings with `get-hardware-networks` after import. A CPU’s second interface can reject settings supported on its first interface, including `SyncRole` and `RtClass`. Preserve the source and report any lost fields. Resolve the intended configuration before retrying.
+Check actual node names, IPs, subnet and controller bindings with `get-hardware-networks` after import. A CPU’s second interface can reject settings supported on its first interface, including `SyncRole` and `RtClass`. Siemens can report `nativeState=Success` even when the toolkit rolls back the import because requested fields are missing on re-export. Check `transactionStatus` and `verified`. Preserve the source and report any lost fields. Resolve the intended configuration before retrying.
 
 ## Distributed IO declarations
 

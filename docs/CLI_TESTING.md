@@ -147,7 +147,7 @@ dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~G
 
 ## Dual PROFINET acceptance test
 
-Use the catalog versions in [DualProfinet.yml](../examples/hardware-declaration/DualProfinet.yml). The licensed test creates a disposable project under `%TEMP%\pn-*`. It requests an unavailable X8 node on a CPU 1515-2 PN, verifies rollback and checks the empty inventories. It then imports X1 and X2, checks network assignments and IO ownership, saves and reopens the scratch project and compares network readback. The project and audit log remain available for diagnosis.
+Use the catalog versions in [DualProfinet.yml](../examples/hardware-declaration/DualProfinet.yml). The licensed test creates a disposable project under `%TEMP%\pn-*`. It requests an unavailable X8 node on a CPU 1515-2 PN, checks that the diagnostic identifies X8 and verifies rollback with empty device and network inventories. It then imports X1 and X2, checks IP addresses and masks on the CPU and both remotes, and verifies both IO systems and all eight IO assignments. It saves and reopens the scratch project to compare network and IO readback. The project and audit log remain available for diagnosis.
 
 ```powershell
 $env:OPEN_TIA_DUAL_PN_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
