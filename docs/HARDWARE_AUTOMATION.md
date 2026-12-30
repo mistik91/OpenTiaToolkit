@@ -70,6 +70,19 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.
 - Apply supports order-number modules with explicit versions, at most one network interface per module and one level of submodules. Interfaces on submodules and deeper nesting are inspection-only. Each IO system needs one controller interface. GSDML, unresolved IO diagnostics, detected failsafe parameters, external references and unrecognized protection settings are inspection-only. The verifier accepts the default protection fields observed in the V21.1 PLC fixture, including `NoAccess` and `WithoutPassword`. This does not certify safety or provision credentials. Review security settings separately.
 - A lock must use version 1 name mappings and preserve device identifiers. A successful preview does not test the installed catalog or native importability.
 
+### ET 200SP distributed IO
+
+[Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml) is a handwritten example for a disposable empty V21.1 project. It includes an S7-1500 controller, one PROFINET subnet and IO system, an IM 155-6 PN interface and four IO modules followed by the server module. Inspect the declaration and preview the import before applying. It contains no credentials. It is unsuitable for download as supplied.
+
+- In `ioSystems[].deviceInterfaces`, match each `reference` to its declared `pnDeviceNumber`, when present. A zero or repeated number within one IO system produces a diagnostic and blocks apply. A malformed number fails inspection. The inspector does not invent an omitted number.
+- Use unique identifiers in handwritten multi-station declarations and update interface references consistently. In testing, Siemens renamed a repeated interface on export. The toolkit detected the mismatch and rolled back. Preserve native exports and their lock mappings during diagnosis.
+- Import checks the connected IO system and any supplied PROFINET number directly. For submodule IO, the requested direction and start must match the child at the declared position under its module. Review `data.verifiedIo` after a successful apply. It reports the declared module path, slot, submodule slot when specified, direction, byte start and observed bit length for each requested address. It does not cover undeclared addresses or prove range availability.
+- For the example, check that Remote1 is device 17 on SeedIO. Expect 16 input bits and 16 output bits at byte 20, 128 input bits and 64 output bits at byte 32. Compare the tree, network bindings and addresses with fresh reads before saving.
+
+On V21.1 Hotfix 1, IM 155-6 variants `6ES7 155-6AU02-0BN0/V6.4` and `6ES7 155-6AU01-0BN0/V4.2` worked individually and together. The test used server module `6ES7 193-6PA00-0AA0` at slot 5 with V1.2 and V1.1 respectively. The two-station test retained all eight IO assignments after save and reopen. Omitting the server module on the V6.4 station let compilation insert it in memory. Include the intended catalog version explicitly and recheck hardware after compilation.
+
+PLC software compiled cleanly. Hardware compilation for either remote or the controller reported the same three controller credential and certificate errors and one display warning. These examples demonstrate import and persistence only. Failsafe parameters remain inspection-only.
+
 ### Transactional apply
 
 After review and explicit authorization, call the command directly in the same session with the same paths. Substitute the latest eligible `data.previewHash` below. Starting another CLI process loses the review. Repeat preview after any failed attempt, file edit or project change.

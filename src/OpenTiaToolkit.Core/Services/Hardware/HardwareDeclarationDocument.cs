@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -35,6 +36,18 @@ internal sealed class HardwareDeclarationDocument
         if (value is not YamlSequenceNode rows) throw new InvalidDataException($"Expected a list for {key}.");
         foreach (var row in rows.Children)
             yield return row as YamlMappingNode ?? throw new InvalidDataException($"Invalid entry in {key}.");
+    }
+
+    internal static int? PnDeviceNumber(YamlMappingNode link)
+    {
+        if (!link.Children.TryGetValue("Parameters", out var value)) return null;
+        if (value is not YamlMappingNode parameters)
+            throw new InvalidDataException("Expected device interface parameters.");
+        if (!parameters.Children.ContainsKey("PnDeviceNumber")) return null;
+        if (!ushort.TryParse(Required(parameters, "PnDeviceNumber"), NumberStyles.None,
+            CultureInfo.InvariantCulture, out var number))
+            throw new InvalidDataException("Invalid PnDeviceNumber.");
+        return number;
     }
 
     internal static string Required(YamlMappingNode node, string key)

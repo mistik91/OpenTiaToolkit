@@ -145,13 +145,22 @@ $env:OPEN_TIA_GSD_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.e
 dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~GsdLayoutAcceptanceTests"
 ```
 
+## ET 200SP acceptance test
+
+Use an authorized V21.1 worker and the catalog versions in [Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml). This opt-in test creates an isolated project under `%TEMP%\et-*`, imports mixed digital and analog IO and verifies the four address starts and widths. Independent reads check PROFINET device number 17 on SeedIO, the SeedPN subnet and the server module in slot 5. The test saves and reopens the disposable project to compare hardware, IO and networks. It leaves the scratch project and audit log for diagnosis. Hardware compilation is separate.
+
+```powershell
+$env:OPEN_TIA_ET200SP_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
+dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~NativeEt200SpImport"
+```
+
 ## Native hardware declaration acceptance test
 
 Run this opt-in test on a licensed V21.1 installation with an authorized native worker built from the same checkout. Set the path to your actual worker executable.
 
 ```powershell
 $env:OPEN_TIA_HWD_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
-dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~HardwareDeclarationAcceptanceTests"
+dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~NativeImportRollsBackLostFieldsAndPersistsOnlyOnExplicitSave"
 ```
 
 The test starts a separate headless Portal and creates a disposable project under `%TEMP%\hwd-*`. It verifies rollback when Siemens drops a requested setting, rejects reuse of a preview, imports a handwritten PLC and compiles its software. One case closes without saving and checks that the reopened project is empty. The other explicitly saves the disposable import and verifies the reopened inventory, YAML and lock bytes. Both cases reject missing or incorrectly cased device names and relative or mismatched project paths, compare a fresh export after rejection and run the device compiler. A passing test confirms diagnostic reporting even when Siemens reports configuration errors. The scratch directory retains the project and audit log for diagnosis. Without the environment variable the test is skipped.

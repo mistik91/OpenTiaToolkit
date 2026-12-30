@@ -34,12 +34,13 @@ internal sealed partial class HardwareDeclarationImport
         var diagnostics = new List<string>();
         bool invoked = false;
         int? observedDevices = null;
+        object[]? verifiedIo = null;
         object Report(bool verified) => CommandArtifactSupport.SerializeJson(new
         {
             dryRun = false, previewHash = hash, projectPath, nativeImportPerformed = invoked,
             transactionStatus = status, nativeState, messages, diagnostics, observedDevices,
             applied = status == "unknown" ? (bool?)null : status == "committed",
-            verified, rollbackVerified = status == "rolledBack",
+            verified, verifiedIo, rollbackVerified = status == "rolledBack",
             recoveryRequired = status == "unknown" || (status == "committed" && !verified),
             saved = false, compilePerformed = false
         });
@@ -74,7 +75,7 @@ internal sealed partial class HardwareDeclarationImport
                 transaction.CommitOnDispose();
             }
             status = "committed";
-            VerifyHardware(project, input);
+            verifiedIo = VerifyHardware(project, input);
             return CommandResult.CreateSuccess(Report(true),
                 "Imported and verified hardware in memory. Review diagnostics and compile separately before saving.");
         }
@@ -117,9 +118,10 @@ internal sealed partial class HardwareDeclarationImport
     private static IEnumerable<DeviceItem> Tree(IEnumerable<DeviceItem> items) =>
         items.SelectMany(item => new[] { item }.Concat(Tree(item.DeviceItems)));
 
-    private static void VerifyHardware(Project project, HardwareDeclarationInput input)
+    private static object[] VerifyHardware(Project project, HardwareDeclarationInput input)
     {
         var doc = input.Document;
+        var verified = new List<object>();
         string Name(string id) => input.ProjectName(id);
         var devices = HardwareDeclarationExport.AllDevices(project);
         if (devices.Length != doc.DeviceIds.Length || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
@@ -144,9 +146,24 @@ internal sealed partial class HardwareDeclarationImport
                     foreach (var direction in new[] { "Input", "Output" })
                     {
                         var start = Field((YamlMappingNode)config, direction + "Address");
-                        if (start != null && !descendants.SelectMany(i => i.Addresses).Any(a =>
-                            a.IoType.ToString() == direction && a.StartAddress.ToString() == start))
-                            throw new InvalidDataException($"IO address readback failed at {key}.");
+                        if (start == null) continue;
+                        // Generated submodule names can differ from the YAML ID. Bind by
+                        // position under this module so a sibling cannot satisfy the check.
+                        var subSlot = io == module ? null : Required(io, "Slot");
+                        var candidates = subSlot == null ? descendants :
+                            item.DeviceItems.Where(child => child.PositionNumber.ToString() == subSlot).ToArray();
+                        var matches = candidates.SelectMany(i => i.Addresses, (owner, address) => new { owner, address })
+                            .Where(a => a.address.IoType.ToString() == direction && a.address.StartAddress.ToString() == start)
+                            .ToArray();
+                        if (matches.Length != 1 || (subSlot != null && candidates.Length != 1))
+                            throw new InvalidDataException($"IO address readback failed at {key} ({direction} {start}).");
+                        var address = matches[0].address;
+                        verified.Add(new
+                        {
+                            module = key, slot = item.PositionNumber,
+                            submoduleSlot = subSlot == null ? (int?)null : matches[0].owner.PositionNumber,
+                            direction, startAddress = address.StartAddress, lengthBits = address.Length
+                        });
                     }
                 }
                 foreach (var port in Rows(module, "Interfaces"))
@@ -180,9 +197,17 @@ internal sealed partial class HardwareDeclarationImport
                 if (!networks[Required(controller, "Ref")].IoControllers.Any(c => c.IoSystem?.Name == name))
                     throw new InvalidDataException("IO controller differs.");
             foreach (var member in Rows(system, "DeviceInterfaces"))
-                if (!networks[Required(member, "Ref")].IoConnectors.Any(c => c.ConnectedToIoSystem?.Name == name))
-                    throw new InvalidDataException("IO membership differs.");
+            {
+                var reference = Required(member, "Ref");
+                var connectors = networks[reference].IoConnectors.Where(c => c.ConnectedToIoSystem?.Name == name).ToArray();
+                if (connectors.Length != 1)
+                    throw new InvalidDataException($"Missing or ambiguous IO membership at {reference}.");
+                var number = PnDeviceNumber(member);
+                if (number.HasValue && connectors[0].GetAttribute("PnDeviceNumber")?.ToString() != number.Value.ToString())
+                    throw new InvalidDataException($"PROFINET device number differs at {reference}.");
+            }
         }
+        return verified.ToArray();
     }
 }
 #endif

@@ -35,6 +35,89 @@ public sealed class HardwareDeclarationAcceptanceTests
         }
     }
 
+    [TestMethod]
+    public async Task NativeEt200SpImportVerifiesMixedIoAndPersistsTheStation()
+    {
+        var worker = Environment.GetEnvironmentVariable("OPEN_TIA_ET200SP_ACCEPTANCE_WORKER_EXE");
+        if (string.IsNullOrWhiteSpace(worker))
+            Assert.Inconclusive("Set OPEN_TIA_ET200SP_ACCEPTANCE_WORKER_EXE to an authorized native V21.1 worker.");
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "et-" + Guid.NewGuid().ToString("N").Substring(0, 10)));
+        using var session = await StartNativeSession(worker!, Path.Combine(root.FullName, "audit.jsonl"));
+
+        async Task<JsonElement> Call(string name, Dictionary<string, object>? arguments = null)
+        {
+            var outcome = await session.ExecuteAsync(new CommandInvocation
+            {
+                CommandName = name,
+                Arguments = (arguments ?? new()).ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value))
+            }, CancellationToken.None);
+            Assert.IsTrue(outcome.Success, $"{name} {outcome.Message}");
+            return outcome.Data.GetValueOrDefault();
+        }
+
+        await Call("open-tia-portal", new() { ["with-ui"] = false, ["portal-version"] = "V21.1" });
+        try
+        {
+            await Call("create-project", new() { ["project-path"] = Path.Combine(root.FullName, "Station"), ["confirm"] = true });
+            var info = await Call("get-project-info");
+            var target = info.GetProperty("Path").GetString()!;
+            Assert.IsTrue(info.GetProperty("IsToolkitOwned").GetBoolean());
+            Assert.IsTrue(target.StartsWith(root.FullName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+            var source = Path.Combine(root.FullName, "Et200Sp.yml");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Et200Sp.yml"), source);
+            var args = new Dictionary<string, object> { ["expected-project-path"] = target, ["source-path"] = source };
+            const string command = "import-hardware-declaration";
+            var preview = await Call(command, args);
+            Assert.IsTrue(preview.GetProperty("applyAvailable").GetBoolean());
+            var device = preview.GetProperty("source").GetProperty("ioSystems")[0].GetProperty("deviceInterfaces")[0];
+            Assert.AreEqual("Remote1/Remote1Head/PROFINETinterface", device.GetProperty("reference").GetString());
+            Assert.AreEqual(17, device.GetProperty("pnDeviceNumber").GetInt32());
+            args["preview-sha256"] = preview.GetProperty("previewHash").GetString()!;
+            args["dry-run"] = false;
+            args["confirm"] = true;
+            var result = await Call(command, args);
+            Assert.AreEqual("committed", result.GetProperty("transactionStatus").GetString());
+            Assert.IsTrue(result.GetProperty("applied").GetBoolean());
+            Assert.IsTrue(result.GetProperty("verified").GetBoolean());
+            Assert.IsFalse(result.GetProperty("saved").GetBoolean());
+            var io = result.GetProperty("verifiedIo").EnumerateArray().ToDictionary(row => row.GetProperty("slot").GetInt32());
+            Assert.AreEqual(4, io.Count);
+            foreach (var (slot, direction, start, length) in new[] { (1, "Input", 20, 16), (2, "Output", 20, 16),
+                (3, "Input", 32, 128), (4, "Output", 32, 64) })
+            {
+                Assert.AreEqual(1, io[slot].GetProperty("submoduleSlot").GetInt32());
+                Assert.AreEqual(direction, io[slot].GetProperty("direction").GetString());
+                Assert.AreEqual(start, io[slot].GetProperty("startAddress").GetInt32());
+                Assert.AreEqual(length, io[slot].GetProperty("lengthBits").GetInt32());
+            }
+
+            var reads = new[] { "get-hardware-tree", "get-hardware-networks", "get-hardware-io-addresses" };
+            var before = new Dictionary<string, JsonElement>();
+            foreach (var read in reads) before[read] = await Call(read);
+            var remote = before["get-hardware-networks"].EnumerateArray()
+                .Single(n => n.GetProperty("Target").GetProperty("DeviceName").GetString() == "Remote1");
+            Assert.AreEqual("SeedPN", remote.GetProperty("Nodes").EnumerateArray().Single().GetProperty("ConnectedSubnet").GetString());
+            var connector = remote.GetProperty("IoConnectors").EnumerateArray()
+                .Single(c => c.TryGetProperty("ConnectedIoSystemName", out var name) && name.GetString() == "SeedIO");
+            var number = connector.GetProperty("Attributes").EnumerateArray()
+                .Single(a => a.GetProperty("Name").GetString() == "PnDeviceNumber");
+            Assert.AreEqual("17", number.GetProperty("Value").GetString());
+            var server = before["get-hardware-tree"].EnumerateArray()
+                .Single(d => d.GetProperty("DeviceName").GetString() == "Remote1")
+                .GetProperty("Items").EnumerateArray().Single(i => i.GetProperty("PositionNumber").GetInt32() == 5);
+            Assert.AreEqual("OrderNumber:6ES7 193-6PA00-0AA0/V1.2", server.GetProperty("TypeIdentifier").GetString());
+
+            await Call("save-project", new() { ["confirm"] = true });
+            await Call("close-project", new() { ["confirm"] = true });
+            await Call("open-project", new() { ["project-path"] = target });
+            Assert.AreEqual(target, (await Call("get-project-info")).GetProperty("Path").GetString());
+            Assert.AreEqual(2, (await Call("list-devices")).GetArrayLength());
+            foreach (var read in reads) Assert.AreEqual(before[read].GetRawText(), (await Call(read)).GetRawText(), read);
+        }
+        finally { await Call("close-tia-portal", new() { ["confirm"] = true }); }
+    }
+
     [DataTestMethod]
     [DataRow(false)]
     [DataRow(true)]

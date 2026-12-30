@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- [ET 200SP distributed IO](docs/HARDWARE_AUTOMATION.md#et-200sp-distributed-io) example, PROFINET number checks and verified IO readback with submodule positions and bit lengths after hardware declaration import.
 - [GSD station reconstruction](docs/HARDWARE_AUTOMATION.md#gsd-station-reconstruction) through an explicit transactional hardware patch with default module and IO readback checks.
 - Optional [GSDML slot comparison](docs/HARDWARE_AUTOMATION.md#compare-gsdml-slots-offline) in offline CLI and MCP hardware declaration inspection. GSDML declaration import remains blocked.
 - [Device compilation](docs/HARDWARE_AUTOMATION.md#device-compilation) with station-level hardware diagnostics and explicit project and device selection.
