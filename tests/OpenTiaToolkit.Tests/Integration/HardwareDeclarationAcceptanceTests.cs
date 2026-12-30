@@ -36,7 +36,14 @@ public sealed class HardwareDeclarationAcceptanceTests
     }
 
     [TestMethod]
-    public async Task NativeEt200SpImportVerifiesMixedIoAndPersistsTheStation()
+    public Task NativeEt200SpImportVerifiesMixedIoAndPersistsTheStation() =>
+        VerifyEt200SpImport(testOverlap: false);
+
+    [TestMethod]
+    public Task NativeEt200SpImportRejectsOverlapAndAcceptsAdjacentInputsAfterRollback() =>
+        VerifyEt200SpImport(testOverlap: true);
+
+    private static async Task VerifyEt200SpImport(bool testOverlap)
     {
         var worker = Environment.GetEnvironmentVariable("OPEN_TIA_ET200SP_ACCEPTANCE_WORKER_EXE");
         if (string.IsNullOrWhiteSpace(worker))
@@ -44,14 +51,14 @@ public sealed class HardwareDeclarationAcceptanceTests
         var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "et-" + Guid.NewGuid().ToString("N").Substring(0, 10)));
         using var session = await StartNativeSession(worker!, Path.Combine(root.FullName, "audit.jsonl"));
 
-        async Task<JsonElement> Call(string name, Dictionary<string, object>? arguments = null)
+        async Task<JsonElement> Call(string name, Dictionary<string, object>? arguments = null, bool success = true)
         {
             var outcome = await session.ExecuteAsync(new CommandInvocation
             {
                 CommandName = name,
                 Arguments = (arguments ?? new()).ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value))
             }, CancellationToken.None);
-            Assert.IsTrue(outcome.Success, $"{name} {outcome.Message}");
+            Assert.AreEqual(success, outcome.Success, $"{name} {outcome.Message}");
             return outcome.Data.GetValueOrDefault();
         }
 
@@ -68,6 +75,36 @@ public sealed class HardwareDeclarationAcceptanceTests
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Et200Sp.yml"), source);
             var args = new Dictionary<string, object> { ["expected-project-path"] = target, ["source-path"] = source };
             const string command = "import-hardware-declaration";
+            if (testOverlap)
+            {
+                // The 16-bit digital input occupies bytes 20 and 21.
+                var original = File.ReadAllText(source);
+                void MoveAnalogInput(int start) =>
+                    File.WriteAllText(source, original.Replace("InputAddress: '32'", $"InputAddress: '{start}'"));
+
+                MoveAnalogInput(20);
+                var duplicate = await Call(command, args);
+                Assert.IsFalse(duplicate.GetProperty("applyAvailable").GetBoolean());
+                Assert.IsFalse(duplicate.GetProperty("nativeImportPerformed").GetBoolean());
+                Assert.IsFalse(duplicate.TryGetProperty("previewHash", out _));
+
+                MoveAnalogInput(21);
+                var overlap = await Call(command, args);
+                Assert.IsTrue(overlap.GetProperty("applyAvailable").GetBoolean());
+                var rejected = await Call(command, new Dictionary<string, object>(args)
+                {
+                    ["preview-sha256"] = overlap.GetProperty("previewHash").GetString()!,
+                    ["dry-run"] = false,
+                    ["confirm"] = true
+                }, success: false);
+                Assert.IsTrue(rejected.GetProperty("nativeImportPerformed").GetBoolean());
+                Assert.IsTrue(rejected.GetProperty("rollbackVerified").GetBoolean());
+                Assert.IsFalse(rejected.GetProperty("saved").GetBoolean());
+                Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+                Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
+
+                MoveAnalogInput(22);
+            }
             var preview = await Call(command, args);
             Assert.IsTrue(preview.GetProperty("applyAvailable").GetBoolean());
             var device = preview.GetProperty("source").GetProperty("ioSystems")[0].GetProperty("deviceInterfaces")[0];
@@ -83,13 +120,18 @@ public sealed class HardwareDeclarationAcceptanceTests
             Assert.IsFalse(result.GetProperty("saved").GetBoolean());
             var io = result.GetProperty("verifiedIo").EnumerateArray().ToDictionary(row => row.GetProperty("slot").GetInt32());
             Assert.AreEqual(4, io.Count);
-            foreach (var (slot, direction, start, length) in new[] { (1, "Input", 20, 16), (2, "Output", 20, 16),
-                (3, "Input", 32, 128), (4, "Output", 32, 64) })
+            foreach (var (slot, direction, start, length, end) in new[]
+            {
+                (1, "Input", 20, 16, 21), (2, "Output", 20, 16, 21),
+                (3, "Input", testOverlap ? 22 : 32, 128, testOverlap ? 37 : 47), (4, "Output", 32, 64, 39)
+            })
             {
                 Assert.AreEqual(1, io[slot].GetProperty("submoduleSlot").GetInt32());
                 Assert.AreEqual(direction, io[slot].GetProperty("direction").GetString());
                 Assert.AreEqual(start, io[slot].GetProperty("startAddress").GetInt32());
                 Assert.AreEqual(length, io[slot].GetProperty("lengthBits").GetInt32());
+                Assert.AreEqual("MainPLC", io[slot].GetProperty("controller").GetString());
+                Assert.AreEqual(end, io[slot].GetProperty("endAddress").GetInt32());
             }
 
             var reads = new[] { "get-hardware-tree", "get-hardware-networks", "get-hardware-io-addresses" };

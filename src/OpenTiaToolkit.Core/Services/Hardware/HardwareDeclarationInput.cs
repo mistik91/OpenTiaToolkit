@@ -26,10 +26,14 @@ internal sealed class HardwareReview
         previous != null && previous == current && PlcWorkflowPrimitives.FixedEquals(current, supplied);
 }
 
-internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]? companion, HardwareDeclarationDocument document)
+internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]? companion,
+    HardwareDeclarationDocument document, IReadOnlyDictionary<string, string> ioControllers)
 {
     internal string Path { get; } = path;
     internal HardwareDeclarationDocument Document { get; } = document;
+
+    internal string IoController(string station) => ioControllers.TryGetValue(station, out var controller)
+        ? controller : throw new InvalidDataException($"Unresolved IO ownership at '{station}'.");
 
     internal string ProjectName(string id) =>
         Document.Names.TryGetValue(id, out var name) ? name : id.Substring(id.LastIndexOf('/') + 1);

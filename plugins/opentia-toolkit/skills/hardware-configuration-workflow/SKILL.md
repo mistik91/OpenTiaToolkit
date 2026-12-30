@@ -37,7 +37,7 @@ For cancellation or timeout, wait for the terminal result. Report rollback only 
 
 For ET 200SP, inspect `ioSystems[].deviceInterfaces` and check each interface reference, controller, subnet and declared `pnDeviceNumber`. Stop on zero or repeated device numbers within one IO system. For handwritten stations use distinct names across the declaration and specify the intended server module and version explicitly. Never rename entries in a native export to silence a mismatch. Keep failsafe declarations inspection-only.
 
-After verified import, compare `data.verifiedIo` with the intended module path, slot, submodule slot, direction, byte start and observed bit length. Check full ranges and ownership with fresh tree, IO and network reads. A connected remote can report controller diagnostics during compile. Report the affected component and check for added server modules even if compilation failed.
+After verified import, compare `data.verifiedIo` with the intended module path, slot, submodule slot, direction, byte start and observed bit length. Check `controller` and inclusive `endAddress` when available. Offline inspection compares starts only. Native verification checks overlap among requested ranges by controller and direction. Review undeclared addresses and ownership with fresh tree, IO and network reads. A connected remote can report controller diagnostics during compile. Report the affected component and check for added server modules even if compilation failed.
 
 ## Device compilation and persistence
 
