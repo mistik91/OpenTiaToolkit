@@ -35,7 +35,7 @@ public sealed class HardwareDeclarationAcceptanceTests
         }
     }
 
-    private static async Task<JsonElement> Execute(ToolkitSession session, string name,
+    internal static async Task<JsonElement> Execute(ToolkitSession session, string name,
         Dictionary<string, object>? arguments, bool success)
     {
         var outcome = await session.ExecuteAsync(new CommandInvocation

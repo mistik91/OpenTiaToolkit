@@ -86,6 +86,34 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.
 
 On V21.1 Hotfix 1 the example retained all eight requested IO assignments, network bindings and identical export files after save and reopen in a fresh session. Siemens logged warnings for the remote IE1 nodes. Independent reads confirmed both remote IPs and masks. PLC software compiled cleanly. Hardware compilation still reported three controller credential and certificate errors and one display warning per device.
 
+### ET 200MP and module variants
+
+[Et200Mp.yml](../examples/hardware-declaration/Et200Mp.yml) is a handwritten example for an empty disposable V21.1 project. Remote1 is station 17 on SeedIO. The MP head occupies slot 1 and the five IO modules occupy slots 2 through 6. Do not copy the SP server module into this layout.
+
+The following configurations retained their hardware tree, IO addresses, network bindings and exported files after save and reopen on V21.1 Hotfix 1. Addresses below are byte offsets.
+
+| Station and head (6ES7) | IO layout tested |
+| --- | --- |
+| ET 200MP IM 155-5 PN ST `155-5AA01-0AB0/V4.1` | 32-bit DI and DQ at 20, 128-bit AI and 64-bit AQ at 32, combined 16-bit DI and 16-bit DQ at 64 |
+| ET 200MP IM 155-5 PN HF `155-5AA00-0AC0/V4.4` | Same five modules and addresses as the ST example |
+| ET 200SP IM 155-6 `155-6AU02-0BN0/V6.4` | In [Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml), substitute `131-6BF01-0BA0/V0.0` and `132-6BF01-0BA0/V0.0` for 8-bit DI and DQ at 20. Retain the analog and server modules. |
+
+Siemens logged a warning about attributes on the remote IE1 node in all three cases. Independent network reads confirmed the requested controller and remote addresses (`192.168.10.1/24` and `192.168.10.2/24`), subnet and IO system. Check these values with `get-hardware-networks` before saving.
+
+The ST and 8-bit SP exports also imported into separate empty projects. Re-exporting each produced byte-identical `Hardware.yml` and `Hardware.tia.lock.json` files.
+
+Check the observed module `typeIdentifier` in each `data.verifiedIo` row. Match by module path, submodule slot and direction. The MP combination module `6ES7 523-1BL00-0AA0/V1.0` produces two rows for slot 6, submodule 1. Both span bytes 64–65 in separate address spaces. Expect six assignments in total. Siemens rejected the MP head in slot 0 and the SP input module in MP slot 2. Each rejection left the scratch device and network inventories empty after rollback.
+
+PLC software compiled cleanly. MP hardware compilation reported the same three controller credential and certificate errors as SP, plus display and device replacement topology warnings. Compilation left the exports unchanged. These examples are unsuitable for download.
+
+Catalog presence alone does not establish declaration support. On this build Siemens explicitly rejected the following 6ES7 variants as unsupported during import. Each rejection rolled back to an empty project.
+
+- ET 200AL `157-1AB00-0AB0/V1.0` and `157-1MA00-0AB0/V1.0`
+- Compact stations `141-6BF00-0AB0/V7.0`, `141-6BH00-0BB0/V6.0` and `141-7BH00-0BB0/V2.0`
+- ET 200S `151-3AA23-0AB0/V7.0`
+
+Two probes remain inconclusive. The `154-4AB10-0AB0/V7.1` lookup failed in `FindContainerTypes`. With the IM 155-5 PN BA `155-5AA00-0AA0/V4.3` the session was lost during export verification after property warnings. The transaction outcome was unknown. Stop on session loss and inspect the target in a fresh session before considering a retry.
+
 ### ET 200SP distributed IO
 
 [Et200Sp.yml](../examples/hardware-declaration/Et200Sp.yml) is a handwritten example for a disposable empty V21.1 project. It includes an S7-1500 controller, one PROFINET subnet and IO system, an IM 155-6 PN interface and four IO modules followed by the server module. Inspect the declaration and preview the import before applying. It contains no credentials. It is unsuitable for download as supplied.
