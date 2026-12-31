@@ -52,8 +52,9 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
     internal string[] Check(JsonElement source)
     {
         var issues = new HashSet<string>();
-        if (source.GetProperty("diagnostics").GetArrayLength() != 0)
-            issues.Add("Resolve declaration diagnostics before applying. GSDML, possible SINAMICS components and unresolved IO assignments or device numbers are unsupported.");
+        var diagnostics = source.GetProperty("diagnostics");
+        if (diagnostics.GetArrayLength() != 0)
+            issues.Add(diagnostics[0].GetString() + " Review source.diagnostics before applying.");
         if (Document.Safety || !SupportedSettings(Document.Root))
             issues.Add("Unsupported safety, protection or external source settings.");
         if (companion != null && !SupportedLock(companion))

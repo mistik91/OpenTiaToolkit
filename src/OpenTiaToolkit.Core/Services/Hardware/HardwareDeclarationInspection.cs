@@ -191,7 +191,7 @@ internal sealed class HardwareDeclarationInspection
             !skipped.SequenceEqual(ArrayOfNames("skippedDevices")))
             throw new InvalidDataException("Inconsistent export inventory.");
         string[]? drives = null;
-        if (root.TryGetProperty("startdriveDevices", out var names) && names.ValueKind != JsonValueKind.Null)
+        if (root.TryGetProperty("startdriveDevices", out _))
         {
             drives = ArrayOfNames("startdriveDevices");
             if (drives.Any(string.IsNullOrWhiteSpace) || drives.Distinct(StringComparer.Ordinal).Count() != drives.Length ||

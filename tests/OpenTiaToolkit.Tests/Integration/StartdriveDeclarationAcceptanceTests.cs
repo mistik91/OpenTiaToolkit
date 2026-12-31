@@ -43,14 +43,18 @@ public sealed class StartdriveDeclarationAcceptanceTests
             var source = await CreateEmpty("Source");
             await Call("add-device", new() { ["order-number"] = "OrderNumber:" + article, ["name"] = "AxisA", ["confirm"] = true });
             var before = await Call("get-hardware-drive-telegrams");
-            Assert.IsTrue(before.EnumerateArray().Any(t => t.GetProperty("TelegramNumber").GetString() == telegram));
+            Assert.IsTrue(before.EnumerateArray().Any(t =>
+                t.GetProperty("Target").GetProperty("DeviceName").GetString() == "AxisA" &&
+                t.GetProperty("TelegramType").GetString() == "MainTelegram" &&
+                t.GetProperty("TelegramNumber").GetString() == telegram));
             var only = Path.Combine(root.FullName, "only");
             var failure = await Call("export-hardware-declaration", new()
             {
                 ["expected-project-path"] = source,
                 ["output-path"] = only
             }, false);
-            Assert.AreEqual("AxisA", failure.GetProperty("startdriveDevices")[0].GetString());
+            Assert.AreEqual("Success", failure.GetProperty("nativeState").GetString());
+            Assert.AreEqual("AxisA", failure.GetProperty("startdriveDevices").EnumerateArray().Single().GetString());
             StringAssert.Contains(failure.GetProperty("messages").GetRawText(), article.Split('/')[0]);
             Assert.IsFalse(Directory.Exists(only));
 
@@ -65,7 +69,9 @@ public sealed class StartdriveDeclarationAcceptanceTests
                 ["expected-project-path"] = source,
                 ["output-path"] = Path.Combine(root.FullName, "mixed")
             });
+            Assert.AreEqual("Success", mixed.GetProperty("nativeState").GetString());
             Assert.AreEqual("partial", mixed.GetProperty("deviceCoverage").GetString());
+            Assert.AreEqual("Line", mixed.GetProperty("exportedDevices").EnumerateArray().Single().GetString());
             foreach (var key in new[] { "startdriveDevices", "skippedDevices" })
                 Assert.AreEqual("AxisA", mixed.GetProperty(key).EnumerateArray().Single().GetString());
             Assert.AreEqual(before.GetRawText(), (await Call("get-hardware-drive-telegrams")).GetRawText());
@@ -77,9 +83,37 @@ public sealed class StartdriveDeclarationAcceptanceTests
                 ["expected-project-path"] = target,
                 ["source-path"] = mixed.GetProperty("yamlPath").GetString()!
             }, false);
+            var provenance = preview.GetProperty("source").GetProperty("provenance");
+            Assert.AreEqual("matched", provenance.GetProperty("status").GetString());
+            Assert.AreEqual("AxisA", provenance.GetProperty("startdriveDevices").EnumerateArray().Single().GetString());
             StringAssert.Contains(preview.GetProperty("blockers").GetRawText(), "Startdrive");
             Assert.IsFalse(preview.GetProperty("nativeImportPerformed").GetBoolean());
             Assert.IsFalse(preview.TryGetProperty("previewHash", out var hash) && hash.ValueKind == JsonValueKind.String);
+            Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+            Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
+
+            // A handwritten declaration has no manifest. Keep the entire version suffix, including /S210.
+            var parts = article.Split(new[] { '/' }, 2);
+            var handwritten = Path.Combine(root.FullName, "Axis.yml");
+            File.WriteAllText(handwritten, $"""
+                Devices:
+                - Name: Station
+                  Modules:
+                  - Name: Axis
+                    Slot: 0
+                    TypeIdentifier:
+                      OrderNumber: '{parts[0]}'
+                      Version: '{parts[1]}'
+                """);
+            var inspection = await Call("import-hardware-declaration", new()
+            {
+                ["expected-project-path"] = target,
+                ["source-path"] = handwritten
+            });
+            Assert.IsFalse(inspection.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.IsFalse(inspection.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(inspection.TryGetProperty("previewHash", out hash) && hash.ValueKind == JsonValueKind.String);
+            StringAssert.Contains(inspection.GetProperty("applyBlockers").GetRawText(), "SINAMICS");
             Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
             Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
         }

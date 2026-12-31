@@ -19,7 +19,7 @@ For GSDML, check the inspection schema for `gsdml-path`. If the parameter and a 
 
 ## Startdrive declaration coverage
 
-Check `startdriveDevices` and `skippedDevices` on export and under `provenance` on offline inspection. Missing drive metadata means unknown coverage. Native success can omit a SINAMICS drive or yield no usable package. Keep detected Startdrive devices and potential `6SL` components inspection-only. Never strip modules or companions to force import. Preserve the project archive and use `get-hardware-drive-telegrams` in the source project to check each drive object, telegram type, number and IO assignments. Report drive parameters, commissioning and safety settings as unverified.
+Check `startdriveDevices` and `skippedDevices` on export and under `provenance` on offline inspection. Missing drive metadata leaves drive coverage unknown. An empty list means no native drive containers were detected. Device counts alone cannot verify drive settings. Native success can omit a SINAMICS drive or yield no usable package. Stop on a nonempty Startdrive inventory. Handwritten `6SL` components can return a successful inspection-only preview. Check `applyAvailable`, `applyBlockers` and `source.diagnostics` before proceeding. Never strip modules or companions to force import. Preserve the project archive and use `get-hardware-drive-telegrams` in the source project to check each drive object, telegram type, number and IO assignments. Report drive parameters, commissioning and safety settings as unverified.
 
 ## GSD station reconstruction
 

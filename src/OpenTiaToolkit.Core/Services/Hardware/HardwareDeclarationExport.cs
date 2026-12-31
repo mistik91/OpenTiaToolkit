@@ -93,16 +93,17 @@ internal sealed class HardwareDeclarationExport
         }
     }
 
-    internal static bool HasDrive(IEnumerable<DeviceItem> items, CancellationToken token)
+    internal static bool IsDriveItem(DeviceItem item) => item.GetService<DriveObjectContainer>() != null;
+
+    private static bool HasDrive(IEnumerable<DeviceItem> items, CancellationToken token)
     {
         foreach (var item in items)
         {
             token.ThrowIfCancellationRequested();
-            if (item.GetService<DriveObjectContainer>() != null || HasDrive(item.DeviceItems, token)) return true;
+            if (IsDriveItem(item) || HasDrive(item.DeviceItems, token)) return true;
         }
         return false;
     }
-
 #endif
 
     internal static Device[] AllDevices(Project project) =>

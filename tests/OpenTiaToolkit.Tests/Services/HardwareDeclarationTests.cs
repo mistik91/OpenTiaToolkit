@@ -690,6 +690,7 @@ public sealed class HardwareDeclarationTests
             var reader = new HardwareDeclarationInspection();
             var source = (JsonElement)reader.Inspect(path, null).Data!;
             Assert.AreEqual(blocked, source.GetProperty("diagnostics").GetRawText().Contains("SINAMICS"));
+            Assert.AreEqual(blocked, string.Join(" ", reader.Input.Check(source)).Contains("SINAMICS"));
             var result = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
             var report = (JsonElement)result.Data!;
             Assert.AreEqual(!blocked, report.GetProperty("applyAvailable").GetBoolean());
@@ -706,7 +707,8 @@ public sealed class HardwareDeclarationTests
         WithPackage(dir =>
         {
             var output = Destination(dir);
-            var inventory = skipped ? new[] { "My PLC", "AxisA" } : new[] { "My PLC" };
+            WriteSimpleStation(dir);
+            var inventory = skipped ? new[] { "PLC", "AxisA" } : new[] { "PLC" };
             var drive = inventory.Last();
             var result = Publish(dir, output, "line.ap21_1", inventory, "Success", Array.Empty<string>, null, default, [drive]);
             Assert.AreEqual(drive, ((JsonElement)result.Data!).GetProperty("startdriveDevices")[0].GetString());
@@ -718,6 +720,43 @@ public sealed class HardwareDeclarationTests
             var report = (JsonElement)preview.Data!;
             StringAssert.Contains(report.GetProperty("blockers").GetRawText(), "Startdrive");
             Assert.IsFalse(report.TryGetProperty("previewHash", out var hash) && hash.ValueKind == JsonValueKind.String);
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void EmptyAndLegacyDriveInventoriesStillAllowAnOrdinaryPlc(bool legacy)
+    {
+        WithPackage(dir =>
+        {
+            WriteSimpleStation(dir);
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", ["PLC"], "Success", Array.Empty<string>, null, default,
+                legacy ? null : Array.Empty<string>()).Success);
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+            Assert.AreEqual(!legacy, source.GetProperty("provenance").TryGetProperty("startdriveDevices", out var names));
+            if (!legacy) Assert.AreEqual(0, names.GetArrayLength());
+            var preview = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
+            var report = (JsonElement)preview.Data!;
+            Assert.IsTrue(report.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(string.IsNullOrEmpty(report.GetProperty("previewHash").GetString()));
+        });
+    }
+
+    [TestMethod]
+    public void NullStartdriveInventoryIsNotALegacyManifest()
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", ["My PLC"], "Success", Array.Empty<string>, null, default).Success);
+            var path = Path.Combine(output.FullName, Manifest);
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            manifest["startdriveDevices"] = null;
+            File.WriteAllText(path, manifest.ToJsonString());
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
         });
     }
 
@@ -929,10 +968,7 @@ public sealed class HardwareDeclarationTests
         WithPackage(dir =>
         {
             var output = Destination(dir);
-            File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation);
-            File.WriteAllText(Path.Combine(dir.FullName, Lock), """
-                {"Version":1,"TiaImExEntries":[{"Ref":"PLC","Parameters":{"Name":"PLC"}},{"Ref":"PLC/CPU","Parameters":{"Name":"CPU"}}]}
-                """);
+            WriteSimpleStation(dir);
             Assert.IsTrue(Publish(dir, output, "line.ap21_1", new[] { "PLC" }, "Success", Array.Empty<string>, null, default).Success);
             string Hash(string session = "one", string target = "line")
             {
@@ -964,6 +1000,14 @@ public sealed class HardwareDeclarationTests
             File.AppendAllText(Path.Combine(output.FullName, Yaml), "\n");
             Assert.AreNotEqual(handwritten, Hash());
         });
+    }
+
+    private static void WriteSimpleStation(DirectoryInfo dir)
+    {
+        File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation);
+        File.WriteAllText(Path.Combine(dir.FullName, Lock), """
+            {"Version":1,"TiaImExEntries":[{"Ref":"PLC","Parameters":{"Name":"PLC"}},{"Ref":"PLC/CPU","Parameters":{"Name":"CPU"}}]}
+            """);
     }
 
     private static JsonElement Inspect(DirectoryInfo dir) =>
