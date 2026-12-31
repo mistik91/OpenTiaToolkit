@@ -93,7 +93,7 @@ internal sealed partial class HardwareDeclarationImport
                 }
                 else
                 {
-                    AddHardware(project, input.Document, token);
+                    AddHardware(project, input.Document, input.Extension, token);
                     observedDevices = HardwareDeclarationExport.AllDevices(project).Length;
                 }
                 Checkpoint("Before hardware verification");
@@ -176,7 +176,7 @@ internal sealed partial class HardwareDeclarationImport
         var ranges = new List<HardwareIoRange>();
         string Name(string id) => input.ProjectName(id);
         var devices = HardwareDeclarationExport.AllDevices(project);
-        if (devices.Length != doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
+        if (devices.Length != doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) - (input.Extension == null ? 0 : 1) || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
             throw new InvalidDataException("Unexpected device inventory or device proxy.");
         var networks = new Dictionary<string, NetworkInterface>(StringComparer.Ordinal);
         foreach (var station in Rows(doc.Root, "Devices"))
@@ -260,7 +260,7 @@ internal sealed partial class HardwareDeclarationImport
             }
         }
 
-        if (project.Subnets.Count != Rows(doc.Root, "SimaticSubnets").Count() +
+        if (project.Subnets.Count != (input.Extension == null ? Rows(doc.Root, "SimaticSubnets").Count() : 0) +
             (baseline == null ? 0 : Rows(baseline.Root, "SimaticSubnets").Count()))
             throw new InvalidDataException("Subnet inventory differs.");
         foreach (var subnet in Rows(doc.Root, "SimaticSubnets"))

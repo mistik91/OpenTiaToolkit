@@ -1,0 +1,74 @@
+Devices:
+- Name: MainPLC
+  Modules:
+  - Name: SeedCPU
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 511-1AK02-0AB0
+      Version: V2.9
+    Interfaces:
+    - Name: PROFINETinterface_1_1
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.10.1/24
+      Parameters:
+        InterfaceOperatingMode: IoController
+- Name: Remote2
+  Modules:
+  - Name: Remote2Head
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 155-5AA01-0AB0
+      Version: V4.1
+    Interfaces:
+    - Name: PROFINETinterface_1
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.10.3/24
+  - Name: NewInputs
+    Slot: 2
+    TypeIdentifier:
+      OrderNumber: 6ES7 521-1BL00-0AB0
+      Version: V1.0
+    Submodules:
+    - Name: NewInputs_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '100'
+  - Name: NewOutputs
+    Slot: 3
+    TypeIdentifier:
+      OrderNumber: 6ES7 522-1BL00-0AB0
+      Version: V1.0
+    Submodules:
+    - Name: NewOutputs_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '100'
+SimaticSubnets:
+- Name: SeedPN
+  Type: Ethernet
+  Interfaces:
+  - Ref: MainPLC/SeedCPU/PROFINETinterface_1_1
+  - Ref: Remote2/Remote2Head/PROFINETinterface_1
+IoSystems:
+- Name: SeedIO
+  Type: Ethernet
+  ControllerInterfaces:
+  - Ref: MainPLC/SeedCPU/PROFINETinterface_1_1
+    Parameters:
+      SyncRole: NotSynchronized
+  DeviceInterfaces:
+  - Ref: Remote2/Remote2Head/PROFINETinterface_1
+    Parameters:
+      PnDeviceNumber: 18
+      PnUpdateTimeAutoCalculation: True
+      PnWatchdogFactor: 3
+      RtClass: RT
+      SyncRole: NotSynchronized
+  Parameters:
+    MultipleUseIoSystem: False
+    Number: 100
+    UseIoSystemNameAsDeviceNameExtension: False

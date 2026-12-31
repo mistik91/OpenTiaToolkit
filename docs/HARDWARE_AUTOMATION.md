@@ -77,7 +77,7 @@ Available in source after preview.14. Start with [offline inspection](#offline-h
 
 ### Hardware declaration import preview
 
-By default use a clean, empty standalone disposable project in a separate Portal instance. For a populated copy see [independent additions](#independent-additions). During V21.1 testing, one session ended during the verification export after Siemens reported import success. A fresh session showed the saved project was still empty. If the connection drops, verify the project in a new session before retrying.
+By default use a clean, empty standalone disposable project in a separate Portal instance. For a populated copy see [independent additions](#independent-additions) or [extending an existing IO system](#add-stations-to-an-existing-io-system). During V21.1 testing, one session ended during the verification export after Siemens reported import success. A fresh session showed the saved project was still empty. If the connection drops, verify the project in a new session before retrying.
 
 Confirm `data.Path` with `get-project-info`. In one interactive CLI or MCP session, pass absolute paths for both files. Preview is the default.
 
@@ -105,6 +105,22 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Copy\Copy.ap
 - Expect `hardwareApiInvoked=true` and `nativeImportPerformed=false` for reconstruction. Check the transaction result even when the native importer was never called. Verified rollback requires a clean target with the original inventory and matching YAML and lock hashes. These checks cover exported hardware only. Verify software and compile separately.
 
 In the disposable HF1 test, a saved CPU 1511-1 PN with the default X1 address was already present. A head in slot 0 was caught during review and now blocks preview. To test rollback after reconstruction, the test supplies an interface identifier that differs from the one TIA generates. The verification export detects the mismatch after device creation. Immediately after the first save, TIA still reported a modified project. Even when all three comparisons in `rollbackChecks` match, `modified=true` requires recovery. Stop without saving. The test discarded only its own scratch changes and reopened its saved copy. The repeated mismatch then verified clean rollback. The valid addition produced three devices and six verified IO assignments. The device tree, addresses, networks and all three exported files matched after reopening. Hardware compilation still reported missing credentials and a dependent certificate error. The fixture is unsuitable for download as supplied.
+
+### Add stations to an existing IO system
+
+Use `additive=true` with `existing-controller` to attach new ET 200MP hardware to an existing CPU 1511-1 PN V2.9. Without that selector, additive mode creates a separate network. Work on an archived, clean standalone copy with one IO system. Inspect a fresh target export first. Use the exact controller interface `Ref` from `IoSystems[].ControllerInterfaces[]`, including case and generated suffixes.
+
+```text
+import-hardware-declaration --expected-project-path="C:\Engineering\Copy\Copy.ap21_1" --source-path="C:\Exports\Et200MpExtension.yml" --additive=true --existing-controller="MainPLC/SeedCPU/PROFINETinterface_1_1" --dry-run=true
+```
+
+[Et200MpExtension.yml](../examples/hardware-declaration/Et200MpExtension.yml) builds on the saved [independent addition](#independent-additions). The first device describes the existing controller. Supply its exact exported identity, module, X1 and address. The subnet and IO system must match as well. These are assertions. Only include the controller and new stations in the declaration, leaving previous remote stations out of the membership lists. Keep the original export and its companions intact.
+
+- Check `target.existingController`, the target hashes, new station names, distinct /24 host addresses, PROFINET numbers and explicit IO ranges. Preview checks live input and output lengths on the controller and its existing IO devices. Byte 100 in each direction and device number 18 are specific to the example.
+- Repeat the same selector, additive flag and paths for confirmed apply in the same session. Only new hardware is created. The worker verifies the original declaration and name mappings with only the requested new subnet and IO memberships allowed. A generated identifier mismatch triggers rollback.
+- Check transaction status and recovery flags, then reread the existing and new stations, network bindings and addresses. Compile separately. The command never saves. Changes to existing modules, controller settings, existing IO assignments or network parameters are unsupported.
+
+On V21.1 HF1 the second station exported as `Remote2/Remote2Head/PROFINETinterface_1`. Its interface name also appeared on an unrelated PLC. Check full references. The example uses a new four-byte input range and a new four-byte output range, each starting at byte 100. The disposable PLC compiler reported three credential and certificate errors, two topology warnings and one display protection warning. The example is unsuitable for download as supplied.
 
 ### Multiple PROFINET interfaces
 

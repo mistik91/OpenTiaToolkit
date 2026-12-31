@@ -29,6 +29,7 @@ internal sealed class HardwareReview
 internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]? companion,
     HardwareDeclarationDocument document, IReadOnlyDictionary<string, string> ioControllers)
 {
+    internal HardwareDeclarationExtension? Extension { get; set; }
     internal string Path { get; } = path;
     internal HardwareDeclarationDocument Document { get; } = document;
 
@@ -163,14 +164,14 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
         foreach (var mapping in Document.Names)
             if (!actual.Names.TryGetValue(mapping.Key, out var name) || name != mapping.Value)
                 throw new InvalidDataException($"Name mapping changed at {mapping.Key}.");
-        var added = baseline == null ? actual.Root : HardwareDeclarationAddition.Extract(baseline, actual);
+        var added = baseline == null ? actual.Root : HardwareDeclarationAddition.Extract(baseline, actual, Extension);
         if (baseline != null && added.Children.Keys.Any(key => !Document.Root.Children.ContainsKey(key)))
             throw new InvalidDataException("Unexpected network or IO system appeared during addition.");
         CompareNode(Document.Root, added, "Hardware");
     }
 
     // Omitted defaults may materialize. Every supplied field and sequence entry must survive.
-    private static void CompareNode(YamlNode requested, YamlNode actual, string location)
+    internal static void CompareNode(YamlNode requested, YamlNode actual, string location)
     {
         if (requested is YamlMappingNode map && actual is YamlMappingNode output)
         {

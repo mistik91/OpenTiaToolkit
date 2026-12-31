@@ -223,7 +223,8 @@ Previews or transactionally imports a verified hardware declaration into a nativ
 |---|---|---:|---|---|
 | `expected-project-path` | String | yes |  | Absolute path of the open standalone project file |
 | `source-path` | Path | yes |  | Absolute path of the .yml or .hwl.yml file |
-| `additive` | Boolean | no | False | Add independent hardware to a saved populated target, preserving existing declarations |
+| `additive` | Boolean | no | False | Add hardware to a saved populated target. Creates an independent network unless existing-controller is specified |
+| `existing-controller` | String | no |  | With additive=true, extend the existing IO system at this exact exported controller interface Ref |
 | `dry-run` | Boolean | no | True | Preview by default. Set false only after review |
 | `preview-sha256` | String | no |  | Latest eligible previewHash from this project session, required for apply |
 | `confirm` | Boolean | no | False | Explicitly commit the verified import in memory |

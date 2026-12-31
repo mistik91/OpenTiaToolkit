@@ -165,7 +165,7 @@ dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~S
 
 ## Additive declaration acceptance test
 
-Set `OPEN_TIA_ADDITIVE_DECLARATION_WORKER_EXE` to an authorized native V21.1 worker and run the test below with STEP 7 and the [independent addition](HARDWARE_AUTOMATION.md#independent-additions) catalog entries installed. It creates a disposable project under `%TEMP%\add-*`, saves one standard PLC and checks default rejection, dirty state, name and IP conflicts, subnet membership, IO overlap and slot validation. It forces a mismatched interface identifier after creating all three devices, checks recovery flags, reopens the scratch project, verifies rollback and tests a valid addition in memory.
+Set `OPEN_TIA_ADDITIVE_DECLARATION_WORKER_EXE` to an authorized native V21.1 worker and run the test below with STEP 7 and the [independent addition](HARDWARE_AUTOMATION.md#independent-additions) catalog entries installed. It creates a disposable project under `%TEMP%\add-*`, saves one standard PLC and checks default rejection, dirty state, name and IP conflicts, subnet membership, IO overlap and slot validation. It forces a mismatched interface identifier after creating all three devices, checks recovery flags, reopens the scratch project, verifies rollback and tests a valid addition in memory. It saves that disposable baseline, reopens it and exercises the existing-controller selector, PROFINET number and IO collisions, a late rollback and verified attachment of a second station.
 
 ```powershell
 dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~AdditiveDeclarationAcceptanceTests"

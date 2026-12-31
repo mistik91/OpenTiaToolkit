@@ -5322,7 +5322,14 @@
           "type": "Boolean",
           "required": false,
           "defaultValue": false,
-          "description": "Add independent hardware to a saved populated target, preserving existing declarations"
+          "description": "Add hardware to a saved populated target. Creates an independent network unless existing-controller is specified"
+        },
+        {
+          "name": "existing-controller",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "With additive=true, extend the existing IO system at this exact exported controller interface Ref"
         },
         {
           "name": "dry-run",

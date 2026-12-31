@@ -42,9 +42,9 @@ internal static class HardwareDeclarationAddition
     internal static int LengthBits(string identifier, string direction) =>
         ModuleBits.TryGetValue(identifier, out var bits) ? direction == "Input" ? bits.Input : bits.Output : 0;
 
-    private static string? CheckIo(HardwareDeclarationDocument source)
+    private static string? CheckIo(HardwareDeclarationDocument source, HardwareDeclarationExtension? extension)
     {
-        var ranges = new List<HardwareIoRange>();
+        var ranges = extension?.Ranges.ToList() ?? new List<HardwareIoRange>();
         foreach (var station in Rows(source.Root, "Devices"))
         {
             var modules = Rows(station, "Modules").ToArray();
@@ -58,6 +58,9 @@ internal static class HardwareDeclarationAddition
                 if (ModuleBits.ContainsKey(type) &&
                     (!int.TryParse(Required(module, "Slot"), NumberStyles.None, CultureInfo.InvariantCulture, out var slot) || slot < 2))
                     return "ET 200MP IO modules require slots starting at 2.";
+                if (extension != null && ModuleBits.ContainsKey(type) &&
+                    !Rows(module, "Submodules").Any(s => s.Children.ContainsKey("IoConfiguration")))
+                    return "Explicit IO addresses are required when extending an existing IO system.";
                 foreach (var sub in Rows(module, "Submodules"))
                 {
                     if (!sub.Children.TryGetValue("IoConfiguration", out var config)) continue;
@@ -66,13 +69,15 @@ internal static class HardwareDeclarationAddition
                     foreach (var direction in new[] { "Input", "Output" })
                     {
                         var value = Field((YamlMappingNode)config, direction + "Address");
-                        if (value == null) continue;
                         var bits = LengthBits(type, direction);
+                        if (extension != null && value == null && bits != 0)
+                            return "Supply all IO directions on the new station.";
+                        if (value == null) continue;
                         if (bits == 0 || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var start))
                             return "Unsupported IO direction or address for the selected module.";
                         var key = Required(station, "Name") + "/" + Required(module, "Name");
                         // The additive profile has exactly one new IO controller across all new stations.
-                        ranges.Add(new HardwareIoRange("the new controller", direction, key, start, bits));
+                        ranges.Add(new HardwareIoRange(extension?.Station ?? "the new controller", direction, key, start, bits));
                     }
                 }
             }
@@ -120,25 +125,30 @@ internal static class HardwareDeclarationAddition
     }
 
     internal static IEnumerable<string> Check(HardwareDeclarationDocument baseline, string[] devices, string[] subnets,
-        HardwareDeclarationDocument source)
+        HardwareDeclarationDocument source, HardwareDeclarationExtension? extension = null)
     {
         if (!Supported(source))
-            yield return "Use the independent CPU 1511-1 PN and ET 200MP layout with one Ethernet subnet, X1 /24 addresses, no fixed S7SubnetId and no lock mappings.";
-        else if (CheckIo(source) is string issue)
+            yield return "Use the CPU 1511-1 PN and ET 200MP layout with one Ethernet subnet, X1 /24 addresses, no fixed S7SubnetId and no lock mappings.";
+        else if (extension?.Validate(baseline, source) is string mismatch)
+            yield return mismatch;
+        else if (CheckIo(source, extension) is string issue)
             yield return issue;
         if (baseline.Safety.BlocksImport || !Covers(baseline, devices, subnets))
             yield return "The current declaration cannot verify the entire existing hardware inventory.";
         IEnumerable<string> Identities(HardwareDeclarationDocument doc) =>
             Sections.SelectMany(section => Names(doc, section)).SelectMany(id =>
                 doc.Names.TryGetValue(id, out var name) ? new[] { id, name } : new[] { id });
-        if (Identities(baseline).Intersect(Identities(source), StringComparer.OrdinalIgnoreCase).Any())
+        var newNames = extension == null ? Identities(source) : source.DeviceIds.Where(id => id != extension.Station);
+        if (Identities(baseline).Intersect(newNames, StringComparer.OrdinalIgnoreCase).Any())
             yield return "Existing device, subnet or IO system name conflicts with the addition.";
-        var ids = source.Objects.Keys.Select(key => key.Split('/').Last()).ToArray();
+        var newStations = new HashSet<string>(source.DeviceIds.Where(id => id != extension?.Station), StringComparer.Ordinal);
+        var ids = source.Objects.Keys.Where(key => extension?.IsNewInterface(key) != true).Select(key => key.Split('/'))
+            .Where(parts => extension == null || newStations.Contains(parts[0])).Select(parts => parts.Last()).ToArray();
         if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length ||
             ids.Intersect(baseline.Objects.Keys.Select(key => key.Split('/').Last()), StringComparer.OrdinalIgnoreCase).Any())
             yield return "Declaration identifiers must be unique across the existing and new hardware.";
-        IEnumerable<string> Addresses(HardwareDeclarationDocument doc) =>
-            Rows(doc.Root, "Devices").SelectMany(device => Rows(device, "Modules"))
+        IEnumerable<string> Addresses(HardwareDeclarationDocument doc, string? skip = null) =>
+            Rows(doc.Root, "Devices").Where(device => Required(device, "Name") != skip).SelectMany(device => Rows(device, "Modules"))
                 .SelectMany(module => Rows(module, "Interfaces")).SelectMany(port => Rows(port, "Addresses"))
                 .Select(row => Required(row, "Address").Split('/')[0]);
         var addresses = Addresses(source).ToArray();
@@ -146,7 +156,7 @@ internal static class HardwareDeclarationAddition
             yield return "Use canonical IPv4 host addresses on the same /24 network.";
         if (addresses.Distinct().Count() != addresses.Length)
             yield return "The addition contains duplicate IP addresses.";
-        if (Addresses(baseline).Intersect(addresses, StringComparer.OrdinalIgnoreCase).Any())
+        if (Addresses(baseline).Intersect(Addresses(source, extension?.Station), StringComparer.OrdinalIgnoreCase).Any())
             yield return "An IP address is already used by the target.";
     }
 
@@ -159,7 +169,8 @@ internal static class HardwareDeclarationAddition
     }
 
     // Partition a fresh native export by stable YAML identifiers. Existing rows must match exactly.
-    internal static YamlMappingNode Extract(HardwareDeclarationDocument baseline, HardwareDeclarationDocument actual)
+    internal static YamlMappingNode Extract(HardwareDeclarationDocument baseline, HardwareDeclarationDocument actual,
+        HardwareDeclarationExtension? extension = null)
     {
         if (actual.Root.Children.Keys.Any(key => !Sections.Contains(key.ToString())) ||
             baseline.Names.Any(pair => !actual.Names.TryGetValue(pair.Key, out var name) || name != pair.Value))
@@ -175,7 +186,9 @@ internal static class HardwareDeclarationAddition
                 if (!remaining.TryGetValue(id, out var before)) rows.Add(row);
                 else
                 {
-                    if (!before.Equals(row)) throw new InvalidDataException("Existing hardware changed during addition.");
+                    if (extension != null && extension.Project(section, id, before, row) is YamlMappingNode projected)
+                        rows.Add(projected);
+                    else if (!before.Equals(row)) throw new InvalidDataException("Existing hardware changed during addition.");
                     remaining.Remove(id);
                 }
             }
