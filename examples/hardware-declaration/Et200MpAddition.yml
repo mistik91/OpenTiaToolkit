@@ -1,0 +1,105 @@
+Devices:
+- Name: MainPLC
+  Modules:
+  - Name: SeedCPU
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 511-1AK02-0AB0
+      Version: V2.9
+    Interfaces:
+    - Name: PROFINETinterface_1_1
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.10.1/24
+      Parameters:
+        InterfaceOperatingMode: IoController
+- Name: Remote1
+  Modules:
+  - Name: Remote1Head
+    Slot: 1
+    TypeIdentifier:
+      OrderNumber: 6ES7 155-5AA01-0AB0
+      Version: V4.1
+    Interfaces:
+    - Name: PROFINETinterface
+      Label: X1
+      Addresses:
+      - Type: IPv4
+        Address: 192.168.10.2/24
+  - Name: Inputs
+    Slot: 2
+    TypeIdentifier:
+      OrderNumber: 6ES7 521-1BL00-0AB0
+      Version: V1.0
+    Submodules:
+    - Name: Inputs_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '20'
+  - Name: Outputs
+    Slot: 3
+    TypeIdentifier:
+      OrderNumber: 6ES7 522-1BL00-0AB0
+      Version: V1.0
+    Submodules:
+    - Name: Outputs_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '20'
+  - Name: AnalogIn
+    Slot: 4
+    TypeIdentifier:
+      OrderNumber: 6ES7 531-7KF00-0AB0
+      Version: V1.0
+    Submodules:
+    - Name: AnalogIn_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '32'
+  - Name: AnalogOut
+    Slot: 5
+    TypeIdentifier:
+      OrderNumber: 6ES7 532-5HD00-0AB0
+      Version: V1.0
+    Submodules:
+    - Name: AnalogOut_1
+      Slot: 1
+      IoConfiguration:
+        OutputAddress: '32'
+  - Name: Combo
+    Slot: 6
+    TypeIdentifier:
+      OrderNumber: 6ES7 523-1BL00-0AA0
+      Version: V1.0
+    Submodules:
+    - Name: Combo_1
+      Slot: 1
+      IoConfiguration:
+        InputAddress: '64'
+        OutputAddress: '64'
+SimaticSubnets:
+- Name: SeedPN
+  Type: Ethernet
+  Interfaces:
+  - Ref: MainPLC/SeedCPU/PROFINETinterface_1_1
+  - Ref: Remote1/Remote1Head/PROFINETinterface
+IoSystems:
+- Name: SeedIO
+  Type: Ethernet
+  ControllerInterfaces:
+  - Ref: MainPLC/SeedCPU/PROFINETinterface_1_1
+    Parameters:
+      SyncRole: NotSynchronized
+  DeviceInterfaces:
+  - Ref: Remote1/Remote1Head/PROFINETinterface
+    Parameters:
+      PnDeviceNumber: 17
+      PnUpdateTimeAutoCalculation: True
+      PnWatchdogFactor: 3
+      RtClass: RT
+      SyncRole: NotSynchronized
+  Parameters:
+    MultipleUseIoSystem: False
+    Number: 100
+    UseIoSystemNameAsDeviceNameExtension: False

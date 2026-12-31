@@ -5298,7 +5298,7 @@
     },
     {
       "name": "import-hardware-declaration",
-      "description": "Previews or transactionally imports a verified hardware declaration into an empty native V21.1 project without saving",
+      "description": "Previews or transactionally imports a verified hardware declaration into a native V21.1 project (empty by default) without saving",
       "category": "Hardware",
       "risk": "Mutating",
       "supportsPreview": true,
@@ -5316,6 +5316,13 @@
           "required": true,
           "defaultValue": null,
           "description": "Absolute path of the .yml or .hwl.yml file"
+        },
+        {
+          "name": "additive",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Add independent hardware to a saved populated target, preserving existing declarations"
         },
         {
           "name": "dry-run",

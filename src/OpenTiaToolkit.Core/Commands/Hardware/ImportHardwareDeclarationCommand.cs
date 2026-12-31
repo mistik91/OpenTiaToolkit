@@ -9,10 +9,11 @@ internal sealed class ImportHardwareDeclarationCommand(HardwareDeclarationImport
 {
     public string Name => "import-hardware-declaration";
     public string Description => Schema.Description;
-    public CommandSchema Schema => new("Previews or transactionally imports a verified hardware declaration into an empty native V21.1 project without saving", new[]
+    public CommandSchema Schema => new("Previews or transactionally imports a verified hardware declaration into a native V21.1 project (empty by default) without saving", new[]
     {
         new CommandParameter("expected-project-path", CommandParameterType.String, "Absolute path of the open standalone project file", required: true),
         new CommandParameter("source-path", CommandParameterType.Path, "Absolute path of the .yml or .hwl.yml file", required: true),
+        new CommandParameter("additive", CommandParameterType.Boolean, "Add independent hardware to a saved populated target, preserving existing declarations", required: false, defaultValue: false),
         new CommandParameter("dry-run", CommandParameterType.Boolean, "Preview by default. Set false only after review", required: false, defaultValue: true),
         new CommandParameter("preview-sha256", CommandParameterType.String, "Latest eligible previewHash from this project session, required for apply", required: false),
         new CommandParameter("confirm", CommandParameterType.Boolean, "Explicitly commit the verified import in memory", required: false, defaultValue: false)

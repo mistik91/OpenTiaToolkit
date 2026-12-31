@@ -77,7 +77,7 @@ Available in source after preview.14. Start with [offline inspection](#offline-h
 
 ### Hardware declaration import preview
 
-Use a clean, empty standalone disposable project in a separate Portal instance. During V21.1 testing, one session ended during the verification export after Siemens reported import success. A fresh session showed the saved project was still empty. If the connection drops, verify the project in a new session before retrying.
+By default use a clean, empty standalone disposable project in a separate Portal instance. For a populated copy see [independent additions](#independent-additions). During V21.1 testing, one session ended during the verification export after Siemens reported import success. A fresh session showed the saved project was still empty. If the connection drops, verify the project in a new session before retrying.
 
 Confirm `data.Path` with `get-project-info`. In one interactive CLI or MCP session, pass absolute paths for both files. Preview is the default.
 
@@ -85,10 +85,26 @@ Confirm `data.Path` with `get-project-info`. In one interactive CLI or MCP sessi
 import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=true
 ```
 
-- Review `target`, `blockers`, `source.provenance`, `source.safety` and `source.diagnostics`. A mismatched project, devices in any group, proxies, subnets, unsaved edits, stale manifests or known partial exports block the operation. Invalid lock mappings fail before native import. Handwritten YAML without a manifest has unknown source coverage.
+- Review `target`, `blockers`, `source.provenance`, `source.safety` and `source.diagnostics`. A mismatched project, proxies, unsaved edits, stale manifests or known partial exports block the operation. By default any device or subnet also blocks import. Invalid lock mappings fail before native import. Handwritten YAML without a manifest has unknown source coverage.
 - Require `data.applyAvailable=true` on this preview. Check `applyBlockers` even if the command succeeded. Review the YAML itself before authorizing an import. The preview summarizes the inventory and omits parameter values. Keep the original package intact. Never delete companions, hardware or settings to bypass checks.
 - Apply supports order-number modules with explicit versions, [multiple network interfaces](#multiple-profinet-interfaces) on a module and one level of submodules. Interfaces on submodules and deeper nesting are inspection-only. Each IO system needs one controller interface. [Startdrive devices and potential SINAMICS components](#startdrive-and-sinamics-coverage), GSDML, unresolved IO diagnostics, detected failsafe parameters, external references and unrecognized protection settings are inspection-only. The verifier accepts the default protection fields observed in the V21.1 PLC fixture, including `NoAccess` and `WithoutPassword`. This does not certify safety or provision credentials. Review security settings separately.
 - A lock must use version 1 name mappings and preserve device identifiers. A successful preview does not test the installed catalog or native importability.
+
+### Independent additions
+
+On V21.1 Hotfix 1, Siemens rejected a disjoint declaration on a populated project even with different device names. The default import still requires an empty project. Use `additive=true` only for an independent addition to a saved, populated standalone copy. Archive the project first.
+
+```text
+import-hardware-declaration --expected-project-path="C:\Engineering\Copy\Copy.ap21_1" --source-path="C:\Exports\Et200MpAddition.yml" --additive=true --dry-run=true
+```
+
+- Supply just the new hardware. The first reconstruction profile covers the CPU 1511-1 PN V2.9 and ET 200MP V4.1 head and module articles in [Et200MpAddition.yml](../examples/hardware-declaration/Et200MpAddition.yml). This handwritten example assumes one existing PLC already uses `PROFINETinterface_1`. Its new controller uses `PROFINETinterface_1_1`. Use one independent Ethernet subnet and IO system. TIA generates the S7 subnet ID. Start with a declaration designed for the target. Never strip IDs or lock files from an export to force eligibility. Lock mappings, connections to existing networks, edits, replacements and deletions are outside this profile.
+- Give each X1 interface a distinct IPv4 host address on the same /24 network. Use decimal octets without leading zeros. Place the CPU and MP head in slot 1 of their respective stations and the MP IO modules from slot 2 onward. Declare IO addresses on submodule slot 1. Preview checks the supplied input and output ranges separately across all new stations, using the observed default widths of the five supported module articles. Different start bytes can still overlap. Apply verifies the lengths against TIA.
+- Check `target.method=hardwareApi`, `target.devices`, `target.subnets`, `target.baselineSha256` and `target.baselineLockSha256`. The worker exports the current hardware under exclusive access. An incomplete inventory, export warnings, unsupported settings, name clashes or conflicting declared IP addresses prevent apply.
+- Repeat `additive=true` on apply with the reviewed hash in the same session. The hardware API creates the new objects in a transaction. The worker verifies requested fields and checks that all previous declaration rows and name mappings are unchanged. Extra parameters are never assumed to have been written. A mismatch prevents commit.
+- Expect `hardwareApiInvoked=true` and `nativeImportPerformed=false` for reconstruction. Check the transaction result even when the native importer was never called. Verified rollback requires a clean target with the original inventory and matching YAML and lock hashes. These checks cover exported hardware only. Verify software and compile separately.
+
+In the disposable HF1 test, a saved CPU 1511-1 PN with the default X1 address was already present. A head in slot 0 was caught during review and now blocks preview. To test rollback after reconstruction, the test supplies an interface identifier that differs from the one TIA generates. The verification export detects the mismatch after device creation. Immediately after the first save, TIA still reported a modified project. Even when all three comparisons in `rollbackChecks` match, `modified=true` requires recovery. Stop without saving. The test discarded only its own scratch changes and reopened its saved copy. The repeated mismatch then verified clean rollback. The valid addition produced three devices and six verified IO assignments. The device tree, addresses, networks and all three exported files matched after reopening. Hardware compilation still reported missing credentials and a dependent certificate error. The fixture is unsuitable for download as supplied.
 
 ### Multiple PROFINET interfaces
 
@@ -156,13 +172,13 @@ After review and explicit authorization, call the command directly in the same s
 import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Hardware.yml" --dry-run=false --confirm=true --preview-sha256="<previewHash>"
 ```
 
-The worker rechecks the project and source under exclusive access. It stages the reviewed YAML and optional lock bytes privately and uses the Siemens default import mode. Before commit it reads devices, module identities and slots, network links and requested IO ranges directly, then compares a native re-export with the requested fields and lock names. The worker repeats the direct checks after commit. A failed post-commit check requires recovery. Omitted defaults may appear. Changed values, missing fields, reordered or resized requested lists, native errors and failed readback prevent commit. Review `messages` and `diagnostics` for native warnings even when verification succeeds.
+The worker rechecks the project and source under exclusive access. For an empty target it stages the reviewed YAML and optional lock bytes privately and uses the Siemens default import mode. Before commit it reads devices, module identities and slots, network links and requested IO ranges directly, then compares a native re-export with the requested fields and lock names. The worker repeats the direct checks after commit. A failed post-commit check requires recovery. Omitted defaults may appear. Changed values, missing fields, reordered or resized requested lists, native errors and failed readback prevent commit. Review `messages` and `diagnostics` for native warnings even when verification succeeds.
 
 | Result | Action |
 |---|---|
 | `committed`, `applied=true`, `verified=true` | Read back the project, check diagnostics and compile separately. The import leaves changes in memory. Save only after separate authorization. |
-| `rolledBack`, `rollbackVerified=true` | The worker verified the original empty, unmodified hardware inventory. Resolve the cause and preview again. |
-| `notStarted` or `nativeImportPerformed=false` | Resolve the preflight or staging failure before previewing again. |
+| `rolledBack`, `rollbackVerified=true` | The worker verified the original unmodified hardware inventory. Resolve the cause and preview again. |
+| `notStarted` or rejected preview | Resolve the preflight or staging failure before previewing again. |
 | `unknown`, `recoveryRequired=true`, unverified commit or lost response | Stop. Inspect the actual project and session before any retry or save. Never assume rollback. |
 
 For a direct MCP apply, cancellation and timeout request a stop at the next [checkpoint](MCP_PROTOCOL.md). Wait for the result. A vendor call can delay cancellation and the final commit may already have occurred. PLC software compilation alone does not establish hardware compile readiness.

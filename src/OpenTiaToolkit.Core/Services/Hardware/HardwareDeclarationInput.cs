@@ -156,14 +156,17 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
             || HasExternalReference(pair.Value));
     }
 
-    internal void Compare(HardwareDeclarationDocument actual)
+    internal void Compare(HardwareDeclarationDocument actual, HardwareDeclarationDocument? baseline = null)
     {
-        if (!Document.DeviceNames.SequenceEqual(actual.DeviceNames) || actual.Safety.BlocksImport || HasExternalReference(actual.Root))
+        if ((baseline == null && !Document.DeviceNames.SequenceEqual(actual.DeviceNames)) || actual.Safety.BlocksImport || HasExternalReference(actual.Root))
             throw new InvalidDataException("Unexpected device inventory, safety, protection or external settings on re-export.");
         foreach (var mapping in Document.Names)
             if (!actual.Names.TryGetValue(mapping.Key, out var name) || name != mapping.Value)
                 throw new InvalidDataException($"Name mapping changed at {mapping.Key}.");
-        CompareNode(Document.Root, actual.Root, "Hardware");
+        var added = baseline == null ? actual.Root : HardwareDeclarationAddition.Extract(baseline, actual);
+        if (baseline != null && added.Children.Keys.Any(key => !Document.Root.Children.ContainsKey(key)))
+            throw new InvalidDataException("Unexpected network or IO system appeared during addition.");
+        CompareNode(Document.Root, added, "Hardware");
     }
 
     // Omitted defaults may materialize. Every supplied field and sequence entry must survive.
