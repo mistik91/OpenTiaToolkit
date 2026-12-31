@@ -36,7 +36,7 @@ internal static class HardwareDeclarationPackage
         TextExchangeFiles.Read(new FileInfo(Path.Combine(stage.FullName, name)));
 
     internal static void WriteManifest(DirectoryInfo stage, string nativeState, string[] inventory, HardwareDeclarationDocument document,
-        string[]? startdriveDevices = null)
+        string[]? startdriveDevices = null, string[]? knownFailsafeDevices = null)
     {
         var exported = document.DeviceNames;
         var data = CommandArtifactSupport.SerializeJson(new
@@ -47,6 +47,7 @@ internal static class HardwareDeclarationPackage
             nativeState,
             inventory,
             startdriveDevices,
+            knownFailsafeDevices,
             exportedDevices = exported,
             skippedDevices = Skipped(inventory, exported)
         });

@@ -61,7 +61,7 @@ internal sealed class HardwareDeclarationInspection
         string yamlHash = doc.YamlHash;
         string? lockHash = doc.LockHash;
         object provenance;
-        try { provenance = Provenance(metadata, yamlHash, lockHash, doc.DeviceNames); }
+        try { provenance = Provenance(metadata, yamlHash, lockHash, doc.DeviceNames, doc.Safety); }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or JsonException or FormatException)
         {
             throw new InvalidDataException("Malformed OpenTiaToolkit export manifest.");
@@ -158,7 +158,7 @@ internal sealed class HardwareDeclarationInspection
                 subnets = subnets.Length,
                 ioSystems = systems.Length
             },
-            safety = new { containsFailsafeParameters = doc.Safety, containsProtectionSettings = doc.Protection },
+            safety = doc.Safety.Report(),
             diagnostics = _warnings.Distinct().ToArray(),
             devices,
             subnets,
@@ -168,7 +168,7 @@ internal sealed class HardwareDeclarationInspection
         return CommandResult.CreateSuccess(data, $"Inspected {count} offline. Native importability is unverified.");
     }
 
-    private object Provenance(byte[]? bytes, string yamlHash, string? lockHash, string[] exported)
+    private object Provenance(byte[]? bytes, string yamlHash, string? lockHash, string[] exported, HardwareDeclarationSafety safety)
     {
         if (bytes == null) return new { status = "absent", deviceCoverage = "unknown" };
         using var json = Json(bytes);
@@ -190,16 +190,25 @@ internal sealed class HardwareDeclarationInspection
             !exported.SequenceEqual(ArrayOfNames("exportedDevices")) ||
             !skipped.SequenceEqual(ArrayOfNames("skippedDevices")))
             throw new InvalidDataException("Inconsistent export inventory.");
-        string[]? drives = null;
-        if (root.TryGetProperty("startdriveDevices", out _))
+        string[]? OptionalInventory(string key)
         {
-            drives = ArrayOfNames("startdriveDevices");
-            if (drives.Any(string.IsNullOrWhiteSpace) || drives.Distinct(StringComparer.Ordinal).Count() != drives.Length ||
-                drives.Except(inventory, StringComparer.Ordinal).Any())
-                throw new InvalidDataException("Inconsistent Startdrive device inventory.");
-            if (drives.Length > 0)
-                _warnings.Add("Startdrive configuration is unverified. Read drive telegrams separately in the source project.");
+            if (!root.TryGetProperty(key, out _))
+            {
+                if (root.EnumerateObject().Any(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidDataException($"Invalid casing for {key}.");
+                return null;
+            }
+            var names = ArrayOfNames(key);
+            if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length ||
+                names.Except(inventory, StringComparer.Ordinal).Any())
+                throw new InvalidDataException($"Inconsistent {key} inventory.");
+            return names;
         }
+        var drives = OptionalInventory("startdriveDevices");
+        if (drives?.Length > 0)
+            _warnings.Add("Startdrive configuration is unverified. Read drive telegrams separately in the source project.");
+        var knownFailsafeDevices = OptionalInventory("knownFailsafeDevices");
+        safety.HasKnownDevices = knownFailsafeDevices?.Length > 0;
         bool complete = state == "Success" && skipped.Length == 0;
         if (!complete) _warnings.Add("Partial source export. Review skipped devices.");
         return new
@@ -209,6 +218,7 @@ internal sealed class HardwareDeclarationInspection
             nativeState = state,
             deviceCount = inventory.Length,
             startdriveDevices = drives,
+            knownFailsafeDevices,
             skippedDevices = skipped
         };
     }

@@ -877,6 +877,170 @@ public sealed class HardwareDeclarationTests
     }
 
     [DataTestMethod]
+    [DataRow("Parameters: {Fail_Safe_Activated: False}", "failsafeParameter")]
+    [DataRow("Parameters: {F_Dest_Add: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FAddress: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FDestAdd: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FDestAddress: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FSourAdd: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FSourceAdd: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FWDTime: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FiParCRC: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FParCRC: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FSIL: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FCRCLength: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FBlockID: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FParVersion: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {AccessControl: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Authentication: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Authorization: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Passphrase: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {AccessRights: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {PROFIsafe: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {SafetyMode: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {AccessLevel: NoAccess}", "unsupportedProtection")]
+    [DataRow("Parameters: {AccessProtection: {AccessLevel: NoAccess}}", "unsupportedProtection")]
+    [DataRow("ProtectionLevel: 4", "unsupportedProtection")]
+    [DataRow("Parameters: {MasterSecretConfiguration: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Pass_word: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Certificate: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {SecuritySettings: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {DisplayProtection: False}", "unsupportedProtection")]
+    [DataRow("Submodules: [{Name: Panel, Slot: 2, Parameters: {DisplayWriteAccess: False}}]", "unsupportedProtection")]
+    public void SafetyScreenRejectsBeforeApplyAndOnUnexpectedReExport(string setting, string kind)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, SimpleStation);
+            var baseline = new HardwareDeclarationInspection();
+            baseline.Inspect(path, null);
+            File.WriteAllText(path, SimpleStation.Replace("Slot: 1", "Slot: 1, " + setting));
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(path, null).Data!;
+            var safety = data.GetProperty("safety");
+            Assert.IsTrue(safety.GetProperty("blocksImport").GetBoolean());
+            Assert.AreEqual(kind, safety.GetProperty("findings")[0].GetProperty("kind").GetString());
+            Assert.AreEqual(1, safety.GetProperty("findings")[0].GetProperty("line").GetInt32());
+            var preview = HardwareDeclarationImport.Preview(data, "target", "session", false, [], [], [], reader.Input);
+            var report = (JsonElement)preview.Data!;
+            Assert.IsFalse(report.GetRawText().Contains("privateValue"));
+            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+            Assert.ThrowsException<InvalidDataException>(() => baseline.Input.Compare(reader.Input.Document));
+        });
+    }
+
+    [TestMethod]
+    public void DuplicateNestedIdentifiersReportLocationWithoutCredentialValues()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation.Replace("Slot: 1",
+                "Slot: 1, Parameters: {Credentials: [{Name: privateValue}, {Name: privateValue}]}"));
+            var error = Assert.ThrowsException<InvalidDataException>(() => Inspect(dir));
+            StringAssert.Contains(error.Message, "line 1");
+            Assert.IsFalse(error.Message.Contains("privateValue"));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("6ES7 136-6BA01-0CA0")]
+    [DataRow("6ES7\u00a0511-1FK01-0AB0")]
+    [DataRow("6es7136-6dc00-0ca0")]
+    [DataRow("6ES7 511-1FK01-0AB0")]
+    public void KnownFailsafeHardwareStaysBlockedWithoutParameters(string article)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, SimpleStation.Replace("OrderNumber: CPU", "OrderNumber: " + article));
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(path, null).Data!;
+            var safety = data.GetProperty("safety");
+            Assert.IsFalse(safety.GetProperty("containsFailsafeParameters").GetBoolean());
+            Assert.AreEqual(1, safety.GetProperty("knownFailsafeModuleCount").GetInt32());
+            Assert.IsTrue(safety.GetProperty("blocksImport").GetBoolean());
+            StringAssert.Contains(string.Join(" ", reader.Input.Check(data)), "F-modules");
+        });
+    }
+
+    [TestMethod]
+    public void MatchingFailsafeInventoryBlocksOrdinaryLookingYamlAndRejectsUnknownNames()
+    {
+        WithPackage(dir =>
+        {
+            WriteSimpleStation(dir);
+            var output = Destination(dir);
+            var result = Publish(dir, output, "line.ap21_1", ["PLC"], "Success", Array.Empty<string>, null, default,
+                knownFailsafeDevices: ["PLC"]);
+            var data = (JsonElement)result.Data!;
+            Assert.AreEqual("complete", data.GetProperty("deviceCoverage").GetString());
+            Assert.IsTrue(data.GetProperty("safety").GetProperty("blocksImport").GetBoolean());
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+            Assert.IsTrue(source.GetProperty("safety").GetProperty("blocksImport").GetBoolean());
+            var preview = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
+            var report = (JsonElement)preview.Data!;
+            Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+            var path = Path.Combine(output.FullName, Manifest);
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            File.WriteAllText(path, manifest.ToJsonString().Replace("knownFailsafeDevices", "KnownFailsafeDevices"));
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
+            manifest["knownFailsafeDevices"] = JsonSerializer.SerializeToNode(new[] { "Other" });
+            File.WriteAllText(path, manifest.ToJsonString());
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
+        });
+    }
+
+    [TestMethod]
+    public void SafetyReportLimitsLocationsAndCountsAllSettings()
+    {
+        WithPackage(dir =>
+        {
+            var fields = string.Join(", ", Enumerable.Range(1, 50).Select(n => $"Failsafe_{n}: privateValue"));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, File.ReadAllText(path).Replace("Slot: 1", "Slot: 1, Parameters: {" + fields + "}"));
+            var output = Destination(dir);
+            var result = Publish(dir, output, "line.ap21_1", ["My PLC"], "Success", Array.Empty<string>, null, default);
+            var safety = ((JsonElement)result.Data!).GetProperty("safety");
+            Assert.AreEqual(50, safety.GetProperty("failsafeParameterCount").GetInt32());
+            Assert.AreEqual(32, safety.GetProperty("findings").GetArrayLength());
+            Assert.IsTrue(safety.GetProperty("findingsTruncated").GetBoolean());
+            Assert.IsFalse(safety.GetRawText().Contains("privateValue"));
+            Assert.AreEqual(safety.GetRawText(), Inspect(output).GetProperty("safety").GetRawText());
+        });
+    }
+
+    [TestMethod]
+    public void QualifiedProtectionDefaultsRemainEligibleInTheirObservedLocations()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            const string defaults = "AccessProtection: {AccessLevel: NoAccess}, " +
+                "Parameters: {MasterSecretConfiguration: WithoutPassword, ProtectionLevel: 4, " +
+                "SharedDeviceAccessConfigured: True, EndOfDetectionOfAccessibleDevices: False, " +
+                "ProtectionIntervalForSummarizeOfSecurityEvents: 20, ProtectionSummarizeSecurityEventsOnHighLoad: True, " +
+                "ProtectionUnitForSummarizeOfSecurityEvents: 2}, " +
+                "Submodules: [{Name: Panel, Slot: 3, Parameters: {DisplayProtection: False, DisplayWriteAccess: True}}]";
+            File.WriteAllText(path, SimpleStation.Replace("Slot: 1", "Slot: 1, " + defaults));
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(path, null).Data!;
+            var safety = data.GetProperty("safety");
+            Assert.AreEqual(8, safety.GetProperty("defaultProtectionCount").GetInt32());
+            Assert.IsFalse(safety.GetProperty("blocksImport").GetBoolean());
+            Assert.AreEqual(0, reader.Input.Check(data).Length);
+        });
+    }
+
+    [DataTestMethod]
     [DataRow("Parameters: {Failsafe_Activated: True}")]
     [DataRow("Parameters: {MasterSecretConfiguration: Other}")]
     [DataRow("AccessProtection: {AccessLevel: FullAccess}")]

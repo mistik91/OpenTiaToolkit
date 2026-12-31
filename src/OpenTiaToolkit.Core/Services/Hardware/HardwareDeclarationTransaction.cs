@@ -115,9 +115,6 @@ internal sealed partial class HardwareDeclarationImport
         if (failed) throw new InvalidDataException("The native hardware log contains errors.");
     }
 
-    private static IEnumerable<DeviceItem> Tree(IEnumerable<DeviceItem> items) =>
-        items.SelectMany(item => new[] { item }.Concat(Tree(item.DeviceItems)));
-
     private static object[] VerifyHardware(Project project, HardwareDeclarationInput input, CancellationToken token = default)
     {
         var doc = input.Document;
@@ -132,10 +129,12 @@ internal sealed partial class HardwareDeclarationImport
         {
             var id = Required(station, "Name");
             var device = devices.Single(d => d.Name == Name(id));
-            var items = Tree(device.DeviceItems).Distinct().ToArray();
+            var items = HardwareDeclarationExport.Tree(device.DeviceItems).Distinct().ToArray();
             foreach (var candidate in items)
             {
                 token.ThrowIfCancellationRequested();
+                if (HardwareDeclarationSafety.IsKnownType(candidate.TypeIdentifier))
+                    throw new InvalidDataException("Known failsafe hardware cannot be verified from a hardware declaration.");
                 if (HardwareDeclarationExport.IsDriveItem(candidate))
                     throw new InvalidDataException($"Startdrive configuration on '{device.Name}' cannot be verified from a hardware declaration.");
             }
@@ -146,7 +145,7 @@ internal sealed partial class HardwareDeclarationImport
                 var identifier = "OrderNumber:" + Required(type, "OrderNumber") + "/" + Required(type, "Version");
                 var item = items.SingleOrDefault(i => i.Name == Name(key) && i.PositionNumber.ToString() == Required(module, "Slot")
                     && i.TypeIdentifier == identifier) ?? throw new InvalidDataException($"Module readback failed at {key}.");
-                var descendants = Tree(new[] { item }).Distinct().ToArray();
+                var descendants = HardwareDeclarationExport.Tree(new[] { item }).Distinct().ToArray();
                 foreach (var io in Rows(module, "Submodules").Concat(new[] { module }))
                 {
                     if (!io.Children.TryGetValue("IoConfiguration", out var config)) continue;

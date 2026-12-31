@@ -20,8 +20,7 @@ internal sealed class HardwareDeclarationDocument
     internal Dictionary<string, YamlMappingNode> Objects { get; } = new(StringComparer.Ordinal);
     internal string[] DeviceIds { get; }
     internal string[] DeviceNames => DeviceIds.Select(id => Names.TryGetValue(id, out var name) ? name : id).ToArray();
-    internal bool Safety { get; private set; }
-    internal bool Protection { get; private set; }
+    internal HardwareDeclarationSafety Safety { get; } = new();
 
     internal static string? Field(YamlMappingNode node, string key)
     {
@@ -81,7 +80,7 @@ internal sealed class HardwareDeclarationDocument
         if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root)
             throw new InvalidDataException("Expected one hardware declaration mapping.");
         Root = root;
-        Index(root, "");
+        Index(root, "", HardwareDeclarationSafety.Scope.Root);
         DeviceIds = Rows(root, "Devices").Select(d => Required(d, "Name")).ToArray();
         if (DeviceIds.Length == 0) throw new InvalidDataException("No declared devices.");
         if (companion != null) ReadLock(companion);
@@ -89,10 +88,10 @@ internal sealed class HardwareDeclarationDocument
             throw new InvalidDataException("Ambiguous mapped device names.");
     }
 
-    private void Index(YamlNode node, string path)
+    private void Index(YamlNode node, string path, HardwareDeclarationSafety.Scope scope)
     {
         if (node is YamlSequenceNode seq)
-            foreach (var item in seq.Children) Index(item, path);
+            foreach (var item in seq.Children) Index(item, path, scope);
         if (node is not YamlMappingNode map) return;
         if (map.Children.ContainsKey("Name"))
         {
@@ -102,18 +101,14 @@ internal sealed class HardwareDeclarationDocument
             // Bound the path copied into every descendant of a named object.
             if (name.Length + path.Length > 1024) throw new InvalidDataException("Declaration identifier path too long.");
             path = path.Length == 0 ? name : path + "/" + name;
-            if (Objects.ContainsKey(path)) throw new InvalidDataException($"Duplicate identifier '{path}'.");
+            if (Objects.ContainsKey(path)) throw new InvalidDataException($"Duplicate identifier at line {map.Start.Line}.");
             Objects.Add(path, map);
         }
         foreach (var pair in map.Children)
         {
             if (pair.Key is not YamlScalarNode key || string.IsNullOrEmpty(key.Value) || key.Value == "<<")
                 throw new InvalidDataException("Invalid YAML mapping key.");
-            Safety |= key.Value!.StartsWith("Failsafe", StringComparison.OrdinalIgnoreCase);
-            Protection |= key.Value.IndexOf("Protection", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                key.Value.IndexOf("Secret", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                key.Value.IndexOf("Password", StringComparison.OrdinalIgnoreCase) >= 0;
-            Index(pair.Value, path);
+            Index(pair.Value, path, Safety.Check(scope, key, pair.Value));
         }
     }
 
