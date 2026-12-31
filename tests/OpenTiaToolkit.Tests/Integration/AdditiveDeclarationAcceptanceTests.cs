@@ -107,6 +107,60 @@ public sealed class AdditiveDeclarationAcceptanceTests
             Assert.IsFalse(result.GetProperty("saved").GetBoolean());
             Assert.AreEqual(6, result.GetProperty("verifiedIo").GetArrayLength());
             Assert.AreEqual(3, (await Call("list-devices")).GetArrayLength());
+
+            // Keep the first remote station and extend only its existing controller's IO system.
+            await Call("save-project", new() { ["confirm"] = true });
+            await Call("close-project", new() { ["confirm"] = true });
+            await Call("open-project", new() { ["project-path"] = project });
+            Assert.AreEqual(project, (await Call("get-project-info")).GetProperty("Path").GetString());
+            var extended = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200MpExtension.yml"));
+            File.WriteAllText(path, extended);
+            await Call(command, args, false);
+            args["existing-controller"] = "Existing/Existing_1/PROFINETinterface_1";
+            await Call(command, args, false);
+            args["existing-controller"] = "MainPLC/SeedCPU/PROFINETinterface_1_1";
+            foreach (var conflict in new[]
+            {
+                extended.Replace("PnDeviceNumber: 18", "PnDeviceNumber: 17"),
+                extended.Replace("InputAddress: '100'", "InputAddress: '21'"),
+                extended.Replace("192.168.10.3", "192.168.10.2"),
+                extended.Replace("SeedPN", "AnotherSubnet")
+            })
+            {
+                File.WriteAllText(path, conflict);
+                var blocked = await Call(command, args, false);
+                Assert.IsFalse(blocked.TryGetProperty("previewHash", out _));
+                Assert.IsFalse(blocked.GetProperty("hardwareApiInvoked").GetBoolean());
+            }
+
+            File.WriteAllText(path, extended);
+            var eligible = await Call(command, args);
+            var target = eligible.GetProperty("target");
+            Assert.AreEqual(args["existing-controller"], target.GetProperty("existingController").GetString());
+            Assert.AreEqual(64, target.GetProperty("existingIoSha256").GetString()!.Length);
+            var changedSelector = new Dictionary<string, object>(args)
+            {
+                ["existing-controller"] = "Existing/Existing_1/PROFINETinterface_1",
+                ["dry-run"] = false,
+                ["confirm"] = true,
+                ["preview-sha256"] = eligible.GetProperty("previewHash").GetString()!
+            };
+            var rejected = await Call(command, changedSelector, false);
+            Assert.IsFalse(rejected.GetProperty("hardwareApiInvoked").GetBoolean());
+            changedSelector["existing-controller"] = args["existing-controller"];
+            var replay = await Call(command, changedSelector, false);
+            Assert.IsFalse(replay.GetProperty("hardwareApiInvoked").GetBoolean());
+            var before = (await Call("get-hardware-networks")).GetRawText();
+            var failed = await Apply(extended.Replace("NewInputs_1", "UnexpectedInputName"), false);
+            Assert.AreEqual(4, failed.GetProperty("observedDevices").GetInt32());
+            Assert.IsTrue(failed.GetProperty("rollbackVerified").GetBoolean());
+            Assert.IsTrue(failed.GetProperty("rollbackChecks").GetProperty("ioMatches").GetBoolean());
+            Assert.AreEqual(before, (await Call("get-hardware-networks")).GetRawText());
+            var added = await Apply(extended, true);
+            Assert.IsTrue(added.GetProperty("verified").GetBoolean());
+            Assert.IsFalse(added.GetProperty("saved").GetBoolean());
+            Assert.AreEqual(2, added.GetProperty("verifiedIo").GetArrayLength());
+            Assert.AreEqual(4, (await Call("list-devices")).GetArrayLength());
         }
         finally { await Call("close-tia-portal", new() { ["confirm"] = true }); }
     }

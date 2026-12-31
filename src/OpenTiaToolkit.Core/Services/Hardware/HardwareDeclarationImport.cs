@@ -80,6 +80,12 @@ internal sealed partial class HardwareDeclarationImport
                     HardwareDeclarationSafety.IsKnownType(item.TypeIdentifier) || HardwareDeclarationExport.IsDriveItem(item)))
                     return Blocked("Additive import cannot verify existing failsafe or Startdrive hardware.", projectPath: path);
                 baseline = CaptureBaseline(provider, execution.CancellationToken);
+                if (args.Has("existing-controller"))
+                {
+                    var reference = args.GetString("existing-controller");
+                    input.Extension = new HardwareDeclarationExtension(reference,
+                        ExistingRanges(project, baseline, reference.Split('/')[0], execution.CancellationToken));
+                }
             }
             var preview = Preview(source, path, review.Session, project.IsModified,
                 devices.Select(d => d.Name).ToArray(), proxies, subnets, input, additive, baseline);
@@ -88,6 +94,11 @@ internal sealed partial class HardwareDeclarationImport
             if (!data.GetProperty("applyAvailable").GetBoolean())
                 return dryRun ? preview : CommandResult.CreateValidationFailure("This declaration is inspection-only. Review applyBlockers.", data);
 
+            if (input.Extension != null)
+            {
+                try { ExistingSystem(project, input.Extension); }
+                catch (InvalidDataException ex) { return Blocked(ex.Message, source, path); }
+            }
             var hash = data.GetProperty("previewHash").GetString()!;
             if (dryRun)
             {
@@ -111,6 +122,8 @@ internal sealed partial class HardwareDeclarationImport
     {
         if (args.Has("additive") && !bool.TryParse(args.GetString("additive"), out _))
             return "Specify a boolean additive.";
+        if (args.Has("existing-controller") && (!args.GetBool("additive") || string.IsNullOrWhiteSpace(args.GetString("existing-controller"))))
+            return "An existing-controller reference requires additive=true and an exact interface Ref.";
         if (args.Has("dry-run") && !bool.TryParse(args.GetString("dry-run"), out _))
             return "Specify a boolean dry-run.";
         if (!args.GetBool("dry-run", true) && (!args.GetBool("confirm") ||
@@ -155,6 +168,8 @@ internal sealed partial class HardwareDeclarationImport
             deviceProxies,
             subnets,
             additive,
+            existingController = input.Extension?.Reference,
+            existingIoSha256 = input.Extension?.ExistingIoHash,
             method = additive ? "hardwareApi" : "nativeDeclaration",
             baselineSha256 = baseline?.YamlHash,
             baselineLockSha256 = baseline?.LockHash
@@ -166,7 +181,7 @@ internal sealed partial class HardwareDeclarationImport
             if (baseline == null || devices.Length == 0 || deviceProxies.Length != 0)
                 blockers.Add("Additive import requires a saved, populated target without device proxies.");
             else
-                blockers.AddRange(HardwareDeclarationAddition.Check(baseline, devices, subnets, input.Document));
+                blockers.AddRange(HardwareDeclarationAddition.Check(baseline, devices, subnets, input.Document, input.Extension));
         }
         else if (devices.Length != 0 || deviceProxies.Length != 0 || subnets.Length != 0)
             blockers.Add("The target must have no devices, device proxies or subnets.");

@@ -15,6 +15,14 @@ internal sealed class HardwareIoRange(string controller, string direction, strin
         ? (long)start + (lengthBits - 1) / 8
         : throw new InvalidDataException($"Invalid IO range at {module}.");
 
+    private int LengthBits { get; } = lengthBits;
+
+    internal static string SnapshotHash(IEnumerable<HardwareIoRange> ranges) =>
+        TextExchangeFiles.Hash(ranges.OrderBy(r => r.Controller, System.StringComparer.Ordinal)
+            .ThenBy(r => r.Module, System.StringComparer.Ordinal).ThenBy(r => r.Direction, System.StringComparer.Ordinal)
+            .ThenBy(r => r.Start).ThenBy(r => r.LengthBits)
+            .Select(r => new { r.Controller, r.Module, r.Direction, r.Start, r.LengthBits }).ToArray());
+
     internal static void CheckOverlaps(IEnumerable<HardwareIoRange> ranges)
     {
         foreach (var group in ranges.GroupBy(r => (r.Controller, r.Direction)))
