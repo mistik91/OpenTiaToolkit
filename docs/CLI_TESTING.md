@@ -154,6 +154,15 @@ $env:OPEN_TIA_DUAL_PN_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V2
 dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~NativeDualProfinetImport"
 ```
 
+## Failsafe declaration acceptance test
+
+Use an authorized V21.1 worker with the CPU 1511F-1 PN `6ES7 511-1FK01-0AB0/V2.9` and standard CPU `6ES7 511-1AK02-0AB0/V2.9` installed. The licensed test creates projects under `%TEMP%\fs-*`. It checks [F-CPU omission](HARDWARE_AUTOMATION.md#failsafe-declarations-and-protected-configurations), mixed inventory and rejection when the reviewed file changes to a failsafe or protected input. It never submits those inputs to Siemens for import. Revisit the omission assertions if Siemens adds support.
+
+```powershell
+$env:OPEN_TIA_SAFETY_DECLARATION_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'
+dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~SafetyDeclarationAcceptanceTests"
+```
+
 ## Startdrive declaration acceptance tests
 
 Use an authorized native V21.1 worker with Startdrive, a STEP 7 license and the two [tested drive catalog entries](HARDWARE_AUTOMATION.md#startdrive-and-sinamics-coverage). These opt-in tests create disposable source and target projects under `%TEMP%\sd-*`. They check the main telegram, rejection of empty drive-only exports and omission of the drive from mixed PLC exports. On the empty target, the mixed package must fail preview. Handwritten YAML for the same drive must remain inspection-only. Neither case may issue a preview hash or change the device or network inventory. Revisit the expected omissions if Siemens adds declaration support.

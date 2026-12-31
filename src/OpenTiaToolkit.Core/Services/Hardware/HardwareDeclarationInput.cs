@@ -55,8 +55,12 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
         var diagnostics = source.GetProperty("diagnostics");
         if (diagnostics.GetArrayLength() != 0)
             issues.Add(diagnostics[0].GetString() + " Review source.diagnostics before applying.");
-        if (Document.Safety || !SupportedSettings(Document.Root))
-            issues.Add("Unsupported safety, protection or external source settings.");
+        if (Document.Safety.HasFailsafe)
+            issues.Add("Failsafe settings or known F-modules are inspection-only. Review source.safety.");
+        if (Document.Safety.HasUnsupportedProtection)
+            issues.Add("Unverified protection settings are inspection-only. Review source.safety.");
+        if (HasExternalReference(Document.Root))
+            issues.Add("External source settings are unsupported.");
         if (companion != null && !SupportedLock(companion))
             issues.Add("Only version 1 name-only Siemens lock mappings are supported.");
         foreach (var device in Rows(Document.Root, "Devices"))
@@ -143,37 +147,19 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
                 e.EnumerateObject().Count() == 2 && e.GetProperty("Parameters").EnumerateObject().Count() == 1);
     }
 
-    // Only the default protection fields observed in the qualified V21.1 PLC export.
-    private static bool SupportedSettings(YamlNode node)
+    private static bool HasExternalReference(YamlNode node)
     {
-        if (node is YamlSequenceNode rows) return rows.Children.All(SupportedSettings);
-        if (node is not YamlMappingNode map) return true;
-        foreach (var pair in map.Children)
-        {
-            var key = pair.Key.ToString();
-            var value = (pair.Value as YamlScalarNode)?.Value;
-            bool allowed = key switch
-            {
-                "AccessProtection" => pair.Value is YamlMappingNode access && access.Children.Count == 1 &&
-                    access.Children.TryGetValue("AccessLevel", out var level) && level is YamlScalarNode { Value: "NoAccess" },
-                "MasterSecretConfiguration" => value == "WithoutPassword",
-                "ProtectionIntervalForSummarizeOfSecurityEvents" => value == "20",
-                "ProtectionLevel" => value == "4",
-                "ProtectionSummarizeSecurityEventsOnHighLoad" => value == "True",
-                "ProtectionUnitForSummarizeOfSecurityEvents" => value == "2",
-                "DisplayProtection" => value == "False",
-                _ => !new[] { "protect", "secret", "password", "safety", "failsafe", "file", "path", "include", "gsd" }
-                    .Any(part => key.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
-            };
-            if (!allowed || !SupportedSettings(pair.Value)) return false;
-        }
-        return true;
+        if (node is YamlSequenceNode rows) return rows.Children.Any(HasExternalReference);
+        if (node is not YamlMappingNode map) return false;
+        return map.Children.Any(pair => new[] { "file", "path", "include", "gsd" }
+            .Any(part => pair.Key.ToString().IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
+            || HasExternalReference(pair.Value));
     }
 
     internal void Compare(HardwareDeclarationDocument actual)
     {
-        if (!Document.DeviceNames.SequenceEqual(actual.DeviceNames) || !SupportedSettings(actual.Root))
-            throw new InvalidDataException("Device names or protection settings differ on re-export.");
+        if (!Document.DeviceNames.SequenceEqual(actual.DeviceNames) || actual.Safety.BlocksImport || HasExternalReference(actual.Root))
+            throw new InvalidDataException("Unexpected device inventory, safety, protection or external settings on re-export.");
         foreach (var mapping in Document.Names)
             if (!actual.Names.TryGetValue(mapping.Key, out var name) || name != mapping.Value)
                 throw new InvalidDataException($"Name mapping changed at {mapping.Key}.");

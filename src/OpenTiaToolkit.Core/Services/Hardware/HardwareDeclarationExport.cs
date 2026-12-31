@@ -65,8 +65,21 @@ internal sealed class HardwareDeclarationExport
                 return CommandResult.CreateFailure("Export blocked because device proxies can terminate TIA Portal V21.1.",
                     new { projectPath, deviceProxies = proxies });
             var inventory = devices.Select(d => d.Name).ToArray();
-            var drives = devices.Where(d => HasDrive(d.DeviceItems, execution.CancellationToken))
-                .Select(d => d.Name).ToArray();
+            var drives = new List<string>();
+            var failsafe = new List<string>();
+            foreach (var device in devices)
+            {
+                bool hasDrive = false, hasFailsafe = false;
+                foreach (var item in Tree(device.DeviceItems))
+                {
+                    execution.CancellationToken.ThrowIfCancellationRequested();
+                    hasDrive = hasDrive || IsDriveItem(item);
+                    hasFailsafe = hasFailsafe || HardwareDeclarationSafety.IsKnownType(item.TypeIdentifier);
+                    if (hasDrive && hasFailsafe) break;
+                }
+                if (hasDrive) drives.Add(device.Name);
+                if (hasFailsafe) failsafe.Add(device.Name);
+            }
             var provider = project.GetService<HwdProvider>() ??
                 throw new InvalidOperationException("Hardware declaration export is unavailable for this project.");
             execution.CancellationToken.ThrowIfCancellationRequested();
@@ -82,7 +95,7 @@ internal sealed class HardwareDeclarationExport
                 var result = provider.ExportAsDocuments(stage, BaseName);
                 return Publish(stage, destination, projectPath, inventory, result.State.ToString(),
                     () => result.Messages.Select(m => m.Message).ToArray(),
-                    args.RequireResolvedFileAccess, execution.CancellationToken, drives);
+                    args.RequireResolvedFileAccess, execution.CancellationToken, drives.ToArray(), failsafe.ToArray());
             }
             finally { TextExchangeFiles.Cleanup(stage); }
         }
@@ -95,15 +108,8 @@ internal sealed class HardwareDeclarationExport
 
     internal static bool IsDriveItem(DeviceItem item) => item.GetService<DriveObjectContainer>() != null;
 
-    private static bool HasDrive(IEnumerable<DeviceItem> items, CancellationToken token)
-    {
-        foreach (var item in items)
-        {
-            token.ThrowIfCancellationRequested();
-            if (IsDriveItem(item) || HasDrive(item.DeviceItems, token)) return true;
-        }
-        return false;
-    }
+    internal static IEnumerable<DeviceItem> Tree(IEnumerable<DeviceItem> items) =>
+        items.SelectMany(item => new[] { item }.Concat(Tree(item.DeviceItems)));
 #endif
 
     internal static Device[] AllDevices(Project project) =>
@@ -125,10 +131,10 @@ internal sealed class HardwareDeclarationExport
 
     internal static CommandResult Publish(DirectoryInfo stage, DirectoryInfo destination, string projectPath,
         string[] inventory, string nativeState, Func<string[]> messages, Action<string, bool>? check, CancellationToken token,
-        string[]? startdriveDevices = null)
+        string[]? startdriveDevices = null, string[]? knownFailsafeDevices = null)
     {
         CommandResult Reject(string reason) => CommandResult.CreateFailure(reason,
-            new { projectPath, nativeState, messages = messages(), startdriveDevices });
+            new { projectPath, nativeState, messages = messages(), startdriveDevices, knownFailsafeDevices });
 
         if (nativeState is not ("Success" or "PartialSuccess"))
             return Reject("Siemens hardware declaration export failed.");
@@ -147,17 +153,20 @@ internal sealed class HardwareDeclarationExport
             return Reject($"Hardware declaration package validation failed. {ex.Message}");
         }
 
+        document.Safety.HasKnownDevices = knownFailsafeDevices?.Length > 0;
         bool complete = skipped.Length == 0 && nativeState == "Success";
         var data = CommandArtifactSupport.SerializeJson(new
         {
             projectPath,
             nativeState,
             deviceCoverage = complete ? "complete" : "partial",
+            safety = document.Safety.Report(),
             deviceCount = inventory.Length,
             exportedDeviceCount = exported.Length,
             exportedDevices = exported,
             skippedDevices = skipped,
             startdriveDevices,
+            knownFailsafeDevices,
             outputPath = destination.FullName,
             yamlPath = Path.Combine(destination.FullName, Yaml),
             lockPath = Path.Combine(destination.FullName, Lock),
@@ -166,7 +175,7 @@ internal sealed class HardwareDeclarationExport
         });
         token.ThrowIfCancellationRequested();
         TextExchangeFiles.NewDirectory(destination.FullName, check);
-        WriteManifest(stage, nativeState, inventory, document, startdriveDevices);
+        WriteManifest(stage, nativeState, inventory, document, startdriveDevices, knownFailsafeDevices);
         token.ThrowIfCancellationRequested();
         Directory.Move(stage.FullName, destination.FullName);
         return CommandResult.CreateSuccess(data, (complete ? "Exported" : "Partial hardware declaration export for") +

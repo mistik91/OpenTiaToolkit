@@ -24,6 +24,26 @@ By default the inspector reads only the selected declaration and its optional sa
 - `provenance.status=matched` means the export manifest matches the YAML and lock hashes and inventory. This detects drift but does not authenticate the author. Check `provenance.deviceCoverage` and `skippedDevices`. With a missing or stale manifest, coverage is unknown. A matching lock alone cannot establish completeness.
 - `nativeValidationPerformed=false` always applies. Catalog support, license checks, actual IO assignment and compilation require separate verification. The handwritten example demonstrates structure only. Native testing found missing controller credential settings during compilation.
 
+### Failsafe declarations and protected configurations
+
+Check `data.safety` on export and inspection, or `data.source.safety` on import preview. When `blocksImport=true`, keep the package for inspection. No apply hash is issued. A false result means this screen found no blocker. Catalog support, project eligibility, native import, compilation and functional safety still require separate checks.
+
+| Field | How to interpret it |
+| --- | --- |
+| `failsafeParameterCount` | Counts detected safety keys, including disabled settings. The screen recognizes common failsafe, PROFIsafe and F-address spellings. |
+| `knownFailsafeModuleCount` | Counts recognized F-hardware order numbers in the YAML, even without safety parameters. |
+| `defaultProtectionCount` | Counts recognized protection fields with the qualified values and locations. An access protection mapping counts once. |
+| `unsupportedProtectionCount` | Counts flagged protection settings outside those defaults, including credential or certificate fields. |
+| `findings`, `findingsTruncated` | First 32 blocking findings by category and one-based YAML line. Values are omitted. Counts cover the full document. |
+
+The initial article list covers seven catalog variants of the CPU 1511F-1 PN and the ET 200SP F-DI and F-DQ articles `6ES7 136-6BA01-0CA0` and `6ES7 136-6DC00-0CA0`. It is incomplete. Check `knownFailsafeDevices` on export and `provenance.knownFailsafeDevices` on inspection. A matching manifest can identify a skipped F-device even when both YAML counts are zero. Older manifests can lack this list.
+
+On V21.1 Hotfix 1 Siemens reported success but skipped `6ES7 511-1FK01-0AB0/V2.9`. The F-CPU alone yielded no usable package. With a standard PLC the export contained only the standard PLC. Inventory coverage and the original project archive matter even when the YAML looks ordinary.
+
+The ordinary PLC control retained all six ET 200MP assignments, its device tree, network bindings and identical YAML, lock and manifest files when reopened in a fresh session. The hardware compiler still reported missing controller credentials and a dependent certificate error.
+
+The qualified PLC export has module-level `AccessProtection` containing only `AccessLevel: NoAccess`. Module parameters include `MasterSecretConfiguration: WithoutPassword`, `ProtectionLevel: 4` and three security event summary defaults. Display protection and display write access defaults occur under submodule parameters. The toolkit checks the location and value of each supplied field and checks the verification export before commit. These observations describe a test fixture. Never change protection settings, remove safety parameters or discard a manifest to make an import eligible. Keep source files and logs private.
+
 ### Compare GSDML slots offline
 
 When a declaration contains GSDML devices, supply one local vendor XML file per run. Use the actual declaration and matching profile in place of these example paths.
