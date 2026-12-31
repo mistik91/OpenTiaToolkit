@@ -163,6 +163,14 @@ $env:OPEN_TIA_SAFETY_DECLARATION_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V2
 dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~SafetyDeclarationAcceptanceTests"
 ```
 
+## Additive declaration acceptance test
+
+Set `OPEN_TIA_ADDITIVE_DECLARATION_WORKER_EXE` to an authorized native V21.1 worker and run the test below with STEP 7 and the [independent addition](HARDWARE_AUTOMATION.md#independent-additions) catalog entries installed. It creates a disposable project under `%TEMP%\add-*`, saves one standard PLC and checks default rejection, dirty state, conflicts, failed reconstruction rollback and a verified addition in memory.
+
+```powershell
+dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~AdditiveDeclarationAcceptanceTests"
+```
+
 ## Startdrive declaration acceptance tests
 
 Use an authorized native V21.1 worker with Startdrive, a STEP 7 license and the two [tested drive catalog entries](HARDWARE_AUTOMATION.md#startdrive-and-sinamics-coverage). These opt-in tests create disposable source and target projects under `%TEMP%\sd-*`. They check the main telegram, rejection of empty drive-only exports and omission of the drive from mixed PLC exports. On the empty target, the mixed package must fail preview. Handwritten YAML for the same drive must remain inspection-only. Neither case may issue a preview hash or change the device or network inventory. Revisit the expected omissions if Siemens adds declaration support.

@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using YamlDotNet.RepresentationModel;
 using static OpenTiaToolkit.Core.Services.HardwareDeclarationDocument;
@@ -17,8 +18,31 @@ namespace OpenTiaToolkit.Core.Services;
 
 internal sealed partial class HardwareDeclarationImport
 {
+    private static HardwareDeclarationDocument CaptureBaseline(HwdProvider provider, CancellationToken token)
+    {
+        var stage = TextExchangeFiles.CreateStage();
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var export = provider.ExportAsDocuments(stage, BaseName);
+            if (export.State != HwdDocumentResultState.Success)
+                throw new InvalidDataException("Existing hardware requires a complete declaration export.");
+            var doc = ReadExport(stage, token);
+            var diagnostics = new List<string>();
+            CheckLog(stage, Log, diagnostics, token);
+            if (diagnostics.Count != 0)
+                throw new InvalidDataException("Existing hardware export contains warnings.");
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(Path.Combine(stage.FullName, Yaml), null).Data!;
+            if (reader.Input.Check(data).Length != 0)
+                throw new InvalidDataException("Existing hardware declaration is inspection-only.");
+            return doc;
+        }
+        finally { TextExchangeFiles.Cleanup(stage); }
+    }
+
     private CommandResult Apply(Project project, ExclusiveAccess access, HwdProvider provider,
-        HardwareDeclarationInput input, string hash, CommandExecutionContext execution)
+        HardwareDeclarationInput input, string hash, CommandExecutionContext execution, HardwareDeclarationDocument? baseline)
     {
         var token = execution.CancellationToken;
         void Checkpoint(string stageName)
@@ -33,14 +57,16 @@ internal sealed partial class HardwareDeclarationImport
         var messages = new List<string>();
         var diagnostics = new List<string>();
         bool invoked = false;
+        object? rollbackChecks = null;
         int? observedDevices = null;
         object[]? verifiedIo = null;
         object Report(bool verified) => CommandArtifactSupport.SerializeJson(new
         {
-            dryRun = false, previewHash = hash, projectPath, nativeImportPerformed = invoked,
+            additive = baseline != null, dryRun = false, previewHash = hash, projectPath, nativeImportPerformed = invoked && baseline == null,
+            hardwareApiInvoked = invoked && baseline != null,
             transactionStatus = status, nativeState, messages, diagnostics, observedDevices,
             applied = status == "unknown" ? (bool?)null : status == "committed",
-            verified, verifiedIo, rollbackVerified = status == "rolledBack",
+            verified, verifiedIo, rollbackChecks, rollbackVerified = status == "rolledBack",
             recoveryRequired = status == "unknown" || (status == "committed" && !verified),
             saved = false, compilePerformed = false
         });
@@ -48,34 +74,44 @@ internal sealed partial class HardwareDeclarationImport
         try
         {
             var directory = stage.CreateSubdirectory("input");
-            input.Stage(directory);
+            if (baseline == null) input.Stage(directory);
             Checkpoint("Before hardware import");
             using (var transaction = access.Transaction(project, "Import and verify hardware declaration"))
             {
                 status = "pending";
                 token.ThrowIfCancellationRequested();
                 invoked = true;
-                var imported = provider.ImportFromDocuments(directory, BaseName, HwdImportDocumentOptions.None);
-                nativeState = imported.State.ToString();
-                messages.AddRange(imported.Messages.Select(m => m.Message));
-                observedDevices = HardwareDeclarationExport.AllDevices(project).Length;
-                CheckLog(directory, "log_import_Hardware.hwd.log", diagnostics, token);
-                if (imported.State != HwdDocumentResultState.Success)
-                    throw new InvalidDataException("Siemens did not report complete import success.");
+                if (baseline == null)
+                {
+                    var imported = provider.ImportFromDocuments(directory, BaseName, HwdImportDocumentOptions.None);
+                    nativeState = imported.State.ToString();
+                    messages.AddRange(imported.Messages.Select(m => m.Message));
+                    observedDevices = HardwareDeclarationExport.AllDevices(project).Length;
+                    CheckLog(directory, "log_import_Hardware.hwd.log", diagnostics, token);
+                    if (imported.State != HwdDocumentResultState.Success)
+                        throw new InvalidDataException("Siemens did not report complete import success.");
+                }
+                else
+                {
+                    AddHardware(project, input.Document, token);
+                    observedDevices = HardwareDeclarationExport.AllDevices(project).Length;
+                }
                 Checkpoint("Before hardware verification");
-                VerifyHardware(project, input, token);
+                VerifyHardware(project, input, baseline, token);
                 var output = stage.CreateSubdirectory("verify");
                 var exported = provider.ExportAsDocuments(output, BaseName);
                 if (exported.State != HwdDocumentResultState.Success)
                     throw new InvalidDataException("Native verification export failed.");
                 var actual = ReadExport(output, token);
                 CheckLog(output, Log, diagnostics, token);
-                input.Compare(actual);
+                if (baseline != null && diagnostics.Count != 0)
+                    throw new InvalidDataException("Additive verification export contains warnings.");
+                input.Compare(actual, baseline);
                 Checkpoint("Before hardware commit");
                 transaction.CommitOnDispose();
             }
             status = "committed";
-            verifiedIo = VerifyHardware(project, input);
+            verifiedIo = VerifyHardware(project, input, baseline);
             return CommandResult.CreateSuccess(Report(true),
                 "Imported and verified hardware in memory. Review diagnostics and compile separately before saving.");
         }
@@ -87,9 +123,26 @@ internal sealed partial class HardwareDeclarationImport
                 status = "unknown";
                 try
                 {
-                    if (project.Path.FullName == projectPath && HardwareDeclarationExport.AllDevices(project).Length == 0 &&
-                        !project.Subnets.Any() && !project.IsModified)
-                        status = "rolledBack";
+                    if (project.Path.FullName == projectPath)
+                    {
+                        var devices = HardwareDeclarationExport.AllDevices(project);
+                        if (baseline == null)
+                        {
+                            if (devices.Length == 0 && !project.Subnets.Any() && !project.IsModified) status = "rolledBack";
+                        }
+                        else
+                        {
+                            rollbackChecks = new { modified = project.IsModified, exportVerified = false };
+                            var restored = CaptureBaseline(provider, CancellationToken.None);
+                            var modified = project.IsModified;
+                            var yamlMatches = baseline.YamlHash == restored.YamlHash;
+                            var lockMatches = baseline.LockHash == restored.LockHash;
+                            var inventoryMatches = HardwareDeclarationAddition.Covers(restored,
+                                devices.Select(d => d.Name), project.Subnets.Select(s => s.Name));
+                            rollbackChecks = new { modified, exportVerified = true, yamlMatches, lockMatches, inventoryMatches };
+                            if (!modified && yamlMatches && lockMatches && inventoryMatches) status = "rolledBack";
+                        }
+                    }
                 }
                 catch (Exception readError) { _session.RecordReadFailure(readError); }
             }
@@ -115,14 +168,15 @@ internal sealed partial class HardwareDeclarationImport
         if (failed) throw new InvalidDataException("The native hardware log contains errors.");
     }
 
-    private static object[] VerifyHardware(Project project, HardwareDeclarationInput input, CancellationToken token = default)
+    private static object[] VerifyHardware(Project project, HardwareDeclarationInput input,
+        HardwareDeclarationDocument? baseline, CancellationToken token = default)
     {
         var doc = input.Document;
         var verified = new List<object>();
         var ranges = new List<HardwareIoRange>();
         string Name(string id) => input.ProjectName(id);
         var devices = HardwareDeclarationExport.AllDevices(project);
-        if (devices.Length != doc.DeviceIds.Length || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
+        if (devices.Length != doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
             throw new InvalidDataException("Unexpected device inventory or device proxy.");
         var networks = new Dictionary<string, NetworkInterface>(StringComparer.Ordinal);
         foreach (var station in Rows(doc.Root, "Devices"))
@@ -204,7 +258,8 @@ internal sealed partial class HardwareDeclarationImport
             }
         }
 
-        if (project.Subnets.Count != Rows(doc.Root, "SimaticSubnets").Count())
+        if (project.Subnets.Count != Rows(doc.Root, "SimaticSubnets").Count() +
+            (baseline == null ? 0 : Rows(baseline.Root, "SimaticSubnets").Count()))
             throw new InvalidDataException("Subnet inventory differs.");
         foreach (var subnet in Rows(doc.Root, "SimaticSubnets"))
         {

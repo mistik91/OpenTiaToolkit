@@ -852,6 +852,62 @@ public sealed class HardwareDeclarationTests
         Assert.IsFalse(HardwareReview.Matches(review.Take(), "review", "review"));
     }
 
+    [TestMethod]
+    public void AdditivePreviewRequiresCompleteCleanDisjointBaselineAndBindsItsContents()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Et200MpAddition.yml"), path, true);
+            var reader = new HardwareDeclarationInspection();
+            var data = (JsonElement)reader.Inspect(path, null).Data!;
+            var existing = SimpleStation.Replace("PLC", "Existing");
+            JsonElement Preview(string yaml, bool modified = false, string device = "Existing", bool additive = true)
+            {
+                var baseline = new HardwareDeclarationDocument(System.Text.Encoding.UTF8.GetBytes(yaml), null);
+                return (JsonElement)HardwareDeclarationImport.Preview(data, "target", "session", modified,
+                    [device], [], [], reader.Input, additive, additive ? baseline : null).Data!;
+            }
+            var hash = Preview(existing).GetProperty("previewHash").GetString();
+            Assert.AreNotEqual(hash, Preview(existing.Replace("Slot: 1", "Slot: 2")).GetProperty("previewHash").GetString());
+            foreach (var blocked in new[] { Preview(existing, modified: true), Preview(existing, additive: false),
+                Preview(existing, device: "Missing"), Preview(SimpleStation.Replace("PLC", "mainplc"), device: "mainplc"),
+                Preview(existing.Replace("Slot: 1", "Slot: 1, SafetyMode: True")) })
+                Assert.IsFalse(blocked.TryGetProperty("previewHash", out _));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("PROFINETinterface_1_1", "CPU", "identifiers")]
+    [DataRow("192.168.10.2/24", "192.168.10.1/24", "duplicate IP")]
+    [DataRow("192.168.10.2/24", "192.168.10.2/16", "layout")]
+    [DataRow("6ES7 155-5AA01-0AB0", "Other", "layout")]
+    [DataRow("Name: SeedPN", "Name: SeedPN\n  S7SubnetId: 123-1", "layout")]
+    public void AdditivePreviewBlocksConflictsAndUnqualifiedLayouts(string original, string replacement, string reason)
+    {
+        HardwareDeclarationDocument Parse(string text) => new(System.Text.Encoding.UTF8.GetBytes(text), null);
+        var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200MpAddition.yml"));
+        var baseline = Parse(SimpleStation);
+        var issues = HardwareDeclarationAddition.Check(baseline, ["PLC"], [], Parse(yaml.Replace(original, replacement)));
+        StringAssert.Contains(string.Join(" ", issues), reason);
+    }
+
+    [TestMethod]
+    public void AdditiveVerificationRejectsDriftAndRemovalOfExistingHardware()
+    {
+        HardwareDeclarationDocument Parse(string text) => new(System.Text.Encoding.UTF8.GetBytes(text), null);
+        var existing = SimpleStation.Replace("PLC", "Existing");
+        var combined = existing.Substring(0, existing.Length - 1) + ", " + SimpleStation.Substring("Devices: [".Length);
+        var baseline = Parse(existing);
+        var input = new HardwareDeclarationInput("test", [], null, Parse(SimpleStation),
+            new System.Collections.Generic.Dictionary<string, string>());
+        input.Compare(Parse(combined), baseline);
+        foreach (var changed in new[] { SimpleStation, combined.Replace("Existing", "Changed"),
+            combined.Replace("Existing,", "Existing, Extra: true,"), combined.Replace("Slot: 1", "Slot: 2") })
+            Assert.ThrowsException<InvalidDataException>(() => input.Compare(Parse(changed), baseline));
+    }
+
     private const string SimpleStation = "Devices: [{Name: PLC, Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: CPU, Version: V1.0}}]}]";
 
     [TestMethod]

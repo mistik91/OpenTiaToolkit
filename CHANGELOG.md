@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- [Independent hardware additions](docs/HARDWARE_AUTOMATION.md#independent-additions) on saved, populated V21.1 projects with explicit opt-in, baseline checks and transactional readback.
 - [Failsafe and protection checks](docs/HARDWARE_AUTOMATION.md#failsafe-declarations-and-protected-configurations) for hardware declarations, including known F-devices omitted by Siemens, redacted finding locations and pre-commit verification.
 - [Startdrive coverage](docs/HARDWARE_AUTOMATION.md#startdrive-and-sinamics-coverage) in hardware declaration exports and inspection. Import blocks detected drives and keeps potential `6SL` components inspection-only.
 - Hardware declaration imports now report the observed module `typeIdentifier` in `verifiedIo`. Added a [mixed ET 200MP example](examples/hardware-declaration/Et200Mp.yml) and licensed tests for two MP heads, combined DI/DQ and 8-bit ET 200SP modules.

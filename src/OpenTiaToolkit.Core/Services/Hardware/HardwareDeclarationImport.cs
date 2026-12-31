@@ -72,8 +72,17 @@ internal sealed partial class HardwareDeclarationImport
                 return Blocked("The hardware declaration provider is unavailable.", projectPath: path);
             execution.CancellationToken.ThrowIfCancellationRequested();
             var input = reader.Input;
+            bool additive = args.GetBool("additive", false);
+            HardwareDeclarationDocument? baseline = null;
+            if (additive && devices.Length != 0 && proxies.Length == 0 && !project.IsModified)
+            {
+                if (HardwareDeclarationExport.Tree(devices.SelectMany(d => d.DeviceItems)).Any(item =>
+                    HardwareDeclarationSafety.IsKnownType(item.TypeIdentifier) || HardwareDeclarationExport.IsDriveItem(item)))
+                    return Blocked("Additive import cannot verify existing failsafe or Startdrive hardware.", projectPath: path);
+                baseline = CaptureBaseline(provider, execution.CancellationToken);
+            }
             var preview = Preview(source, path, review.Session, project.IsModified,
-                devices.Select(d => d.Name).ToArray(), proxies, subnets, input);
+                devices.Select(d => d.Name).ToArray(), proxies, subnets, input, additive, baseline);
             if (!preview.Success) return preview;
             var data = (JsonElement)preview.Data!;
             if (!data.GetProperty("applyAvailable").GetBoolean())
@@ -88,7 +97,7 @@ internal sealed partial class HardwareDeclarationImport
             if (!HardwareReview.Matches(previous, hash, args.GetString("preview-sha256")))
                 return Blocked("Missing, consumed or stale preview. Review a new dry run.");
             review.Rotate();
-            return Apply(project, access, provider, input, hash, execution);
+            return Apply(project, access, provider, input, hash, execution, baseline);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -100,6 +109,8 @@ internal sealed partial class HardwareDeclarationImport
 
     internal static string? ValidateRequest(CommandArgs args)
     {
+        if (args.Has("additive") && !bool.TryParse(args.GetString("additive"), out _))
+            return "Specify a boolean additive.";
         if (args.Has("dry-run") && !bool.TryParse(args.GetString("dry-run"), out _))
             return "Specify a boolean dry-run.";
         if (!args.GetBool("dry-run", true) && (!args.GetBool("confirm") ||
@@ -132,12 +143,31 @@ internal sealed partial class HardwareDeclarationImport
         IsAbsolutePath(expected) && string.Equals(Path.GetFullPath(expected), actual, StringComparison.OrdinalIgnoreCase);
 
     internal static CommandResult Preview(JsonElement source, string projectPath, string session, bool modified,
-        string[] devices, string[] deviceProxies, string[] subnets, HardwareDeclarationInput input)
+        string[] devices, string[] deviceProxies, string[] subnets, HardwareDeclarationInput input,
+        bool additive = false, HardwareDeclarationDocument? baseline = null)
     {
-        var target = new { projectPath, modified, devices, deviceProxies, subnets };
+        var target = new
+        {
+            projectPath,
+            modified,
+            devices,
+            deviceProxies,
+            subnets,
+            additive,
+            method = additive ? "hardwareApi" : "nativeDeclaration",
+            baselineSha256 = baseline?.YamlHash,
+            baselineLockSha256 = baseline?.LockHash
+        };
         var provenance = source.GetProperty("provenance");
         var blockers = new List<string>();
-        if (devices.Length != 0 || deviceProxies.Length != 0 || subnets.Length != 0)
+        if (additive)
+        {
+            if (baseline == null || devices.Length == 0 || deviceProxies.Length != 0)
+                blockers.Add("Additive import requires a saved, populated target without device proxies.");
+            else
+                blockers.AddRange(HardwareDeclarationAddition.Check(baseline, devices, subnets, input.Document));
+        }
+        else if (devices.Length != 0 || deviceProxies.Length != 0 || subnets.Length != 0)
             blockers.Add("The target must have no devices, device proxies or subnets.");
         if (modified) blockers.Add("The target has unsaved changes. Use a clean disposable project.");
         if (provenance.GetProperty("status").GetString() == "stale")

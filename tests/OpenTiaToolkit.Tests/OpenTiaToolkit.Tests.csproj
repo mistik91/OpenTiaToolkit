@@ -2,6 +2,7 @@
   <ItemGroup>
     <Reference Include="System.IO.Compression" />
     <None Include="..\..\examples\hardware-declaration\Et200Mp.yml" Link="Et200Mp.yml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\hardware-declaration\Et200MpAddition.yml" Link="Et200MpAddition.yml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\hardware-declaration\DualProfinet.yml" Link="DualProfinet.yml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\examples\hardware-declaration\Et200Sp.yml" Link="Et200Sp.yml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

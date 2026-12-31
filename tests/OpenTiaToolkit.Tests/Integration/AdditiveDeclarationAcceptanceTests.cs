@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
+using static OpenTiaToolkit.Tests.Integration.HardwareDeclarationAcceptanceTests;
+
+namespace OpenTiaToolkit.Tests.Integration;
+
+[TestClass]
+[TestCategory("Integration")]
+[DoNotParallelize]
+public sealed class AdditiveDeclarationAcceptanceTests
+{
+    [TestMethod]
+    public async Task NativeAdditionPreservesSavedControllerAcrossFailureAndCommit()
+    {
+        var worker = Environment.GetEnvironmentVariable("OPEN_TIA_ADDITIVE_DECLARATION_WORKER_EXE");
+        if (string.IsNullOrWhiteSpace(worker))
+            Assert.Inconclusive("Set OPEN_TIA_ADDITIVE_DECLARATION_WORKER_EXE to an authorized native V21.1 worker.");
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "add-" + Guid.NewGuid().ToString("N").Substring(0, 10)));
+        using var session = await StartNativeSession(worker!, Path.Combine(root.FullName, "audit.jsonl"));
+        Task<JsonElement> Call(string name, Dictionary<string, object>? args = null, bool success = true) =>
+            Execute(session, name, args, success);
+
+        async Task<string> CreateEmpty(string name)
+        {
+            await Call("create-project", new() { ["project-path"] = Path.Combine(root.FullName, name), ["confirm"] = true });
+            var info = await Call("get-project-info");
+            var target = info.GetProperty("Path").GetString()!;
+            Assert.IsTrue(info.GetProperty("IsToolkitOwned").GetBoolean());
+            Assert.IsTrue(target.StartsWith(root.FullName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+            return target;
+        }
+
+        await Call("open-tia-portal", new() { ["with-ui"] = false, ["portal-version"] = "V21.1" });
+        try
+        {
+            var project = await CreateEmpty("Target");
+            await Call("add-device", new() { ["order-number"] = "OrderNumber:6ES7 511-1AK02-0AB0/V2.9", ["name"] = "Existing", ["confirm"] = true });
+            const string command = "import-hardware-declaration";
+            var path = Path.Combine(root.FullName, "Station.yml");
+            var yaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200MpAddition.yml"));
+            File.WriteAllText(path, yaml);
+            var args = new Dictionary<string, object> { ["expected-project-path"] = project, ["source-path"] = path, ["additive"] = true };
+            Assert.IsFalse((await Call(command, args, false)).GetProperty("nativeImportPerformed").GetBoolean());
+            await Call("save-project", new() { ["confirm"] = true });
+            var original = (await Call("get-hardware-tree")).GetRawText();
+            args["additive"] = false;
+            await Call(command, args, false);
+            args["additive"] = true;
+            foreach (var conflict in new[] { yaml.Replace("MainPLC", "Existing"), yaml.Replace("192.168.10.1/", "192.168.0.1/") })
+            {
+                File.WriteAllText(path, conflict);
+                var blocked = await Call(command, args, false);
+                Assert.IsFalse(blocked.TryGetProperty("previewHash", out _));
+                Assert.IsFalse(blocked.GetProperty("nativeImportPerformed").GetBoolean());
+            }
+
+            async Task<JsonElement> Apply(string text, bool success)
+            {
+                File.WriteAllText(path, text);
+                var preview = await Call(command, args);
+                Assert.IsTrue(preview.GetProperty("target").GetProperty("additive").GetBoolean());
+                return await Call(command, new(args)
+                {
+                    ["preview-sha256"] = preview.GetProperty("previewHash").GetString()!,
+                    ["confirm"] = true,
+                    ["dry-run"] = false
+                }, success);
+            }
+
+            var wrongSlot = yaml.Replace("\r\n", "\n").Replace("Remote1Head\n    Slot: 1", "Remote1Head\n    Slot: 0");
+            var bad = await Apply(wrongSlot, false);
+            Assert.IsTrue(bad.GetProperty("hardwareApiInvoked").GetBoolean());
+            var checks = bad.GetProperty("rollbackChecks");
+            foreach (var key in new[] { "exportVerified", "yamlMatches", "lockMatches", "inventoryMatches" })
+                Assert.IsTrue(checks.GetProperty(key).GetBoolean(), checks.GetRawText());
+            // HF1 can keep a just-created project dirty despite identical hardware readback.
+            var dirty = checks.GetProperty("modified").GetBoolean();
+            Assert.AreEqual(dirty, bad.GetProperty("recoveryRequired").GetBoolean());
+            Assert.AreEqual(!dirty, bad.GetProperty("rollbackVerified").GetBoolean());
+            Assert.AreEqual(original, (await Call("get-hardware-tree")).GetRawText());
+
+            await Call("close-project", new() { ["confirm"] = true });
+            await Call("open-project", new() { ["project-path"] = project });
+            Assert.AreEqual(project, (await Call("get-project-info")).GetProperty("Path").GetString());
+            Assert.AreEqual(original, (await Call("get-hardware-tree")).GetRawText());
+            bad = await Apply(wrongSlot, false);
+            Assert.IsTrue(bad.GetProperty("rollbackVerified").GetBoolean(), bad.GetProperty("rollbackChecks").GetRawText());
+            Assert.AreEqual(original, (await Call("get-hardware-tree")).GetRawText());
+            var result = await Apply(yaml, true);
+            Assert.IsTrue(result.GetProperty("verified").GetBoolean());
+            Assert.IsFalse(result.GetProperty("saved").GetBoolean());
+            Assert.AreEqual(6, result.GetProperty("verifiedIo").GetArrayLength());
+            Assert.AreEqual(3, (await Call("list-devices")).GetArrayLength());
+        }
+        finally { await Call("close-tia-portal", new() { ["confirm"] = true }); }
+    }
+}

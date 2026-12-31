@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using YamlDotNet.RepresentationModel;
+using static OpenTiaToolkit.Core.Services.HardwareDeclarationDocument;
+
+namespace OpenTiaToolkit.Core.Services;
+
+internal static class HardwareDeclarationAddition
+{
+    private static readonly string[] Sections = { "Devices", "SimaticSubnets", "IoSystems" };
+
+    private static IEnumerable<string> Names(HardwareDeclarationDocument doc, string section) =>
+        Rows(doc.Root, section).Select(row => Required(row, "Name"));
+
+    internal static bool Covers(HardwareDeclarationDocument doc, IEnumerable<string> devices, IEnumerable<string> subnets)
+    {
+        bool Same(IEnumerable<string> a, IEnumerable<string> b) =>
+            a.OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(b.OrderBy(n => n, StringComparer.Ordinal));
+        return Same(doc.DeviceNames, devices) && Same(Names(doc, "SimaticSubnets").Select(id =>
+            doc.Names.TryGetValue(id, out var name) ? name : id), subnets);
+    }
+
+    internal static string Type(YamlMappingNode module)
+    {
+        var type = (YamlMappingNode)module.Children["TypeIdentifier"];
+        return "OrderNumber:" + Field(type, "OrderNumber") + "/" + Field(type, "Version");
+    }
+
+    private static bool Supported(HardwareDeclarationDocument source)
+    {
+        var subnets = Rows(source.Root, "SimaticSubnets").ToArray();
+        var systems = Rows(source.Root, "IoSystems").ToArray();
+        if (source.Names.Count != 0 || subnets.Length != 1 || systems.Length != 1 ||
+            subnets[0].Children.ContainsKey("S7SubnetId") || Field(subnets[0], "Type") != "Ethernet" ||
+            Field(systems[0], "Type") != "Ethernet") return false;
+        var controllers = new HashSet<string>();
+        var members = new HashSet<string>();
+        foreach (var station in Rows(source.Root, "Devices"))
+        {
+            var modules = Rows(station, "Modules").ToArray();
+            var head = modules[0];
+            if (Type(head) is not ("OrderNumber:6ES7 511-1AK02-0AB0/V2.9" or "OrderNumber:6ES7 155-5AA01-0AB0/V4.1"))
+                return false;
+            if (modules.Length > 1 && Type(head) != "OrderNumber:6ES7 155-5AA01-0AB0/V4.1") return false;
+            if (modules.Skip(1).Any(m => Type(m) is not ("OrderNumber:6ES7 521-1BL00-0AB0/V1.0" or
+                "OrderNumber:6ES7 522-1BL00-0AB0/V1.0" or "OrderNumber:6ES7 531-7KF00-0AB0/V1.0" or
+                "OrderNumber:6ES7 532-5HD00-0AB0/V1.0" or "OrderNumber:6ES7 523-1BL00-0AA0/V1.0"))) return false;
+            var ports = Rows(head, "Interfaces").ToArray();
+            if (ports.Length != 1 || modules.Skip(1).Any(m => Rows(m, "Interfaces").Any())) return false;
+            foreach (var port in ports)
+            {
+                var reference = Required(station, "Name") + "/" + Required(head, "Name") + "/" + Required(port, "Name");
+                if (Type(head) == "OrderNumber:6ES7 511-1AK02-0AB0/V2.9") controllers.Add(reference);
+                else members.Add(reference);
+                var addresses = Rows(port, "Addresses").ToArray();
+                if (Field(port, "Label") != "X1" || addresses.Length != 1 ||
+                    !Required(addresses[0], "Address").EndsWith("/24", StringComparison.Ordinal)) return false;
+            }
+        }
+        IEnumerable<string> Links(YamlMappingNode row, string key) => Rows(row, key).Select(link => Required(link, "Ref"));
+        return controllers.Count == 1 && members.Count > 0 &&
+            controllers.SetEquals(Links(systems[0], "ControllerInterfaces")) &&
+            members.SetEquals(Links(systems[0], "DeviceInterfaces")) &&
+            controllers.Union(members).OrderBy(s => s, StringComparer.Ordinal)
+                .SequenceEqual(Links(subnets[0], "Interfaces").OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    internal static IEnumerable<string> Check(HardwareDeclarationDocument baseline, string[] devices, string[] subnets,
+        HardwareDeclarationDocument source)
+    {
+        if (!Supported(source))
+            yield return "Use the independent CPU 1511-1 PN and ET 200MP layout with one Ethernet subnet, X1 /24 addresses, no fixed S7SubnetId and no lock mappings.";
+        if (baseline.Safety.BlocksImport || !Covers(baseline, devices, subnets))
+            yield return "The current declaration cannot verify the entire existing hardware inventory.";
+        IEnumerable<string> Identities(HardwareDeclarationDocument doc) =>
+            Sections.SelectMany(section => Names(doc, section)).SelectMany(id =>
+                doc.Names.TryGetValue(id, out var name) ? new[] { id, name } : new[] { id });
+        if (Identities(baseline).Intersect(Identities(source), StringComparer.OrdinalIgnoreCase).Any())
+            yield return "Existing device, subnet or IO system name conflicts with the addition.";
+        var ids = source.Objects.Keys.Select(key => key.Split('/').Last()).ToArray();
+        if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length ||
+            ids.Intersect(baseline.Objects.Keys.Select(key => key.Split('/').Last()), StringComparer.OrdinalIgnoreCase).Any())
+            yield return "Declaration identifiers must be unique across the existing and new hardware.";
+        IEnumerable<string> Addresses(HardwareDeclarationDocument doc) =>
+            doc.Objects.Values.SelectMany(row => Rows(row, "Addresses")).Select(row => Required(row, "Address").Split('/')[0]);
+        var addresses = Addresses(source).ToArray();
+        if (addresses.Distinct().Count() != addresses.Length)
+            yield return "The addition contains duplicate IP addresses.";
+        if (Addresses(baseline).Intersect(addresses, StringComparer.OrdinalIgnoreCase).Any())
+            yield return "An IP address is already used by the target.";
+    }
+
+    // Partition a fresh native export by stable YAML identifiers. Existing rows must match exactly.
+    internal static YamlMappingNode Extract(HardwareDeclarationDocument baseline, HardwareDeclarationDocument actual)
+    {
+        if (actual.Root.Children.Keys.Any(key => !Sections.Contains(key.ToString())) ||
+            baseline.Names.Any(pair => !actual.Names.TryGetValue(pair.Key, out var name) || name != pair.Value))
+            throw new InvalidDataException("Existing name mappings or declaration sections changed.");
+        var added = new YamlMappingNode();
+        foreach (var section in Sections)
+        {
+            var remaining = Rows(baseline.Root, section).ToDictionary(row => Required(row, "Name"));
+            var rows = new YamlSequenceNode();
+            foreach (var row in Rows(actual.Root, section))
+            {
+                var id = Required(row, "Name");
+                if (!remaining.TryGetValue(id, out var before)) rows.Add(row);
+                else
+                {
+                    if (!before.Equals(row)) throw new InvalidDataException("Existing hardware changed during addition.");
+                    remaining.Remove(id);
+                }
+            }
+            if (remaining.Count != 0) throw new InvalidDataException("Existing hardware is missing after addition.");
+            if (rows.Children.Count > 0) added.Add(section, rows);
+        }
+        return added;
+    }
+}
