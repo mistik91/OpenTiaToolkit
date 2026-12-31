@@ -101,7 +101,7 @@ internal sealed class HardwareDeclarationDocument
             // Bound the path copied into every descendant of a named object.
             if (name.Length + path.Length > 1024) throw new InvalidDataException("Declaration identifier path too long.");
             path = path.Length == 0 ? name : path + "/" + name;
-            if (Objects.ContainsKey(path)) throw new InvalidDataException($"Duplicate identifier '{path}'.");
+            if (Objects.ContainsKey(path)) throw new InvalidDataException($"Duplicate identifier at line {map.Start.Line}.");
             Objects.Add(path, map);
         }
         foreach (var pair in map.Children)

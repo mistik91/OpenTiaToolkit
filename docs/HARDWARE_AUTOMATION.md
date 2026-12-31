@@ -30,13 +30,13 @@ Check `data.safety` on export and inspection, or `data.source.safety` on import 
 
 | Field | How to interpret it |
 | --- | --- |
-| `failsafeParameterCount` | Counts detected safety keys, including disabled settings. The screen recognizes common failsafe, PROFIsafe and F-address spellings. |
+| `failsafeParameterCount` | Counts detected safety keys, including disabled settings. The screen recognizes common failsafe and PROFIsafe keys, including compact spellings such as `FDestAdd` and `FWDTime`. |
 | `knownFailsafeModuleCount` | Counts recognized F-hardware order numbers in the YAML, even without safety parameters. |
 | `defaultProtectionCount` | Counts recognized protection fields with the qualified values and locations. An access protection mapping counts once. |
-| `unsupportedProtectionCount` | Counts flagged protection settings outside those defaults, including credential or certificate fields. |
+| `unsupportedProtectionCount` | Counts flagged protection settings outside those defaults, including access control, authentication, credential and certificate fields. |
 | `findings`, `findingsTruncated` | First 32 blocking findings by category and one-based YAML line. Values are omitted. Counts cover the full document. |
 
-The initial article list covers seven catalog variants of the CPU 1511F-1 PN and the ET 200SP F-DI and F-DQ articles `6ES7 136-6BA01-0CA0` and `6ES7 136-6DC00-0CA0`. It is incomplete. Check `knownFailsafeDevices` on export and `provenance.knownFailsafeDevices` on inspection. A matching manifest can identify a skipped F-device even when both YAML counts are zero. Older manifests can lack this list.
+The initial article list covers seven catalog variants of the CPU 1511F-1 PN and the ET 200SP F-DI and F-DQ articles `6ES7 136-6BA01-0CA0` and `6ES7 136-6DC00-0CA0`. It is incomplete. Check `knownFailsafeDevices` on export and `provenance.knownFailsafeDevices` on inspection. A matching manifest can identify a skipped F-device even when both YAML counts are zero. Older manifests can lack this list. If the inventory is present, its field name must match exactly. Duplicate declaration identifiers are reported by line so nested names stay out of the error.
 
 On V21.1 Hotfix 1 Siemens reported success but skipped `6ES7 511-1FK01-0AB0/V2.9`. The F-CPU alone yielded no usable package. With a standard PLC the export contained only the standard PLC. Inventory coverage and the original project archive matter even when the YAML looks ordinary.
 

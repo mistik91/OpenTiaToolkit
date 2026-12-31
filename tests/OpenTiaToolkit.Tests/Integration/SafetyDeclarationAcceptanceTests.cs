@@ -46,6 +46,7 @@ public sealed class SafetyDeclarationAcceptanceTests
                 ["expected-project-path"] = source,
                 ["output-path"] = only
             }, false);
+            Assert.AreEqual("Success", failure.GetProperty("nativeState").GetString());
             Assert.AreEqual("ControllerA", failure.GetProperty("knownFailsafeDevices").EnumerateArray().Single().GetString());
             StringAssert.Contains(failure.GetProperty("messages").GetRawText(), "511-1FK01-0AB0");
             Assert.IsFalse(Directory.Exists(only));
@@ -56,6 +57,7 @@ public sealed class SafetyDeclarationAcceptanceTests
                 ["expected-project-path"] = source,
                 ["output-path"] = Path.Combine(root.FullName, "mixed")
             });
+            Assert.AreEqual("Success", mixed.GetProperty("nativeState").GetString());
             Assert.AreEqual("partial", mixed.GetProperty("deviceCoverage").GetString());
             Assert.AreEqual("ControllerB", mixed.GetProperty("exportedDevices").EnumerateArray().Single().GetString());
             foreach (var key in new[] { "knownFailsafeDevices", "skippedDevices" })
@@ -70,13 +72,18 @@ public sealed class SafetyDeclarationAcceptanceTests
                 ["source-path"] = mixed.GetProperty("yamlPath").GetString()!
             }, false);
             Assert.IsFalse(preview.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.IsFalse(preview.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(preview.TryGetProperty("previewHash", out _));
+            Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());
+            Assert.AreEqual(0, (await Call("get-hardware-networks")).GetArrayLength());
             var inspected = preview.GetProperty("source");
+            Assert.AreEqual("matched", inspected.GetProperty("provenance").GetProperty("status").GetString());
             Assert.AreEqual("ControllerA", inspected.GetProperty("provenance").GetProperty("knownFailsafeDevices")[0].GetString());
             Assert.IsTrue(inspected.GetProperty("safety").GetProperty("blocksImport").GetBoolean());
 
             var path = Path.Combine(root.FullName, "Station.yml");
             var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200Mp.yml"));
-            foreach (var field in new[] { "F_Dest_Add", "MasterSecretConfiguration" })
+            foreach (var field in new[] { "F_Dest_Add", "FDestAdd", "Authentication", "MasterSecretConfiguration" })
             {
                 File.WriteAllText(path, text);
                 var args = new Dictionary<string, object> { ["expected-project-path"] = target, ["source-path"] = path };
@@ -89,6 +96,8 @@ public sealed class SafetyDeclarationAcceptanceTests
                 var rejected = await Call("import-hardware-declaration", args, false);
                 Assert.IsFalse(rejected.GetProperty("nativeImportPerformed").GetBoolean());
                 Assert.IsFalse(rejected.GetProperty("applyAvailable").GetBoolean());
+                Assert.IsFalse(rejected.TryGetProperty("previewHash", out _));
+                Assert.IsTrue(rejected.GetProperty("applyBlockers").GetArrayLength() > 0);
                 Assert.IsTrue(rejected.GetProperty("source").GetProperty("safety").GetProperty("blocksImport").GetBoolean());
                 Assert.IsFalse(rejected.GetRawText().Contains("privateValue"));
                 Assert.AreEqual(0, (await Call("list-devices")).GetArrayLength());

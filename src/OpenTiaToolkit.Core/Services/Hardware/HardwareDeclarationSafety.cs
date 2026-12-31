@@ -17,7 +17,8 @@ internal sealed class HardwareDeclarationSafety
 
     // Exact catalog entries for CPU 1511F-1 PN and the F-DI/F-DQ articles from the ET 200SP export.
     // Unknown articles cannot be classified as standard hardware by exclusion.
-    internal static bool IsKnownArticle(string? article) => article?.Replace(" ", "").ToUpperInvariant() is
+    internal static bool IsKnownArticle(string? article) => article != null &&
+        string.Concat(article.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant() is
         "6ES7136-6BA01-0CA0" or "6ES7136-6DC00-0CA0" or
         "6ES7511-1FK00-0AB0" or "6ES7511-1FK01-0AB0" or "6ES7511-1FK02-0AB0" or "6ES7511-1FL03-0AB0" or
         "6AG1511-1FK01-2AB0" or "6AG1511-1FK02-2AB0" or "6AG1511-1FL03-2AB0";
@@ -63,13 +64,18 @@ internal sealed class HardwareDeclarationSafety
             normalized.StartsWith("FDESTINATIONADDRESS", StringComparison.Ordinal) ||
             normalized.StartsWith("FSOURCEADDRESS", StringComparison.Ordinal) ||
             normalized.StartsWith("FMONITORINGTIME", StringComparison.Ordinal) ||
-            name.StartsWith("F_", StringComparison.OrdinalIgnoreCase) || name.StartsWith("F-", StringComparison.OrdinalIgnoreCase))
+            normalized is "FADDRESS" or "FDESTADD" or "FDESTADDRESS" or "FSOURADD" or "FSOURCEADD" or "FWDTIME" or
+                "FIPARCRC" or "FPARCRC" or "FSIL" or "FCRCLENGTH" or "FBLOCKID" or "FPARVERSION" ||
+            name.TrimStart().StartsWith("F_", StringComparison.OrdinalIgnoreCase) ||
+            name.TrimStart().StartsWith("F-", StringComparison.OrdinalIgnoreCase))
         {
             _failsafe++;
             Record("failsafeParameter");
         }
 
         if (normalized.Contains("PROTECT") || normalized.Contains("SECRET") || normalized.Contains("PASSWORD") ||
+            normalized.Contains("ACCESSCONTROL") || normalized.Contains("AUTHENTICATION") ||
+            normalized.Contains("AUTHORIZATION") || normalized.Contains("PASSPHRASE") || normalized.Contains("ACCESSRIGHTS") ||
             normalized.Contains("ACCESSLEVEL") || normalized.Contains("CREDENTIAL") || normalized.Contains("CERTIFICATE") ||
             normalized.Contains("SECURITY") || normalized.Contains("PRIVATEKEY") || normalized.Contains("DISPLAYWRITEACCESS"))
         {

@@ -156,7 +156,7 @@ dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~N
 
 ## Failsafe declaration acceptance test
 
-Use an authorized V21.1 worker with the CPU 1511F-1 PN `6ES7 511-1FK01-0AB0/V2.9` and standard CPU `6ES7 511-1AK02-0AB0/V2.9` installed. The licensed test creates projects under `%TEMP%\fs-*`. It checks [F-CPU omission](HARDWARE_AUTOMATION.md#failsafe-declarations-and-protected-configurations), mixed inventory and rejection when the reviewed file changes to a failsafe or protected input. It never submits those inputs to Siemens for import. Revisit the omission assertions if Siemens adds support.
+Use an authorized V21.1 worker with the CPU 1511F-1 PN `6ES7 511-1FK01-0AB0/V2.9` and standard CPU `6ES7 511-1AK02-0AB0/V2.9` installed. The licensed test creates projects under `%TEMP%\fs-*`. It checks [F-CPU omission](HARDWARE_AUTOMATION.md#failsafe-declarations-and-protected-configurations), mixed inventory and rejection when the reviewed file changes to a failsafe or protected input. The test requires a matched manifest for the mixed package, no apply hash and empty device and network inventories after each rejection. It never submits those inputs to Siemens for import. Revisit the omission assertions if Siemens adds support.
 
 ```powershell
 $env:OPEN_TIA_SAFETY_DECLARATION_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V211.exe'

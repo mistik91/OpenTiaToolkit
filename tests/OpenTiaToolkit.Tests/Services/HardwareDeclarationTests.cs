@@ -879,6 +879,23 @@ public sealed class HardwareDeclarationTests
     [DataTestMethod]
     [DataRow("Parameters: {Fail_Safe_Activated: False}", "failsafeParameter")]
     [DataRow("Parameters: {F_Dest_Add: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FAddress: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FDestAdd: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FDestAddress: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FSourAdd: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FSourceAdd: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FWDTime: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FiParCRC: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FParCRC: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FSIL: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FCRCLength: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FBlockID: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {FParVersion: privateValue}", "failsafeParameter")]
+    [DataRow("Parameters: {AccessControl: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Authentication: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Authorization: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {Passphrase: privateValue}", "unsupportedProtection")]
+    [DataRow("Parameters: {AccessRights: privateValue}", "unsupportedProtection")]
     [DataRow("Parameters: {PROFIsafe: privateValue}", "failsafeParameter")]
     [DataRow("Parameters: {SafetyMode: privateValue}", "failsafeParameter")]
     [DataRow("Parameters: {AccessLevel: NoAccess}", "unsupportedProtection")]
@@ -916,8 +933,23 @@ public sealed class HardwareDeclarationTests
         });
     }
 
+    [TestMethod]
+    public void DuplicateNestedIdentifiersReportLocationWithoutCredentialValues()
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation.Replace("Slot: 1",
+                "Slot: 1, Parameters: {Credentials: [{Name: privateValue}, {Name: privateValue}]}"));
+            var error = Assert.ThrowsException<InvalidDataException>(() => Inspect(dir));
+            StringAssert.Contains(error.Message, "line 1");
+            Assert.IsFalse(error.Message.Contains("privateValue"));
+        });
+    }
+
     [DataTestMethod]
     [DataRow("6ES7 136-6BA01-0CA0")]
+    [DataRow("6ES7\u00a0511-1FK01-0AB0")]
     [DataRow("6es7136-6dc00-0ca0")]
     [DataRow("6ES7 511-1FK01-0AB0")]
     public void KnownFailsafeHardwareStaysBlockedWithoutParameters(string article)
@@ -958,6 +990,8 @@ public sealed class HardwareDeclarationTests
             Assert.IsFalse(report.TryGetProperty("previewHash", out _));
             var path = Path.Combine(output.FullName, Manifest);
             var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            File.WriteAllText(path, manifest.ToJsonString().Replace("knownFailsafeDevices", "KnownFailsafeDevices"));
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
             manifest["knownFailsafeDevices"] = JsonSerializer.SerializeToNode(new[] { "Other" });
             File.WriteAllText(path, manifest.ToJsonString());
             Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
@@ -992,6 +1026,7 @@ public sealed class HardwareDeclarationTests
             var path = Path.Combine(dir.FullName, Yaml);
             const string defaults = "AccessProtection: {AccessLevel: NoAccess}, " +
                 "Parameters: {MasterSecretConfiguration: WithoutPassword, ProtectionLevel: 4, " +
+                "SharedDeviceAccessConfigured: True, EndOfDetectionOfAccessibleDevices: False, " +
                 "ProtectionIntervalForSummarizeOfSecurityEvents: 20, ProtectionSummarizeSecurityEventsOnHighLoad: True, " +
                 "ProtectionUnitForSummarizeOfSecurityEvents: 2}, " +
                 "Submodules: [{Name: Panel, Slot: 3, Parameters: {DisplayProtection: False, DisplayWriteAccess: True}}]";

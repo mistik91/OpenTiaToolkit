@@ -192,7 +192,12 @@ internal sealed class HardwareDeclarationInspection
             throw new InvalidDataException("Inconsistent export inventory.");
         string[]? OptionalInventory(string key)
         {
-            if (!root.TryGetProperty(key, out _)) return null;
+            if (!root.TryGetProperty(key, out _))
+            {
+                if (root.EnumerateObject().Any(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidDataException($"Invalid casing for {key}.");
+                return null;
+            }
             var names = ArrayOfNames(key);
             if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length ||
                 names.Except(inventory, StringComparer.Ordinal).Any())

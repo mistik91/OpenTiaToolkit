@@ -19,7 +19,7 @@ For GSDML, check the inspection schema for `gsdml-path`. If the parameter and a 
 
 ## Failsafe and protected declarations
 
-Read `safety` on export or inspection and `source.safety` on preview. Stop on `blocksImport=true`. Report the finding categories and one-based lines without copying parameter values. Check `findingsTruncated` and the counts. Compare `knownFailsafeDevices` with `skippedDevices` in the export or matched provenance. The YAML can omit an entire F-CPU. Missing metadata and zero recognized articles cannot rule out safety hardware.
+Read `safety` on export or inspection and `source.safety` on preview. Stop on `blocksImport=true`. Report the finding categories and one-based lines without copying parameter values. Check `findingsTruncated` and the counts. Compare `knownFailsafeDevices` with `skippedDevices` in the export or matched provenance. The YAML can omit an entire F-CPU. Missing metadata and zero recognized articles cannot rule out safety hardware. If inspection flags a duplicate identifier, use its line number to investigate locally and keep nested names private.
 
 Recognized default protection fields can appear on an ordinary PLC. Review `unsupportedProtectionCount` and the full preview before proceeding. Never remove fields or companions, change access levels or use safety login to bypass a declaration block. Preserve the archive. Report native support, compilation and safety validation separately.
 
