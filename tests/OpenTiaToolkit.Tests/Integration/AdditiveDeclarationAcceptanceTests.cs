@@ -161,6 +161,35 @@ public sealed class AdditiveDeclarationAcceptanceTests
             Assert.IsFalse(added.GetProperty("saved").GetBoolean());
             Assert.AreEqual(2, added.GetProperty("verifiedIo").GetArrayLength());
             Assert.AreEqual(4, (await Call("list-devices")).GetArrayLength());
+
+            // Append to Remote1 while Remote2 shares the controller.
+            await Call("save-project", new() { ["confirm"] = true });
+            await Call("close-project", new() { ["confirm"] = true });
+            await Call("open-project", new() { ["project-path"] = project });
+            Assert.AreEqual(project, (await Call("get-project-info")).GetProperty("Path").GetString());
+            var modules = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200MpModules.yml"));
+            args["existing-station"] = "Remote1/Remote1Head/PROFINETinterface";
+            foreach (var conflict in new[] { modules.Replace("Slot: 7", "Slot: 6"), modules.Replace("'120'", "'101'") })
+            {
+                File.WriteAllText(path, conflict);
+                var blocked = await Call(command, args, false);
+                Assert.IsFalse(blocked.TryGetProperty("previewHash", out _));
+                Assert.IsFalse(blocked.GetProperty("hardwareApiInvoked").GetBoolean());
+            }
+            var network = (await Call("get-hardware-networks")).GetRawText();
+            var tree = (await Call("get-hardware-tree")).GetRawText();
+            var io = (await Call("get-hardware-io-addresses")).GetRawText();
+            var rollback = await Apply(modules.Replace("ExtraOutputs_1", "UnexpectedOutputName"), false);
+            Assert.IsTrue(rollback.GetProperty("rollbackVerified").GetBoolean());
+            Assert.IsTrue(rollback.GetProperty("rollbackChecks").GetProperty("ioMatches").GetBoolean());
+            Assert.AreEqual(tree, (await Call("get-hardware-tree")).GetRawText());
+            Assert.AreEqual(io, (await Call("get-hardware-io-addresses")).GetRawText());
+            var appended = await Apply(modules, true);
+            Assert.IsTrue(appended.GetProperty("verified").GetBoolean());
+            Assert.IsFalse(appended.GetProperty("saved").GetBoolean());
+            Assert.AreEqual(2, appended.GetProperty("verifiedIo").GetArrayLength());
+            Assert.AreEqual(4, (await Call("list-devices")).GetArrayLength());
+            Assert.AreEqual(network, (await Call("get-hardware-networks")).GetRawText());
         }
         finally { await Call("close-tia-portal", new() { ["confirm"] = true }); }
     }

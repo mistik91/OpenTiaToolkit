@@ -50,7 +50,7 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
         }
     }
 
-    internal string[] Check(JsonElement source)
+    internal string[] Check(JsonElement source, string? retainedStation = null)
     {
         var issues = new HashSet<string>();
         var diagnostics = source.GetProperty("diagnostics");
@@ -67,7 +67,8 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
         foreach (var device in Rows(Document.Root, "Devices"))
         {
             var id = Required(device, "Name");
-            if (Document.Names.TryGetValue(id, out var original) && id != original)
+            // The selected existing station stays in place. It never passes through native import.
+            if (id != retainedStation && Document.Names.TryGetValue(id, out var original) && id != original)
                 issues.Add("The native importer may not preserve the mapped device name.");
             foreach (var module in Rows(device, "Modules"))
             {

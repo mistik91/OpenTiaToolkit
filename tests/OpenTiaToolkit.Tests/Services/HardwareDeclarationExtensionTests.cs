@@ -22,6 +22,57 @@ public sealed class HardwareDeclarationExtensionTests
         return HardwareDeclarationAddition.Check(baseline, baseline.DeviceNames, ["SeedPN"], Parse(source), extension).ToArray();
     }
 
+    private const string Member = "Remote1/Remote1Head/PROFINETinterface";
+
+    [TestMethod]
+    public void StationSelectorUsesExportedIdentityAndResolvesLiveNames()
+    {
+        var baseline = Parse(Example("Addition"));
+        baseline.Names.Add("Remote1", "Remote 1");
+        baseline.Names.Add("Remote1/Remote1Head", "Remote 1 Head");
+        var extension = new HardwareDeclarationExtension(Controller, [], Member);
+        var issues = HardwareDeclarationAddition.Check(baseline, baseline.DeviceNames, ["SeedPN"], Parse(Example("Modules")), extension);
+        Assert.AreEqual(0, issues.Count());
+        Assert.AreEqual("Remote 1", extension.RemoteName);
+        Assert.AreEqual("Remote 1 Head", baseline.ProjectName("Remote1/Remote1Head"));
+
+        var reader = new HardwareDeclarationInspection();
+        var report = (JsonElement)reader.Inspect(Path.Combine(AppContext.BaseDirectory, "Et200MpAddition.yml"), null).Data!;
+        reader.Input.Document.Names.Add("Remote1", "Remote 1");
+        Assert.IsTrue(reader.Input.Check(report).Any());
+        Assert.IsTrue(reader.Input.Check(report, "Other").Any());
+        Assert.AreEqual(0, reader.Input.Check(report, extension.Remote).Length);
+    }
+
+    [TestMethod]
+    public void AppendsOnlySelectedModulesAndPreservesStation()
+    {
+        var baseline = Example("Addition");
+        var source = Example("Modules");
+        var extension = new HardwareDeclarationExtension(Controller, [], Member);
+        Assert.AreEqual(0, Issues(source, extension).Length);
+        var appended = source.Substring(source.IndexOf("  - Name: ExtraInputs", StringComparison.Ordinal)).Split(new[] { "SimaticSubnets:" }, StringSplitOptions.None)[0];
+        var after = baseline.Replace("SimaticSubnets:", appended + "SimaticSubnets:");
+        var result = HardwareDeclarationAddition.Extract(Parse(baseline), Parse(after), extension);
+        HardwareDeclarationInput.CompareNode(Parse(source).Root, result, "Hardware");
+        foreach (var drift in new[] { after.Replace("Inputs_1", "Changed"), after.Replace("Number: 17", "Number: 22"),
+            after.Replace("192.168.10.2", "192.168.10.9") })
+            Assert.ThrowsException<InvalidDataException>(() => HardwareDeclarationAddition.Extract(Parse(baseline), Parse(drift), extension));
+    }
+
+    [TestMethod]
+    public void RejectsMismatchedStationOccupiedSlotsAndExistingRanges()
+    {
+        var source = Example("Modules");
+        Assert.IsTrue(Issues(source, new(Controller, [])).Any());
+        Assert.IsTrue(Issues(source, new(Controller, [], Member + "2")).Any());
+        Assert.IsTrue(Issues(source, new(Controller, [new HardwareIoRange("MainPLC", "Input", "Used", 119, 32)], Member)).Any());
+        foreach (var changed in new[] { source.Replace("Slot: 7", "Slot: 6"), source.Replace("Slot: 8", "Slot: 9"),
+            source.Replace("Number: 17", "Number: 19"), source.Replace("192.168.10.2", "192.168.10.4"),
+            source.Replace("ExtraInputs", "Inputs"), source.Replace("Remote1", "Remote2") })
+            Assert.IsTrue(Issues(changed, new(Controller, [], Member)).Any(), changed);
+    }
+
     [TestMethod]
     public void RequiresIndependentExplicitControllerAndNonOverlappingRanges()
     {

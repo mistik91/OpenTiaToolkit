@@ -19,7 +19,8 @@ internal sealed class HardwareDeclarationDocument
     internal Dictionary<string, string> Names { get; } = new(StringComparer.Ordinal);
     internal Dictionary<string, YamlMappingNode> Objects { get; } = new(StringComparer.Ordinal);
     internal string[] DeviceIds { get; }
-    internal string[] DeviceNames => DeviceIds.Select(id => Names.TryGetValue(id, out var name) ? name : id).ToArray();
+    internal string ProjectName(string id) => Names.TryGetValue(id, out var name) ? name : id.Split('/').Last();
+    internal string[] DeviceNames => DeviceIds.Select(ProjectName).ToArray();
     internal HardwareDeclarationSafety Safety { get; } = new();
 
     internal static string? Field(YamlMappingNode node, string key)

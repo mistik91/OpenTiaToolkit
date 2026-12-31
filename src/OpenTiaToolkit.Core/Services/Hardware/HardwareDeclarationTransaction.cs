@@ -18,7 +18,7 @@ namespace OpenTiaToolkit.Core.Services;
 
 internal sealed partial class HardwareDeclarationImport
 {
-    private static HardwareDeclarationDocument CaptureBaseline(HwdProvider provider, CancellationToken token)
+    private static HardwareDeclarationDocument CaptureBaseline(HwdProvider provider, CancellationToken token, string? retainedStation)
     {
         var stage = TextExchangeFiles.CreateStage();
         try
@@ -34,7 +34,7 @@ internal sealed partial class HardwareDeclarationImport
                 throw new InvalidDataException("Existing hardware export contains warnings.");
             var reader = new HardwareDeclarationInspection();
             var data = (JsonElement)reader.Inspect(Path.Combine(stage.FullName, Yaml), null).Data!;
-            if (reader.Input.Check(data).Length != 0)
+            if (reader.Input.Check(data, retainedStation).Length != 0)
                 throw new InvalidDataException("Existing hardware declaration is inspection-only.");
             return doc;
         }
@@ -133,7 +133,7 @@ internal sealed partial class HardwareDeclarationImport
                         else
                         {
                             rollbackChecks = new { modified = project.IsModified, exportVerified = false };
-                            var restored = CaptureBaseline(provider, CancellationToken.None);
+                            var restored = CaptureBaseline(provider, CancellationToken.None, input.Extension?.Remote);
                             var modified = project.IsModified;
                             var yamlMatches = baseline.YamlHash == restored.YamlHash;
                             var lockMatches = baseline.LockHash == restored.LockHash;
@@ -179,12 +179,11 @@ internal sealed partial class HardwareDeclarationImport
         var doc = input.Document;
         var verified = new List<object>();
         var ranges = new List<HardwareIoRange>();
-        string Name(string id) => input.Extension is { } extension && id == extension.ModuleKey
-            ? extension.ModuleName : input.ProjectName(id);
-        if (baseline != null && !ExistingIoMatches(project, input, baseline, token))
-            throw new InvalidDataException("Existing IO ranges changed during extension.");
+        string Name(string id) => input.Extension != null && baseline != null && baseline.Objects.ContainsKey(id)
+            ? baseline.ProjectName(id) : input.ProjectName(id);
+        var expectedRanges = input.Extension?.Ranges.ToList();
         var devices = HardwareDeclarationExport.AllDevices(project);
-        int expectedDevices = doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) - (input.Extension == null ? 0 : 1);
+        int expectedDevices = doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) - (input.Extension == null ? 0 : input.Extension.Member == null ? 1 : 2);
         if (devices.Length != expectedDevices || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
             throw new InvalidDataException("Unexpected device inventory or device proxy.");
         var networks = new Dictionary<string, NetworkInterface>(StringComparer.Ordinal);
@@ -231,6 +230,9 @@ internal sealed partial class HardwareDeclarationImport
                             throw new InvalidDataException($"IO length differs from the preview at {key} ({direction}).");
                         var range = new HardwareIoRange(input.IoController(id), direction, key, address.StartAddress, address.Length);
                         ranges.Add(range);
+                        if (id == input.Extension?.Remote)
+                            expectedRanges!.Add(new HardwareIoRange(input.Extension.Station, direction,
+                                device.Name + "/" + matches[0].owner.Name, address.StartAddress, address.Length));
                         verified.Add(new
                         {
                             module = key, typeIdentifier = item.TypeIdentifier, slot = item.PositionNumber,
@@ -298,6 +300,10 @@ internal sealed partial class HardwareDeclarationImport
                     throw new InvalidDataException($"PROFINET device number differs at {reference}.");
             }
         }
+        if (input.Extension != null && baseline != null &&
+            HardwareIoRange.SnapshotHash(expectedRanges!) != HardwareIoRange.SnapshotHash(
+                ExistingRanges(project, baseline, input.Extension.Station, token)))
+            throw new InvalidDataException("Existing IO ranges changed during extension.");
         HardwareIoRange.CheckOverlaps(ranges);
         return verified.ToArray();
     }

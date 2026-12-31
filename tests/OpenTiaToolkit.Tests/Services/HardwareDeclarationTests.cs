@@ -830,6 +830,24 @@ public sealed class HardwareDeclarationTests
     }
 
     [TestMethod]
+    public void ExistingStationRequiresAdditiveAndBothReferencesBeforeFileAccess()
+    {
+        var values = new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["source-path"] = @"C:\Export\Hardware.yml",
+            ["expected-project-path"] = @"C:\Line\Line.ap21_1",
+            ["existing-station"] = "Remote1/Remote1Head/PROFINETinterface"
+        };
+        Assert.IsNotNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+        values["existing-controller"] = "MainPLC/SeedCPU/PROFINETinterface_1_1";
+        Assert.IsNotNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+        values["additive"] = true;
+        Assert.IsNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+        values["existing-station"] = " ";
+        Assert.IsNotNull(HardwareDeclarationImport.ValidateRequest(new CommandArgs(values)));
+    }
+
+    [TestMethod]
     public void ApplyRequiresConfirmationAndReviewedHash()
     {
         var values = new System.Collections.Generic.Dictionary<string, object?>

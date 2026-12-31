@@ -18,7 +18,7 @@ internal sealed partial class HardwareDeclarationImport
         string controller, CancellationToken token)
     {
         var owned = new HashSet<string>(Rows(baseline.Root, "IoSystems").SelectMany(s => Rows(s, "DeviceInterfaces"))
-            .Select(link => Required(link, "Ref").Split('/')[0]), StringComparer.Ordinal) { controller };
+            .Select(link => baseline.ProjectName(Required(link, "Ref").Split('/')[0])), StringComparer.Ordinal) { controller };
         var ranges = new List<HardwareIoRange>();
         foreach (var device in HardwareDeclarationExport.AllDevices(project).Where(d => owned.Contains(d.Name)))
         {
@@ -54,7 +54,7 @@ internal sealed partial class HardwareDeclarationImport
         return system;
     }
 
-    // Siemens ImportFromDocuments only accepts an empty project. Work exclusively on newly created objects.
+    // Siemens ImportFromDocuments only accepts an empty project. Only plug new modules on a retained station. Leave its network untouched.
     private static void AddHardware(Project project, HardwareDeclarationDocument source,
         HardwareDeclarationExtension? extension, CancellationToken token)
     {
@@ -68,7 +68,9 @@ internal sealed partial class HardwareDeclarationImport
             if (id == extension?.Station) continue;
             var rows = Rows(station, "Modules").ToArray();
             var head = rows[0];
-            var device = project.Devices.CreateWithItem(HardwareDeclarationAddition.Type(head), Required(head, "Name"), id);
+            var device = id == extension?.Remote
+                ? HardwareDeclarationExport.AllDevices(project).Single(d => d.Name == extension.RemoteName)
+                : project.Devices.CreateWithItem(HardwareDeclarationAddition.Type(head), Required(head, "Name"), id);
             var items = HardwareDeclarationExport.Tree(device.DeviceItems).Distinct().ToArray();
             var primary = items.Single(i => i.TypeIdentifier == HardwareDeclarationAddition.Type(head));
             if (primary.PositionNumber.ToString() != Required(head, "Slot"))
@@ -89,32 +91,35 @@ internal sealed partial class HardwareDeclarationImport
                 modules.Add((item, row));
             }
         }
-        foreach (var row in Rows(source.Root, "SimaticSubnets"))
+        if (extension?.Member == null)
         {
-            token.ThrowIfCancellationRequested();
-            var subnet = existing == null ? project.Subnets.Create("System:Subnet.Ethernet", Required(row, "Name")) :
-                existing.Subnet ?? throw new InvalidDataException("Existing IO system lost its subnet.");
-            foreach (var link in Rows(row, "Interfaces"))
+            foreach (var row in Rows(source.Root, "SimaticSubnets"))
             {
-                var reference = Required(link, "Ref");
-                if (reference == extension?.Reference) continue;
-                var node = ports[reference].Nodes.Single();
-                node.ConnectToSubnet(subnet);
-                var address = Rows(source.Objects[reference], "Addresses").Single();
-                node.SetAttribute("Address", Required(address, "Address").Split('/')[0]);
-            }
-        }
-        foreach (var row in Rows(source.Root, "IoSystems"))
-        {
-            token.ThrowIfCancellationRequested();
-            var system = existing ?? ports[Required(Rows(row, "ControllerInterfaces").Single(), "Ref")]
-                .IoControllers.Single().CreateIoSystem(Required(row, "Name"));
-            foreach (var member in Rows(row, "DeviceInterfaces"))
-            {
-                var connector = ports[Required(member, "Ref")].IoConnectors[0];
                 token.ThrowIfCancellationRequested();
-                connector.ConnectToIoSystem(system);
-                if (PnDeviceNumber(member) is int number) connector.SetAttribute("PnDeviceNumber", number);
+                var subnet = existing == null ? project.Subnets.Create("System:Subnet.Ethernet", Required(row, "Name")) :
+                    existing.Subnet ?? throw new InvalidDataException("Existing IO system lost its subnet.");
+                foreach (var link in Rows(row, "Interfaces"))
+                {
+                    var reference = Required(link, "Ref");
+                    if (reference == extension?.Reference) continue;
+                    var node = ports[reference].Nodes.Single();
+                    node.ConnectToSubnet(subnet);
+                    var address = Rows(source.Objects[reference], "Addresses").Single();
+                    node.SetAttribute("Address", Required(address, "Address").Split('/')[0]);
+                }
+            }
+            foreach (var row in Rows(source.Root, "IoSystems"))
+            {
+                token.ThrowIfCancellationRequested();
+                var system = existing ?? ports[Required(Rows(row, "ControllerInterfaces").Single(), "Ref")]
+                    .IoControllers.Single().CreateIoSystem(Required(row, "Name"));
+                foreach (var member in Rows(row, "DeviceInterfaces"))
+                {
+                    var connector = ports[Required(member, "Ref")].IoConnectors[0];
+                    token.ThrowIfCancellationRequested();
+                    connector.ConnectToIoSystem(system);
+                    if (PnDeviceNumber(member) is int number) connector.SetAttribute("PnDeviceNumber", number);
+                }
             }
         }
         // Release higher automatically assigned slots first before moving lower modules into their ranges.

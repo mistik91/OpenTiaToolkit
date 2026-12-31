@@ -33,6 +33,10 @@ For a new station's module layout and IO only, use `apply-hardware-patch` with `
 
 This operation creates a new station without `target`, `targetRef` or `resultId`. Do not add unrelated settings. Preview the reviewed plan on a saved standalone project with `dry-run=true` and `confirm-destructive=true` after authorization. Verify `PreviewIsolated=true`, `PreviewDiscarded=true`, `Applied=false` and no source change. After approval, apply the same plan with `dry-run=false`, `confirm=true` and `confirm-destructive=true`. Read back the tree and IO. Report network, controller, interrupt and GSD parameter settings as unverified. Keep GSDML declaration import blocked.
 
+## Append IO modules to an existing station
+
+Use this mode only when the schema offers `existing-station`. Follow `Et200MpModules.yml` for one existing ET 200MP on the single-system CPU 1511-1 PN profile. On a clean disposable copy, set `additive=true` and supply both `existing-controller` and `existing-station` from the same exported IO system. Keep full exported interface references even when project names contain spaces. Include only that controller and station, repeat its unchanged head and memberships, then list only new IO modules in consecutive free slots after the last installed module. Specify each IO direction and check ranges across the controller. Never infer removal from omission. Verify both selectors in the preview and repeat them on confirmed apply. Check retained modules, device count, network, IO readback and rollback flags. Compile separately.
+
 ## Hardware declaration import
 
 Inspect offline first. Use `doctor` to verify the native V21.1 worker. Check that `capabilities` returns `data.hardwareDeclarationImport.available=true`. The compatibility worker also lists the command. Use a separate Portal instance for import and confirm the intended standalone disposable project with `get-project-info`. Pass its `data.Path` as `expected-project-path`, the absolute YAML file as `source-path` and `dry-run=true` to `import-hardware-declaration`.

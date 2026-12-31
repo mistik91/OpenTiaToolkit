@@ -5325,6 +5325,13 @@
           "description": "Add hardware to a saved populated target. Creates an independent network unless existing-controller is specified"
         },
         {
+          "name": "existing-station",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "With additive=true and existing-controller, append IO modules to this exact exported ET 200MP device interface Ref"
+        },
+        {
           "name": "existing-controller",
           "type": "String",
           "required": false,
