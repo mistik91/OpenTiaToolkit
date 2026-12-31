@@ -53,7 +53,7 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
     {
         var issues = new HashSet<string>();
         if (source.GetProperty("diagnostics").GetArrayLength() != 0)
-            issues.Add("Resolve declaration diagnostics before applying. GSDML and unresolved IO assignments or device numbers are unsupported.");
+            issues.Add("Resolve declaration diagnostics before applying. GSDML, possible SINAMICS components and unresolved IO assignments or device numbers are unsupported.");
         if (Document.Safety || !SupportedSettings(Document.Root))
             issues.Add("Unsupported safety, protection or external source settings.");
         if (companion != null && !SupportedLock(companion))

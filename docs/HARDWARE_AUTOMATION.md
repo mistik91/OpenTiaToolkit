@@ -186,6 +186,21 @@ Read the result before using the package.
 - `deviceCoverage=complete` means Siemens returned success and every inventoried device appeared in the YAML. Individual parameters and safety settings can still be missing. Use a project archive for backup.
 - A proxy refusal returns `deviceProxies`. If Siemens reports failure or its package cannot be verified, the command publishes no directory. Check `nativeState` and `messages` when available.
 
+### Startdrive and SINAMICS coverage
+
+On V21.1 Hotfix 1 with Startdrive installed, the hardware catalog and native drive service could create and read both of these drives. Siemens hardware declaration import and export reported both as unsupported.
+
+| Native device | Tested catalog identifier | Observed main telegram |
+| --- | --- | --- |
+| G120C PN | `6SL3210-1KE11-8AF2/4.7.14` | 1 |
+| S210 PN | `6SL5310-1BB10-1xFx/V6.3/S210` | 105 |
+
+In each drive-only project Siemens returned success with no declared devices. The toolkit rejected the empty package and published no directory. Adding a PLC produced a partial package containing only the PLC. Direct native import probes with the drive module at slot 0 rolled back to empty device and network inventories. These observations apply to the two catalog entries above.
+
+- Check `data.startdriveDevices` alongside `skippedDevices`. The exporter looks for the native `DriveObjectContainer` service under each device, independently of display names. An empty array means no container was found. A missing field in an older package means detection was unavailable.
+- Offline inspection exposes the list as `provenance.startdriveDevices` for a matching manifest. A nonempty list blocks import even if device names are complete. A declaration with an order number beginning with `6SL` is conservatively flagged as a possible drive component and kept inspection-only. This prefix does not establish a model or its Siemens support status. A native drive container detected during apply stops verification before commit.
+- Preserve the source archive. Read `get-hardware-drive-telegrams` in the source project and check the drive object, telegram type, number and IO addresses separately. A device can expose multiple telegrams. A successful declaration export does not preserve or verify Startdrive commissioning, parameters or safety configuration.
+
 ## Tools
 
 | Tool | Purpose |

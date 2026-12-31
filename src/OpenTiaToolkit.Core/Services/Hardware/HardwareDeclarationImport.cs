@@ -145,6 +145,10 @@ internal sealed partial class HardwareDeclarationImport
         if (provenance.GetProperty("deviceCoverage").GetString() == "partial")
             blockers.Add("The export is partial. Review the skipped devices.");
 
+        if (provenance.TryGetProperty("startdriveDevices", out var drives) &&
+            drives.ValueKind == JsonValueKind.Array && drives.GetArrayLength() > 0)
+            blockers.Add("Startdrive configuration cannot be verified from a hardware declaration. Review the source drive telegrams.");
+
         var applyBlockers = input.Check(source);
         string? previewHash = blockers.Count == 0 && applyBlockers.Length == 0 ? TextExchangeFiles.Hash(new
         {

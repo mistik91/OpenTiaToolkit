@@ -675,6 +675,69 @@ public sealed class HardwareDeclarationTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow("6SL3210-1KE11-8AF2", true)]
+    [DataRow("6sl5310-1BB10-1xFx", true)]
+    [DataRow("6ES7 511-1AK02-0AB0", false)]
+    public void DetectsPossibleDriveByArticleRatherThanDeviceName(string order, bool blocked)
+    {
+        WithPackage(dir =>
+        {
+            File.Delete(Path.Combine(dir.FullName, Lock));
+            var path = Path.Combine(dir.FullName, Yaml);
+            File.WriteAllText(path, SimpleStation.Replace("Name: PLC", "Name: SINAMICS")
+                .Replace("OrderNumber: CPU", "OrderNumber: " + order));
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(path, null).Data!;
+            Assert.AreEqual(blocked, source.GetProperty("diagnostics").GetRawText().Contains("SINAMICS"));
+            var result = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
+            var report = (JsonElement)result.Data!;
+            Assert.AreEqual(!blocked, report.GetProperty("applyAvailable").GetBoolean());
+            Assert.AreEqual(!blocked, report.TryGetProperty("previewHash", out var hash) && hash.ValueKind == JsonValueKind.String);
+            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void StartdriveCoverageBlocksPreviewEvenWhenDeviceNamesAreComplete(bool skipped)
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            var inventory = skipped ? new[] { "My PLC", "AxisA" } : new[] { "My PLC" };
+            var drive = inventory.Last();
+            var result = Publish(dir, output, "line.ap21_1", inventory, "Success", Array.Empty<string>, null, default, [drive]);
+            Assert.AreEqual(drive, ((JsonElement)result.Data!).GetProperty("startdriveDevices")[0].GetString());
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+            Assert.AreEqual(drive, source.GetProperty("provenance").GetProperty("startdriveDevices")[0].GetString());
+            var preview = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
+            Assert.IsFalse(preview.Success);
+            var report = (JsonElement)preview.Data!;
+            StringAssert.Contains(report.GetProperty("blockers").GetRawText(), "Startdrive");
+            Assert.IsFalse(report.TryGetProperty("previewHash", out var hash) && hash.ValueKind == JsonValueKind.String);
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("Other")]
+    [DataRow("My PLC", "My PLC")]
+    public void RejectsInconsistentStartdriveInventory(params string[] drives)
+    {
+        WithPackage(dir =>
+        {
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", ["My PLC"], "Success", Array.Empty<string>, null, default).Success);
+            var path = Path.Combine(output.FullName, Manifest);
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            manifest["startdriveDevices"] = JsonSerializer.SerializeToNode(drives);
+            File.WriteAllText(path, manifest.ToJsonString());
+            Assert.ThrowsException<InvalidDataException>(() => Inspect(output));
+        });
+    }
+
     [TestMethod]
     public void RejectsContradictoryManifestEvenWhenHashesMatch()
     {

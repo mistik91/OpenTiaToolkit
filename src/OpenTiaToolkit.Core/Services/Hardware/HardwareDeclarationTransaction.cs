@@ -63,6 +63,8 @@ internal sealed partial class HardwareDeclarationImport
                 if (imported.State != HwdDocumentResultState.Success)
                     throw new InvalidDataException("Siemens did not report complete import success.");
                 Checkpoint("Before hardware verification");
+                if (HardwareDeclarationExport.AllDevices(project).Any(d => HardwareDeclarationExport.HasDrive(d.DeviceItems, token)))
+                    throw new InvalidDataException("Startdrive configuration cannot be verified from a hardware declaration.");
                 VerifyHardware(project, input);
                 var output = stage.CreateSubdirectory("verify");
                 var exported = provider.ExportAsDocuments(output, BaseName);
