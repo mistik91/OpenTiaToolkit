@@ -14,10 +14,9 @@ namespace OpenTiaToolkit.Core.Services;
 
 internal sealed partial class HardwareDeclarationImport
 {
-    private static HardwareDeclarationExtension ReadExtension(Project project, HardwareDeclarationDocument baseline,
-        string reference, CancellationToken token)
+    private static HardwareIoRange[] ExistingRanges(Project project, HardwareDeclarationDocument baseline,
+        string controller, CancellationToken token)
     {
-        var controller = reference.Split('/')[0];
         var owned = new HashSet<string>(Rows(baseline.Root, "IoSystems").SelectMany(s => Rows(s, "DeviceInterfaces"))
             .Select(link => Required(link, "Ref").Split('/')[0]), StringComparer.Ordinal) { controller };
         var ranges = new List<HardwareIoRange>();
@@ -35,14 +34,19 @@ internal sealed partial class HardwareDeclarationImport
                 }
             }
         }
-        return new HardwareDeclarationExtension(reference, ranges.ToArray());
+        return ranges.ToArray();
     }
 
     private static IoSystem ExistingSystem(Project project, HardwareDeclarationExtension extension)
     {
         var device = HardwareDeclarationExport.AllDevices(project).Single(d => d.Name == extension.Station);
-        var network = HardwareDeclarationExport.Tree(device.DeviceItems).Distinct()
-            .Select(i => i.GetService<NetworkInterface>()).OfType<NetworkInterface>().Single(n => n.IoControllers.Count > 0);
+        var cpu = HardwareDeclarationExport.Tree(device.DeviceItems).Distinct().SingleOrDefault(i =>
+            i.Name == extension.ModuleName && i.TypeIdentifier == extension.ModuleType && i.PositionNumber == 1)
+            ?? throw new InvalidDataException("Existing CPU does not match the exported module binding.");
+        var network = HardwareDeclarationExport.Tree(cpu.DeviceItems).Distinct()
+            .Where(item => item.Name == extension.InterfaceName)
+            .Select(i => i.GetService<NetworkInterface>()).OfType<NetworkInterface>().SingleOrDefault()
+            ?? throw new InvalidDataException("Existing controller interface does not match the exported binding.");
         var system = network.IoControllers.Single().IoSystem;
         if (system == null || system.Name != extension.SystemName || system.Subnet?.Name != extension.Subnet ||
             network.Nodes.Single().ConnectedSubnet?.Name != extension.Subnet)

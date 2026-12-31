@@ -13,6 +13,11 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
     internal string Reference { get; } = reference;
     internal string Station { get; } = reference.Split('/')[0];
     internal HardwareIoRange[] Ranges { get; } = ranges;
+    internal string ExistingIoHash { get; } = HardwareIoRange.SnapshotHash(ranges);
+    internal string ModuleKey { get; private set; } = "";
+    internal string ModuleName { get; private set; } = "";
+    internal string InterfaceName { get; private set; } = "";
+    internal string ModuleType { get; private set; } = "";
     internal string Subnet { get; private set; } = "";
     internal string SystemName { get; private set; } = "";
     private readonly HashSet<string> _members = new(StringComparer.Ordinal);
@@ -31,6 +36,11 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
         if (Required(Rows(system, "ControllerInterfaces").Single(), "Ref") != Reference ||
             source.DeviceIds.First() != Station || !baseline.Objects.ContainsKey(Reference))
             return "The first station and controller interface must match existing-controller exactly.";
+        // Exported identifiers can differ from both CPU and interface names in TIA.
+        ModuleKey = Reference.Substring(0, Reference.LastIndexOf('/'));
+        ModuleName = baseline.Names.TryGetValue(ModuleKey, out var module) ? module : ModuleKey.Split('/').Last();
+        InterfaceName = baseline.Names.TryGetValue(Reference, out var port) ? port : Reference.Split('/').Last();
+        ModuleType = HardwareDeclarationAddition.Type(source.Objects[ModuleKey]);
         var networks = Rows(baseline.Root, "SimaticSubnets").Where(n => Required(n, "Name") == Subnet).ToArray();
         var systems = Rows(baseline.Root, "IoSystems").ToArray();
         if (networks.Length != 1 || systems.Length != 1 || Required(systems[0], "Name") != SystemName ||

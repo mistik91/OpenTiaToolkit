@@ -81,7 +81,11 @@ internal sealed partial class HardwareDeclarationImport
                     return Blocked("Additive import cannot verify existing failsafe or Startdrive hardware.", projectPath: path);
                 baseline = CaptureBaseline(provider, execution.CancellationToken);
                 if (args.Has("existing-controller"))
-                    input.Extension = ReadExtension(project, baseline, args.GetString("existing-controller"), execution.CancellationToken);
+                {
+                    var reference = args.GetString("existing-controller");
+                    input.Extension = new HardwareDeclarationExtension(reference,
+                        ExistingRanges(project, baseline, reference.Split('/')[0], execution.CancellationToken));
+                }
             }
             var preview = Preview(source, path, review.Session, project.IsModified,
                 devices.Select(d => d.Name).ToArray(), proxies, subnets, input, additive, baseline);
@@ -90,6 +94,11 @@ internal sealed partial class HardwareDeclarationImport
             if (!data.GetProperty("applyAvailable").GetBoolean())
                 return dryRun ? preview : CommandResult.CreateValidationFailure("This declaration is inspection-only. Review applyBlockers.", data);
 
+            if (input.Extension != null)
+            {
+                try { ExistingSystem(project, input.Extension); }
+                catch (InvalidDataException ex) { return Blocked(ex.Message, source, path); }
+            }
             var hash = data.GetProperty("previewHash").GetString()!;
             if (dryRun)
             {
@@ -160,6 +169,7 @@ internal sealed partial class HardwareDeclarationImport
             subnets,
             additive,
             existingController = input.Extension?.Reference,
+            existingIoSha256 = input.Extension?.ExistingIoHash,
             method = additive ? "hardwareApi" : "nativeDeclaration",
             baselineSha256 = baseline?.YamlHash,
             baselineLockSha256 = baseline?.LockHash

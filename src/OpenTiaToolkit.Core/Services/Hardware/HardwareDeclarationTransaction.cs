@@ -139,8 +139,9 @@ internal sealed partial class HardwareDeclarationImport
                             var lockMatches = baseline.LockHash == restored.LockHash;
                             var inventoryMatches = HardwareDeclarationAddition.Covers(restored,
                                 devices.Select(d => d.Name), project.Subnets.Select(s => s.Name));
-                            rollbackChecks = new { modified, exportVerified = true, yamlMatches, lockMatches, inventoryMatches };
-                            if (!modified && yamlMatches && lockMatches && inventoryMatches) status = "rolledBack";
+                            var ioMatches = ExistingIoMatches(project, input, baseline, CancellationToken.None);
+                            rollbackChecks = new { modified, exportVerified = true, yamlMatches, lockMatches, inventoryMatches, ioMatches };
+                            if (!modified && yamlMatches && lockMatches && inventoryMatches && ioMatches) status = "rolledBack";
                         }
                     }
                 }
@@ -168,15 +169,23 @@ internal sealed partial class HardwareDeclarationImport
         if (failed) throw new InvalidDataException("The native hardware log contains errors.");
     }
 
+    private static bool ExistingIoMatches(Project project, HardwareDeclarationInput input, HardwareDeclarationDocument baseline,
+        CancellationToken token) => input.Extension == null ||
+        input.Extension.ExistingIoHash == HardwareIoRange.SnapshotHash(ExistingRanges(project, baseline, input.Extension.Station, token));
+
     private static object[] VerifyHardware(Project project, HardwareDeclarationInput input,
         HardwareDeclarationDocument? baseline, CancellationToken token = default)
     {
         var doc = input.Document;
         var verified = new List<object>();
         var ranges = new List<HardwareIoRange>();
-        string Name(string id) => input.ProjectName(id);
+        string Name(string id) => input.Extension is { } extension && id == extension.ModuleKey
+            ? extension.ModuleName : input.ProjectName(id);
+        if (baseline != null && !ExistingIoMatches(project, input, baseline, token))
+            throw new InvalidDataException("Existing IO ranges changed during extension.");
         var devices = HardwareDeclarationExport.AllDevices(project);
-        if (devices.Length != doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) - (input.Extension == null ? 0 : 1) || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
+        int expectedDevices = doc.DeviceIds.Length + (baseline?.DeviceIds.Length ?? 0) - (input.Extension == null ? 0 : 1);
+        if (devices.Length != expectedDevices || devices.Any(d => HardwareDeclarationExport.IsDeviceProxy(d.TypeIdentifier)))
             throw new InvalidDataException("Unexpected device inventory or device proxy.");
         var networks = new Dictionary<string, NetworkInterface>(StringComparer.Ordinal);
         foreach (var station in Rows(doc.Root, "Devices"))
@@ -241,7 +250,9 @@ internal sealed partial class HardwareDeclarationImport
                 {
                     var reference = key + "/" + Required(port, "Name");
                     // Preserve single-interface matching. Never guess a multi-interface binding by order or IP.
-                    var matches = ports.Length == 1 ? candidatesByName :
+                    var matches = reference == input.Extension?.Reference
+                        ? candidatesByName.Where(i => i.Name == input.Extension.InterfaceName).ToArray()
+                        : ports.Length == 1 ? candidatesByName :
                         candidatesByName.Where(i => i.Name == Name(reference)).ToArray();
                     if (matches.Length != 1)
                         throw new InvalidDataException($"Missing or ambiguous interface at {reference}.");

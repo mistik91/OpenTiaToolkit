@@ -133,10 +133,28 @@ public sealed class AdditiveDeclarationAcceptanceTests
                 Assert.IsFalse(blocked.GetProperty("hardwareApiInvoked").GetBoolean());
             }
 
+            File.WriteAllText(path, extended);
+            var eligible = await Call(command, args);
+            var target = eligible.GetProperty("target");
+            Assert.AreEqual(args["existing-controller"], target.GetProperty("existingController").GetString());
+            Assert.AreEqual(64, target.GetProperty("existingIoSha256").GetString()!.Length);
+            var changedSelector = new Dictionary<string, object>(args)
+            {
+                ["existing-controller"] = "Existing/Existing_1/PROFINETinterface_1",
+                ["dry-run"] = false,
+                ["confirm"] = true,
+                ["preview-sha256"] = eligible.GetProperty("previewHash").GetString()!
+            };
+            var rejected = await Call(command, changedSelector, false);
+            Assert.IsFalse(rejected.GetProperty("hardwareApiInvoked").GetBoolean());
+            changedSelector["existing-controller"] = args["existing-controller"];
+            var replay = await Call(command, changedSelector, false);
+            Assert.IsFalse(replay.GetProperty("hardwareApiInvoked").GetBoolean());
             var before = (await Call("get-hardware-networks")).GetRawText();
             var failed = await Apply(extended.Replace("NewInputs_1", "UnexpectedInputName"), false);
             Assert.AreEqual(4, failed.GetProperty("observedDevices").GetInt32());
             Assert.IsTrue(failed.GetProperty("rollbackVerified").GetBoolean());
+            Assert.IsTrue(failed.GetProperty("rollbackChecks").GetProperty("ioMatches").GetBoolean());
             Assert.AreEqual(before, (await Call("get-hardware-networks")).GetRawText());
             var added = await Apply(extended, true);
             Assert.IsTrue(added.GetProperty("verified").GetBoolean());

@@ -50,6 +50,35 @@ public sealed class HardwareDeclarationExtensionTests
     }
 
     [TestMethod]
+    public void PreviewResolvesMappedCpuAndInterfaceAndBindsLiveRanges()
+    {
+        var baseline = Parse(Example("Addition"));
+        baseline.Names.Add("MainPLC/SeedCPU", "Seed CPU");
+        baseline.Names.Add(Controller, "PROFINET interface_1");
+        var reader = new HardwareDeclarationInspection();
+        var report = (JsonElement)reader.Inspect(Path.Combine(AppContext.BaseDirectory, "Et200MpExtension.yml"), null).Data!;
+        string Preview(params HardwareIoRange[] ranges)
+        {
+            var extension = new HardwareDeclarationExtension(Controller, ranges);
+            reader.Input.Extension = extension;
+            var preview = HardwareDeclarationImport.Preview(report, "target", "session", false, baseline.DeviceNames,
+                [], ["SeedPN"], reader.Input, true, baseline);
+            var data = (JsonElement)preview.Data!;
+            Assert.AreEqual("Seed CPU", extension.ModuleName);
+            Assert.AreEqual("PROFINET interface_1", extension.InterfaceName);
+            Assert.AreEqual(extension.ExistingIoHash, data.GetProperty("target").GetProperty("existingIoSha256").GetString());
+            return data.GetProperty("previewHash").GetString()!;
+        }
+
+        var input = new HardwareIoRange("MainPLC", "Input", "Remote1/Inputs", 20, 32);
+        var output = new HardwareIoRange("MainPLC", "Output", "Remote1/Outputs", 20, 32);
+        var hash = Preview(input, output);
+        Assert.AreEqual(hash, Preview(output, input));
+        Assert.AreNotEqual(hash, Preview(output, new HardwareIoRange("MainPLC", "Input", "Remote1/Inputs", 20, 31)));
+        Assert.AreNotEqual(hash, Preview(output, new HardwareIoRange("MainPLC", "Input", "Remote1/Inputs", 21, 32)));
+    }
+
+    [TestMethod]
     public void RepeatedInterfaceLeafDoesNotMaskSubnetMismatch()
     {
         var baseline = Parse(Example("Addition").Replace("Name: Inputs_1", "Name: PROFINETinterface_1"));
@@ -85,7 +114,13 @@ public sealed class HardwareDeclarationExtensionTests
         combined = combined.Replace(settings, links.Substring(0, links.IndexOf(settings, StringComparison.Ordinal)) + settings);
         reader.Input.Compare(Parse(combined), baseline);
         foreach (var drift in new[] { combined.Replace("Number: 17", "Number: 19"), combined.Replace("192.168.10.2", "192.168.10.5"),
-            combined.Replace("192.168.10.1", "192.168.10.9"), combined.Replace("InputAddress: '100'", "InputAddress: '110'") })
+            combined.Replace("192.168.10.1", "192.168.10.9"), combined.Replace("InputAddress: '100'", "InputAddress: '110'"),
+            combined.Replace("  - Ref: Remote1/Remote1Head/PROFINETinterface\n  - Ref: Remote2/", "  - Ref: Remote2/"),
+            combined.Replace("IoSystems:", "  - Ref: Unplanned/Head/Port\nIoSystems:"),
+            combined.Replace("Number: 18", "Number: 21") })
+        {
+            Assert.AreNotEqual(combined, drift);
             Assert.ThrowsException<InvalidDataException>(() => reader.Input.Compare(Parse(drift), baseline));
+        }
     }
 }
