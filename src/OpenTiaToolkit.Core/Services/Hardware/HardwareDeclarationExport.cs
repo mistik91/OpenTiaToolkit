@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using static OpenTiaToolkit.Core.Services.HardwareDeclarationPackage;
 #if OPENTIA_NATIVE_V211
 using Siemens.Engineering.HW.Features;
+using Siemens.Engineering.MC.Drives;
 #endif
 
 namespace OpenTiaToolkit.Core.Services;
@@ -64,6 +65,8 @@ internal sealed class HardwareDeclarationExport
                 return CommandResult.CreateFailure("Export blocked because device proxies can terminate TIA Portal V21.1.",
                     new { projectPath, deviceProxies = proxies });
             var inventory = devices.Select(d => d.Name).ToArray();
+            var drives = devices.Where(d => HasDrive(d.DeviceItems, execution.CancellationToken))
+                .Select(d => d.Name).ToArray();
             var provider = project.GetService<HwdProvider>() ??
                 throw new InvalidOperationException("Hardware declaration export is unavailable for this project.");
             execution.CancellationToken.ThrowIfCancellationRequested();
@@ -79,7 +82,7 @@ internal sealed class HardwareDeclarationExport
                 var result = provider.ExportAsDocuments(stage, BaseName);
                 return Publish(stage, destination, projectPath, inventory, result.State.ToString(),
                     () => result.Messages.Select(m => m.Message).ToArray(),
-                    args.RequireResolvedFileAccess, execution.CancellationToken);
+                    args.RequireResolvedFileAccess, execution.CancellationToken, drives);
             }
             finally { TextExchangeFiles.Cleanup(stage); }
         }
@@ -88,6 +91,18 @@ internal sealed class HardwareDeclarationExport
             var failure = _session.RecordReadFailure(ex);
             return CommandResult.CreateFailure(EngineeringFailure.Describe(failure), failure);
         }
+    }
+
+    internal static bool IsDriveItem(DeviceItem item) => item.GetService<DriveObjectContainer>() != null;
+
+    private static bool HasDrive(IEnumerable<DeviceItem> items, CancellationToken token)
+    {
+        foreach (var item in items)
+        {
+            token.ThrowIfCancellationRequested();
+            if (IsDriveItem(item) || HasDrive(item.DeviceItems, token)) return true;
+        }
+        return false;
     }
 #endif
 
@@ -109,10 +124,11 @@ internal sealed class HardwareDeclarationExport
     }
 
     internal static CommandResult Publish(DirectoryInfo stage, DirectoryInfo destination, string projectPath,
-        string[] inventory, string nativeState, Func<string[]> messages, Action<string, bool>? check, CancellationToken token)
+        string[] inventory, string nativeState, Func<string[]> messages, Action<string, bool>? check, CancellationToken token,
+        string[]? startdriveDevices = null)
     {
         CommandResult Reject(string reason) => CommandResult.CreateFailure(reason,
-            new { projectPath, nativeState, messages = messages() });
+            new { projectPath, nativeState, messages = messages(), startdriveDevices });
 
         if (nativeState is not ("Success" or "PartialSuccess"))
             return Reject("Siemens hardware declaration export failed.");
@@ -141,6 +157,7 @@ internal sealed class HardwareDeclarationExport
             exportedDeviceCount = exported.Length,
             exportedDevices = exported,
             skippedDevices = skipped,
+            startdriveDevices,
             outputPath = destination.FullName,
             yamlPath = Path.Combine(destination.FullName, Yaml),
             lockPath = Path.Combine(destination.FullName, Lock),
@@ -149,7 +166,7 @@ internal sealed class HardwareDeclarationExport
         });
         token.ThrowIfCancellationRequested();
         TextExchangeFiles.NewDirectory(destination.FullName, check);
-        WriteManifest(stage, nativeState, inventory, document);
+        WriteManifest(stage, nativeState, inventory, document, startdriveDevices);
         token.ThrowIfCancellationRequested();
         Directory.Move(stage.FullName, destination.FullName);
         return CommandResult.CreateSuccess(data, (complete ? "Exported" : "Partial hardware declaration export for") +

@@ -35,7 +35,8 @@ internal static class HardwareDeclarationPackage
     private static byte[] Read(DirectoryInfo stage, string name) =>
         TextExchangeFiles.Read(new FileInfo(Path.Combine(stage.FullName, name)));
 
-    internal static void WriteManifest(DirectoryInfo stage, string nativeState, string[] inventory, HardwareDeclarationDocument document)
+    internal static void WriteManifest(DirectoryInfo stage, string nativeState, string[] inventory, HardwareDeclarationDocument document,
+        string[]? startdriveDevices = null)
     {
         var exported = document.DeviceNames;
         var data = CommandArtifactSupport.SerializeJson(new
@@ -45,6 +46,7 @@ internal static class HardwareDeclarationPackage
             lockSha256 = document.LockHash,
             nativeState,
             inventory,
+            startdriveDevices,
             exportedDevices = exported,
             skippedDevices = Skipped(inventory, exported)
         });

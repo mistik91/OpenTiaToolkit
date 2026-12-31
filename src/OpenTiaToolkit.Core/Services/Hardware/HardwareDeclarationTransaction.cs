@@ -63,7 +63,7 @@ internal sealed partial class HardwareDeclarationImport
                 if (imported.State != HwdDocumentResultState.Success)
                     throw new InvalidDataException("Siemens did not report complete import success.");
                 Checkpoint("Before hardware verification");
-                VerifyHardware(project, input);
+                VerifyHardware(project, input, token);
                 var output = stage.CreateSubdirectory("verify");
                 var exported = provider.ExportAsDocuments(output, BaseName);
                 if (exported.State != HwdDocumentResultState.Success)
@@ -118,7 +118,7 @@ internal sealed partial class HardwareDeclarationImport
     private static IEnumerable<DeviceItem> Tree(IEnumerable<DeviceItem> items) =>
         items.SelectMany(item => new[] { item }.Concat(Tree(item.DeviceItems)));
 
-    private static object[] VerifyHardware(Project project, HardwareDeclarationInput input)
+    private static object[] VerifyHardware(Project project, HardwareDeclarationInput input, CancellationToken token = default)
     {
         var doc = input.Document;
         var verified = new List<object>();
@@ -133,6 +133,12 @@ internal sealed partial class HardwareDeclarationImport
             var id = Required(station, "Name");
             var device = devices.Single(d => d.Name == Name(id));
             var items = Tree(device.DeviceItems).Distinct().ToArray();
+            foreach (var candidate in items)
+            {
+                token.ThrowIfCancellationRequested();
+                if (HardwareDeclarationExport.IsDriveItem(candidate))
+                    throw new InvalidDataException($"Startdrive configuration on '{device.Name}' cannot be verified from a hardware declaration.");
+            }
             foreach (var module in Rows(station, "Modules"))
             {
                 var key = id + "/" + Required(module, "Name");

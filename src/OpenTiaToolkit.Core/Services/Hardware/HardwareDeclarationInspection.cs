@@ -190,6 +190,16 @@ internal sealed class HardwareDeclarationInspection
             !exported.SequenceEqual(ArrayOfNames("exportedDevices")) ||
             !skipped.SequenceEqual(ArrayOfNames("skippedDevices")))
             throw new InvalidDataException("Inconsistent export inventory.");
+        string[]? drives = null;
+        if (root.TryGetProperty("startdriveDevices", out _))
+        {
+            drives = ArrayOfNames("startdriveDevices");
+            if (drives.Any(string.IsNullOrWhiteSpace) || drives.Distinct(StringComparer.Ordinal).Count() != drives.Length ||
+                drives.Except(inventory, StringComparer.Ordinal).Any())
+                throw new InvalidDataException("Inconsistent Startdrive device inventory.");
+            if (drives.Length > 0)
+                _warnings.Add("Startdrive configuration is unverified. Read drive telegrams separately in the source project.");
+        }
         bool complete = state == "Success" && skipped.Length == 0;
         if (!complete) _warnings.Add("Partial source export. Review skipped devices.");
         return new
@@ -198,6 +208,7 @@ internal sealed class HardwareDeclarationInspection
             deviceCoverage = complete ? "complete" : "partial",
             nativeState = state,
             deviceCount = inventory.Length,
+            startdriveDevices = drives,
             skippedDevices = skipped
         };
     }
@@ -233,6 +244,8 @@ internal sealed class HardwareDeclarationInspection
             var type = m.Children.TryGetValue("TypeIdentifier", out var value) ? value as YamlMappingNode : null;
             if (value != null && type == null) throw new InvalidDataException("Invalid module TypeIdentifier.");
             var order = type == null ? null : Field(type, "OrderNumber");
+            if (order?.TrimStart().StartsWith("6SL", StringComparison.OrdinalIgnoreCase) == true)
+                _warnings.Add($"Possible SINAMICS component at '{id}'. Startdrive configuration is inspection-only.");
             var gsd = type == null ? null : Field(type, "FileName");
             if (order != null && gsd != null)
                 throw new InvalidDataException($"Conflicting module types at '{id}'.");
