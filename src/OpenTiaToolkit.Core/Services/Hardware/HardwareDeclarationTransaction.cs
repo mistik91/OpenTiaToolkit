@@ -218,6 +218,8 @@ internal sealed partial class HardwareDeclarationImport
                         if (matches.Length != 1 || (subSlot != null && candidates.Length != 1))
                             throw new InvalidDataException($"IO address readback failed at {key} ({direction} {start}).");
                         var address = matches[0].address;
+                        if (baseline != null && address.Length != HardwareDeclarationAddition.LengthBits(identifier, direction))
+                            throw new InvalidDataException($"IO length differs from the preview at {key} ({direction}).");
                         var range = new HardwareIoRange(input.IoController(id), direction, key, address.StartAddress, address.Length);
                         ranges.Add(range);
                         verified.Add(new

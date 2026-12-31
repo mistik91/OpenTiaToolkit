@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using YamlDotNet.RepresentationModel;
@@ -28,6 +29,59 @@ internal static class HardwareDeclarationAddition
         return "OrderNumber:" + Field(type, "OrderNumber") + "/" + Field(type, "Version");
     }
 
+    // Default address lengths in bits measured on the V21.1 MP fixture. Check again on live readback.
+    private static readonly Dictionary<string, (int Input, int Output)> ModuleBits = new(StringComparer.Ordinal)
+    {
+        ["OrderNumber:6ES7 521-1BL00-0AB0/V1.0"] = (32, 0),
+        ["OrderNumber:6ES7 522-1BL00-0AB0/V1.0"] = (0, 32),
+        ["OrderNumber:6ES7 531-7KF00-0AB0/V1.0"] = (128, 0),
+        ["OrderNumber:6ES7 532-5HD00-0AB0/V1.0"] = (0, 64),
+        ["OrderNumber:6ES7 523-1BL00-0AA0/V1.0"] = (16, 16)
+    };
+
+    internal static int LengthBits(string identifier, string direction) =>
+        ModuleBits.TryGetValue(identifier, out var bits) ? direction == "Input" ? bits.Input : bits.Output : 0;
+
+    private static string? CheckIo(HardwareDeclarationDocument source)
+    {
+        var ranges = new List<HardwareIoRange>();
+        foreach (var station in Rows(source.Root, "Devices"))
+        {
+            var modules = Rows(station, "Modules").ToArray();
+            if (Required(modules[0], "Slot") != "1")
+                return "The CPU and ET 200MP head must occupy slot 1.";
+            foreach (var module in modules)
+            {
+                if (module.Children.ContainsKey("IoConfiguration"))
+                    return "Additive IO addresses must be declared on the module's first submodule.";
+                var type = Type(module);
+                if (ModuleBits.ContainsKey(type) &&
+                    (!int.TryParse(Required(module, "Slot"), NumberStyles.None, CultureInfo.InvariantCulture, out var slot) || slot < 2))
+                    return "ET 200MP IO modules require slots starting at 2.";
+                foreach (var sub in Rows(module, "Submodules"))
+                {
+                    if (!sub.Children.TryGetValue("IoConfiguration", out var config)) continue;
+                    if (Required(sub, "Slot") != "1")
+                        return "Additive IO addresses must be declared on submodule slot 1.";
+                    foreach (var direction in new[] { "Input", "Output" })
+                    {
+                        var value = Field((YamlMappingNode)config, direction + "Address");
+                        if (value == null) continue;
+                        var bits = LengthBits(type, direction);
+                        if (bits == 0 || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var start))
+                            return "Unsupported IO direction or address for the selected module.";
+                        var key = Required(station, "Name") + "/" + Required(module, "Name");
+                        // The additive profile has exactly one new IO controller across all new stations.
+                        ranges.Add(new HardwareIoRange("the new controller", direction, key, start, bits));
+                    }
+                }
+            }
+        }
+        try { HardwareIoRange.CheckOverlaps(ranges); }
+        catch (InvalidDataException ex) { return ex.Message; }
+        return null;
+    }
+
     private static bool Supported(HardwareDeclarationDocument source)
     {
         var subnets = Rows(source.Root, "SimaticSubnets").ToArray();
@@ -44,9 +98,7 @@ internal static class HardwareDeclarationAddition
             if (Type(head) is not ("OrderNumber:6ES7 511-1AK02-0AB0/V2.9" or "OrderNumber:6ES7 155-5AA01-0AB0/V4.1"))
                 return false;
             if (modules.Length > 1 && Type(head) != "OrderNumber:6ES7 155-5AA01-0AB0/V4.1") return false;
-            if (modules.Skip(1).Any(m => Type(m) is not ("OrderNumber:6ES7 521-1BL00-0AB0/V1.0" or
-                "OrderNumber:6ES7 522-1BL00-0AB0/V1.0" or "OrderNumber:6ES7 531-7KF00-0AB0/V1.0" or
-                "OrderNumber:6ES7 532-5HD00-0AB0/V1.0" or "OrderNumber:6ES7 523-1BL00-0AA0/V1.0"))) return false;
+            if (modules.Skip(1).Any(m => !ModuleBits.ContainsKey(Type(m)))) return false;
             var ports = Rows(head, "Interfaces").ToArray();
             if (ports.Length != 1 || modules.Skip(1).Any(m => Rows(m, "Interfaces").Any())) return false;
             foreach (var port in ports)
@@ -72,6 +124,8 @@ internal static class HardwareDeclarationAddition
     {
         if (!Supported(source))
             yield return "Use the independent CPU 1511-1 PN and ET 200MP layout with one Ethernet subnet, X1 /24 addresses, no fixed S7SubnetId and no lock mappings.";
+        else if (CheckIo(source) is string issue)
+            yield return issue;
         if (baseline.Safety.BlocksImport || !Covers(baseline, devices, subnets))
             yield return "The current declaration cannot verify the entire existing hardware inventory.";
         IEnumerable<string> Identities(HardwareDeclarationDocument doc) =>
@@ -84,12 +138,24 @@ internal static class HardwareDeclarationAddition
             ids.Intersect(baseline.Objects.Keys.Select(key => key.Split('/').Last()), StringComparer.OrdinalIgnoreCase).Any())
             yield return "Declaration identifiers must be unique across the existing and new hardware.";
         IEnumerable<string> Addresses(HardwareDeclarationDocument doc) =>
-            doc.Objects.Values.SelectMany(row => Rows(row, "Addresses")).Select(row => Required(row, "Address").Split('/')[0]);
+            Rows(doc.Root, "Devices").SelectMany(device => Rows(device, "Modules"))
+                .SelectMany(module => Rows(module, "Interfaces")).SelectMany(port => Rows(port, "Addresses"))
+                .Select(row => Required(row, "Address").Split('/')[0]);
         var addresses = Addresses(source).ToArray();
+        if (addresses.Any(ip => !IsHost(ip)) || addresses.Select(ip => ip.Substring(0, ip.LastIndexOf('.'))).Distinct().Count() != 1)
+            yield return "Use canonical IPv4 host addresses on the same /24 network.";
         if (addresses.Distinct().Count() != addresses.Length)
             yield return "The addition contains duplicate IP addresses.";
         if (Addresses(baseline).Intersect(addresses, StringComparer.OrdinalIgnoreCase).Any())
             yield return "An IP address is already used by the target.";
+    }
+
+    private static bool IsHost(string ip)
+    {
+        var parts = ip.Split('.');
+        return parts.Length == 4 && parts.All(part => byte.TryParse(part, NumberStyles.None,
+            CultureInfo.InvariantCulture, out var value) && value.ToString(CultureInfo.InvariantCulture) == part) &&
+            parts[3] is not ("0" or "255") && parts[0] is not ("0" or "127") && int.Parse(parts[0]) < 224;
     }
 
     // Partition a fresh native export by stable YAML identifiers. Existing rows must match exactly.

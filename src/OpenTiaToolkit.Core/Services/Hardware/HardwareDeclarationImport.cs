@@ -127,6 +127,7 @@ internal sealed partial class HardwareDeclarationImport
             dryRun = true,
             applyAvailable = false,
             nativeImportPerformed = false,
+            hardwareApiInvoked = false,
             blockers = new[] { message },
             source,
             target = projectPath == null ? null : new { projectPath }
@@ -196,6 +197,7 @@ internal sealed partial class HardwareDeclarationImport
             applyAvailable = previewHash != null,
             applyBlockers,
             nativeImportPerformed = false,
+            hardwareApiInvoked = false,
             previewHash,
             target,
             blockers,

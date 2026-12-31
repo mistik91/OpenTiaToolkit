@@ -50,12 +50,20 @@ public sealed class AdditiveDeclarationAcceptanceTests
             args["additive"] = false;
             await Call(command, args, false);
             args["additive"] = true;
-            foreach (var conflict in new[] { yaml.Replace("MainPLC", "Existing"), yaml.Replace("192.168.10.1/", "192.168.0.1/") })
+            foreach (var conflict in new[]
+            {
+                yaml.Replace("MainPLC", "Existing"),
+                yaml.Replace("192.168.10.", "192.168.0."),
+                yaml.Replace("192.168.10.2/", "192.168.11.2/"),
+                yaml.Replace("InputAddress: '32'", "InputAddress: '21'"),
+                yaml.Replace("\r\n", "\n").Replace("Remote1Head\n    Slot: 1", "Remote1Head\n    Slot: 0")
+            })
             {
                 File.WriteAllText(path, conflict);
                 var blocked = await Call(command, args, false);
                 Assert.IsFalse(blocked.TryGetProperty("previewHash", out _));
                 Assert.IsFalse(blocked.GetProperty("nativeImportPerformed").GetBoolean());
+                Assert.IsFalse(blocked.GetProperty("hardwareApiInvoked").GetBoolean());
             }
 
             async Task<JsonElement> Apply(string text, bool success)
@@ -71,9 +79,11 @@ public sealed class AdditiveDeclarationAcceptanceTests
                 }, success);
             }
 
-            var wrongSlot = yaml.Replace("\r\n", "\n").Replace("Remote1Head\n    Slot: 1", "Remote1Head\n    Slot: 0");
-            var bad = await Apply(wrongSlot, false);
+            // TIA generates the interface identifier. Force a late mismatch in the verification export.
+            var mismatch = yaml.Replace("PROFINETinterface_1_1", "UnmatchedInterface");
+            var bad = await Apply(mismatch, false);
             Assert.IsTrue(bad.GetProperty("hardwareApiInvoked").GetBoolean());
+            Assert.AreEqual(3, bad.GetProperty("observedDevices").GetInt32());
             var checks = bad.GetProperty("rollbackChecks");
             foreach (var key in new[] { "exportVerified", "yamlMatches", "lockMatches", "inventoryMatches" })
                 Assert.IsTrue(checks.GetProperty(key).GetBoolean(), checks.GetRawText());
@@ -87,10 +97,12 @@ public sealed class AdditiveDeclarationAcceptanceTests
             await Call("open-project", new() { ["project-path"] = project });
             Assert.AreEqual(project, (await Call("get-project-info")).GetProperty("Path").GetString());
             Assert.AreEqual(original, (await Call("get-hardware-tree")).GetRawText());
-            bad = await Apply(wrongSlot, false);
+            bad = await Apply(mismatch, false);
             Assert.IsTrue(bad.GetProperty("rollbackVerified").GetBoolean(), bad.GetProperty("rollbackChecks").GetRawText());
             Assert.AreEqual(original, (await Call("get-hardware-tree")).GetRawText());
             var result = await Apply(yaml, true);
+            Assert.IsTrue(result.GetProperty("hardwareApiInvoked").GetBoolean());
+            Assert.IsFalse(result.GetProperty("nativeImportPerformed").GetBoolean());
             Assert.IsTrue(result.GetProperty("verified").GetBoolean());
             Assert.IsFalse(result.GetProperty("saved").GetBoolean());
             Assert.AreEqual(6, result.GetProperty("verifiedIo").GetArrayLength());
