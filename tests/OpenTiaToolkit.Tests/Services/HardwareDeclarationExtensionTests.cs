@@ -45,18 +45,53 @@ public sealed class HardwareDeclarationExtensionTests
     }
 
     [TestMethod]
-    public void AppendsOnlySelectedModulesAndPreservesStation()
+    public void ModuleAppendRejectsUnsupportedSubmodulesAndNoncanonicalAddresses()
+    {
+        var source = Example("Modules");
+        var extra = source.Replace("  - Name: ExtraOutputs\n", "    - Name: Spare\n      Slot: 2\n  - Name: ExtraOutputs\n");
+        Assert.AreNotEqual(source, extra);
+        Assert.IsTrue(Issues(extra, new(Controller, [], Member)).Any());
+        Assert.IsTrue(Issues(source.Replace("'120'", "'0120'"), new(Controller, [], Member)).Any());
+    }
+
+    [DataTestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void AppendsOnlySelectedModulesAndPreservesStation(bool reverseLinks, bool stationFirst)
     {
         var baseline = Example("Addition");
         var source = Example("Modules");
+        var links = $"  - Ref: {Controller}\n  - Ref: {Member}\n";
+        if (reverseLinks)
+        {
+            StringAssert.Contains(source, links);
+            source = source.Replace(links, $"  - Ref: {Member}\n  - Ref: {Controller}\n");
+        }
         var extension = new HardwareDeclarationExtension(Controller, [], Member);
-        Assert.AreEqual(0, Issues(source, extension).Length);
         var appended = source.Substring(source.IndexOf("  - Name: ExtraInputs", StringComparison.Ordinal)).Split(new[] { "SimaticSubnets:" }, StringSplitOptions.None)[0];
         var after = baseline.Replace("SimaticSubnets:", appended + "SimaticSubnets:");
-        var result = HardwareDeclarationAddition.Extract(Parse(baseline), Parse(after), extension);
+        if (stationFirst)
+        {
+            baseline = MoveStationFirst(baseline);
+            after = MoveStationFirst(after);
+        }
+        var original = Parse(baseline);
+        Assert.IsNull(extension.Validate(original, Parse(source)));
+        var result = HardwareDeclarationAddition.Extract(original, Parse(after), extension);
+
+        static string MoveStationFirst(string yaml)
+        {
+            var cpu = yaml.IndexOf("- Name: MainPLC", StringComparison.Ordinal);
+            var station = yaml.IndexOf("- Name: Remote1", StringComparison.Ordinal);
+            var network = yaml.IndexOf("SimaticSubnets:", StringComparison.Ordinal);
+            return yaml.Substring(0, cpu) + yaml.Substring(station, network - station) +
+                yaml.Substring(cpu, station - cpu) + yaml.Substring(network);
+        }
         HardwareDeclarationInput.CompareNode(Parse(source).Root, result, "Hardware");
-        foreach (var drift in new[] { after.Replace("Inputs_1", "Changed"), after.Replace("Number: 17", "Number: 22"),
-            after.Replace("192.168.10.2", "192.168.10.9") })
+        foreach (var drift in new[] { after.Replace("Name: Inputs_1", "Name: Changed"), after.Replace("Number: 17", "Number: 22"),
+            after.Replace("192.168.10.2", "192.168.10.9"), after.Replace(links, $"  - Ref: {Member}\n  - Ref: {Controller}\n") })
             Assert.ThrowsException<InvalidDataException>(() => HardwareDeclarationAddition.Extract(Parse(baseline), Parse(drift), extension));
     }
 

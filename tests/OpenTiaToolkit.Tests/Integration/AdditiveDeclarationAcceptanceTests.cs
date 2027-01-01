@@ -168,17 +168,32 @@ public sealed class AdditiveDeclarationAcceptanceTests
             await Call("open-project", new() { ["project-path"] = project });
             Assert.AreEqual(project, (await Call("get-project-info")).GetProperty("Path").GetString());
             var modules = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Et200MpModules.yml"));
+            // Both selected stations exist, but only Remote1 matches this declaration.
+            var network = (await Call("get-hardware-networks")).GetRawText();
+            var tree = (await Call("get-hardware-tree")).GetRawText();
+            var io = (await Call("get-hardware-io-addresses")).GetRawText();
+            File.WriteAllText(path, modules);
+            args["existing-station"] = "Remote2/Remote2Head/PROFINETinterface_1";
+            var mismatchResult = await Call(command, args, false);
+            Assert.IsFalse(mismatchResult.TryGetProperty("previewHash", out _));
+            Assert.IsFalse(mismatchResult.GetProperty("hardwareApiInvoked").GetBoolean());
             args["existing-station"] = "Remote1/Remote1Head/PROFINETinterface";
-            foreach (var conflict in new[] { modules.Replace("Slot: 7", "Slot: 6"), modules.Replace("'120'", "'101'") })
+            var controllerLink = "  - Ref: " + args["existing-controller"];
+            var stationLink = "  - Ref: " + args["existing-station"];
+            modules = modules.Replace("\r\n", "\n");
+            StringAssert.Contains(modules, controllerLink + "\n" + stationLink);
+            modules = modules.Replace(controllerLink + "\n" + stationLink, stationLink + "\n" + controllerLink);
+            foreach (var conflict in new[] { modules.Replace("Slot: 7", "Slot: 6"), modules.Replace("'120'", "'101'"),
+                modules.Replace("  - Name: ExtraOutputs\n", "    - Name: Spare\n      Slot: 2\n  - Name: ExtraOutputs\n") })
             {
                 File.WriteAllText(path, conflict);
                 var blocked = await Call(command, args, false);
                 Assert.IsFalse(blocked.TryGetProperty("previewHash", out _));
                 Assert.IsFalse(blocked.GetProperty("hardwareApiInvoked").GetBoolean());
             }
-            var network = (await Call("get-hardware-networks")).GetRawText();
-            var tree = (await Call("get-hardware-tree")).GetRawText();
-            var io = (await Call("get-hardware-io-addresses")).GetRawText();
+            Assert.AreEqual(tree, (await Call("get-hardware-tree")).GetRawText());
+            Assert.AreEqual(io, (await Call("get-hardware-io-addresses")).GetRawText());
+            Assert.AreEqual(network, (await Call("get-hardware-networks")).GetRawText());
             var rollback = await Apply(modules.Replace("ExtraOutputs_1", "UnexpectedOutputName"), false);
             Assert.IsTrue(rollback.GetProperty("rollbackVerified").GetBoolean());
             Assert.IsTrue(rollback.GetProperty("rollbackChecks").GetProperty("ioMatches").GetBoolean());

@@ -23,6 +23,7 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
     internal string ModuleType { get; private set; } = "";
     internal string Subnet { get; private set; } = "";
     internal string SystemName { get; private set; } = "";
+    private string? _firstSubnetLink;
     private readonly HashSet<string> _members = new(StringComparer.Ordinal);
 
     // The exported interface leaf can repeat under another station. All bindings use the full Ref.
@@ -65,6 +66,7 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
             if (source.DeviceIds.Length != 2 || source.DeviceIds[1] != Remote || !_members.SetEquals(new[] { Member }) ||
                 !baseline.Objects.ContainsKey(Member))
                 return "Require exactly the selected existing-station interface on one existing ET 200MP station.";
+            _firstSubnetLink = Required(Rows(subnet, "Interfaces").First(), "Ref");
             RemoteName = baseline.ProjectName(Remote!);
             var old = baseline.Objects[Remote!];
             var requested = source.Objects[Remote!];
@@ -136,7 +138,10 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
         {
             var key = Required(link, "Ref");
             if (Member != null || !_members.Contains(key)) oldLinks.Add(link);
-            if (_members.Contains(key) || key == Reference) selected.Add(link);
+            // Keep the original order in retained for exact comparison. Match the two
+            // requested links by Ref even if the user's YAML lists the station first.
+            if (field == "Interfaces" && key == _firstSubnetLink) selected.Children.Insert(0, link);
+            else if (_members.Contains(key) || key == Reference) selected.Add(link);
         }
         if (oldLinks.Children.Count != 0 || before.Children.ContainsKey(field)) retained.Add(field, oldLinks);
         if (!before.Equals(retained))

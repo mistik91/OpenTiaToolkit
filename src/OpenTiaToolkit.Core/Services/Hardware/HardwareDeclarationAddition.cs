@@ -58,6 +58,8 @@ internal static class HardwareDeclarationAddition
                 if (ModuleBits.ContainsKey(type) &&
                     (!int.TryParse(Required(module, "Slot"), NumberStyles.None, CultureInfo.InvariantCulture, out var slot) || slot < 2))
                     return "ET 200MP IO modules require slots starting at 2.";
+                if (extension?.Member != null && ModuleBits.ContainsKey(type) && Rows(module, "Submodules").Count() != 1)
+                    return "Each appended IO module requires exactly one submodule in slot 1.";
                 if (extension != null && ModuleBits.ContainsKey(type) &&
                     !Rows(module, "Submodules").Any(s => s.Children.ContainsKey("IoConfiguration")))
                     return "Explicit IO addresses are required when extending an existing IO system.";
@@ -71,10 +73,12 @@ internal static class HardwareDeclarationAddition
                         var value = Field((YamlMappingNode)config, direction + "Address");
                         var bits = LengthBits(type, direction);
                         if (extension != null && value == null && bits != 0)
-                            return "Supply all IO directions on the new station.";
+                            return "Supply all IO directions on the new module.";
                         if (value == null) continue;
                         if (bits == 0 || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var start))
                             return "Unsupported IO direction or address for the selected module.";
+                        if (extension?.Member != null && value != start.ToString(CultureInfo.InvariantCulture))
+                            return "Use canonical decimal IO addresses without leading zeros.";
                         var key = Required(station, "Name") + "/" + Required(module, "Name");
                         // The additive profile has exactly one new IO controller across all new stations.
                         ranges.Add(new HardwareIoRange(extension?.Station ?? "the new controller", direction, key, start, bits));
@@ -190,7 +194,13 @@ internal static class HardwareDeclarationAddition
                 else
                 {
                     if (extension != null && extension.Project(section, id, before, row) is YamlMappingNode projected)
-                        rows.Add(projected);
+                    {
+                        // A retained station can precede its PLC in the target export.
+                        // The append declaration always describes the PLC first.
+                        if (extension.Member != null && section == "Devices" && id == extension.Station)
+                            rows.Children.Insert(0, projected);
+                        else rows.Add(projected);
+                    }
                     else if (!before.Equals(row)) throw new InvalidDataException("Existing hardware changed during addition.");
                     remaining.Remove(id);
                 }

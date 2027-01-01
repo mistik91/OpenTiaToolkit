@@ -130,7 +130,9 @@ Use [Et200MpModules.yml](../examples/hardware-declaration/Et200MpModules.yml) on
 import-hardware-declaration --expected-project-path="C:\Engineering\Copy\Copy.ap21_1" --source-path="C:\Exports\Et200MpModules.yml" --additive=true --existing-controller="MainPLC/SeedCPU/PROFINETinterface_1_1" --existing-station="Remote1/Remote1Head/PROFINETinterface" --dry-run=true
 ```
 
-Include the existing controller and exactly one existing station. Repeat its head, network settings and PROFINET device number. After the head, list only new IO modules in consecutive free slots following the last installed module. The example appends slots 7 and 8 and uses bytes 120–123 in each direction. Omitted modules remain installed. Replacements, deletions, rewiring and changes to existing ranges are unsupported.
+List the controller first and exactly one existing station second. The two subnet interface references can appear in either order. Repeat the station’s head, network settings and PROFINET device number. After the head, list only new IO modules in consecutive free slots following the last installed module, through slot 31. Each new module requires exactly one submodule in slot 1. Supply every applicable input and output start byte in decimal without leading zeros.
+
+The example appends slots 7 and 8 and uses bytes 120–123 in each direction. Omitted modules remain installed. Replacements, deletions, rewiring and changes to existing ranges are unsupported.
 
 Check both `target.existingController` and `target.existingStation` and review all requested ranges against live IO. Repeat both selectors on confirmed apply. Check `verifiedIo`, device count, network bindings and retained modules. After a failure verify rollback and IO readback before continuing. Compile separately and save only with authorization.
 
