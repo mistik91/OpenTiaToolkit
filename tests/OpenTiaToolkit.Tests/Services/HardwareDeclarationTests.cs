@@ -1101,6 +1101,34 @@ public sealed class HardwareDeclarationTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow("WithoutPassword", true)]
+    [DataRow("WithPassword", false)]
+    public void CompletePlcExportStillRequiresProtectionReview(string configuration, bool eligible)
+    {
+        WithPackage(dir =>
+        {
+            WriteSimpleStation(dir);
+            var settings = "AccessProtection: {AccessLevel: NoAccess}, " +
+                "Parameters: {ProtectionLevel: 4, MasterSecretConfiguration: " + configuration + "}";
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation.Replace("Slot: 1", "Slot: 1, " + settings));
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", ["PLC"], "Success", Array.Empty<string>, null, default).Success);
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+            var provenance = source.GetProperty("provenance");
+            Assert.AreEqual("matched", provenance.GetProperty("status").GetString());
+            Assert.AreEqual("complete", provenance.GetProperty("deviceCoverage").GetString());
+            Assert.AreEqual(!eligible, source.GetProperty("safety").GetProperty("blocksImport").GetBoolean());
+
+            var preview = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
+            var report = (JsonElement)preview.Data!;
+            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.AreEqual(eligible, report.GetProperty("applyAvailable").GetBoolean());
+            Assert.AreEqual(eligible, report.TryGetProperty("previewHash", out _));
+        });
+    }
+
     [TestMethod]
     public void QualifiedProtectionDefaultsRemainEligibleInTheirObservedLocations()
     {

@@ -231,6 +231,22 @@ On both tested builds, the handwritten PLC passed software compilation but devic
 
 For a persistence check on a disposable project with native V21.1, compare a fresh export before an independently authorized `save-project` with another after reopening. Check device inventory, YAML and lock mappings. Review any changes from compilation before saving. Keep the original declaration and project archive intact.
 
+### Compile-ready reference configurations
+
+On V21.1 Hotfix 1 the CPU 1511-1 PN V2.9 compiled with zero errors in three disposable reference projects once both required credentials were configured. The YAML examples themselves contain no credentials. Keep a project archive for the configured reference.
+
+| Reference | Initial PLC errors | After full-access password | After confidential configuration protection | First protected PLC warnings |
+| --- | ---: | ---: | ---: | ---: |
+| [Standalone](../examples/hardware-declaration/HandPLC.yml) | 3 | 2 | 0 | 1 |
+| [ET 200SP](../examples/hardware-declaration/Et200Sp.yml) | 3 | 2 | 0 | 1 |
+| [ET 200MP](../examples/hardware-declaration/Et200Mp.yml) | 3 | 2 | 0 | 2 |
+
+The CPU retained `AccessLevel: NoAccess`. The confidential configuration password resolved both remaining errors without a separate certificate change. Both remote stations compiled with zero errors and warnings. After explicit save and reopen in a fresh session all five device compiles reported zero errors and warnings. These were repeat compiles, so retain the first warnings in the report.
+
+**File equality cannot establish credential preservation.** Setting only the full-access password left the YAML and lock byte-identical to the initial export. Importing these access-only exports into fresh empty projects reproduced all three PLC errors even though verification passed. A matching export cannot distinguish an unset full-access password from a configured one in these fixtures.
+
+Protecting confidential configuration changed only `MasterSecretConfiguration` from `WithoutPassword` to `WithPassword` in the YAML. The lock stayed identical. The toolkit reported complete device coverage and blocked import approval for each protected export. No protected package was applied. Native restoration of protected credentials remains untested. Keep the protected source and use the [qualification procedure](CLI_TESTING.md#compile-ready-plc-references) for independent controls. Never edit a protection marker to gain approval.
+
 ## Hardware declaration export
 
 Available in preview.15. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
