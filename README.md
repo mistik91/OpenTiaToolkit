@@ -115,7 +115,7 @@ Blueprints orchestrate reviewed steps sequentially. Earlier successful steps rem
 
 ## What you can automate
 
-Use the [command index](docs/COMMAND_INDEX.md) to find a task or [open the searchable preview.15 index](docs/assets/command-index-preview.15.html) for offline use. Open the saved HTML in a browser.
+Use the [command index](docs/COMMAND_INDEX.md) to find a task or [open the searchable source index](docs/assets/command-index-preview.15.html) for offline use. Open the saved HTML in a browser.
 
 Independent preview.8 acceptance covers a smaller set of targets and operations. Consult the [qualification matrix](docs/PREVIEW8_ACCEPTANCE.md) and validate other workflows on a disposable project before use.
 

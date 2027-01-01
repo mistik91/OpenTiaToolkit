@@ -64,7 +64,8 @@ internal sealed partial class HardwareDeclarationImport
         {
             additive = baseline != null, dryRun = false, previewHash = hash, projectPath, nativeImportPerformed = invoked && baseline == null,
             hardwareApiInvoked = invoked && baseline != null,
-            provisionStation = pair?.Station, credentialsProvisioned = pair != null && verified,
+            provisionStation = pair?.Station,
+            credentialsProvisioned = pair == null ? null : PlcCredentialPair.Outcome(status, verified),
             transactionStatus = status, nativeState, messages, diagnostics, observedDevices,
             applied = status == "unknown" ? (bool?)null : status == "committed",
             verified, verifiedIo, rollbackChecks, rollbackVerified = status == "rolledBack",

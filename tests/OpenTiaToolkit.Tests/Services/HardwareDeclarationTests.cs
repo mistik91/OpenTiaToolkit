@@ -1156,25 +1156,73 @@ public sealed class HardwareDeclarationTests
         Assert.IsFalse(PlcCredentialPair.Supports(Parse(SimpleStation), "PLC"));
     }
 
+    private static void WriteProvisioningSource(DirectoryInfo dir, string settings = "")
+    {
+        WriteSimpleStation(dir);
+        File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation
+            .Replace("OrderNumber: CPU, Version: V1.0", "OrderNumber: 6ES7 511-1AK02-0AB0, Version: V2.9")
+            .Replace("Slot: 1", "Slot: 1" + settings));
+    }
+
     [TestMethod]
-    public void HardwareImportApprovalCannotAuthorizeCredentialWrites()
+    public void HardwareImportApprovalBindsCredentialPairAndBothRevisions()
     {
         WithPackage(dir =>
         {
-            WriteSimpleStation(dir);
+            WriteProvisioningSource(dir);
             var reader = new HardwareDeclarationInspection();
             var source = (JsonElement)reader.Inspect(Path.Combine(dir.FullName, Yaml), null).Data!;
-            string Hash(PlcCredentialPair? pair)
+            string Hash(string? id, long access = 1, long confidential = 2)
             {
+                using var pair = id == null ? null : new PlcCredentialPair("PLC", id, (target, secret) =>
+                {
+                    bool full = target.EndsWith("/Access", StringComparison.Ordinal);
+                    Assert.AreEqual("OpenTiaToolkit/PLC/" + id + (full ? "/Access" : "/Confidential"), target);
+                    secret.AppendChar(full ? 'A' : 'B');
+                    return full ? access : confidential;
+                });
                 var response = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input, pair: pair);
                 return ((JsonElement)response.Data!).GetProperty("previewHash").GetString()!;
             }
-            using var pair = new PlcCredentialPair("PLC", Guid.NewGuid().ToString("D"));
-            using var changed = new PlcCredentialPair("PLC", Guid.NewGuid().ToString("D"));
-            Assert.AreNotEqual(Hash(null), Hash(pair));
-            Assert.AreNotEqual(Hash(pair), Hash(changed));
-            Assert.AreEqual(Hash(pair), Hash(pair));
+            var id = Guid.NewGuid().ToString("D");
+            var hash = Hash(id);
+            Assert.AreNotEqual(Hash(null), hash);
+            Assert.AreNotEqual(Hash(Guid.NewGuid().ToString("D")), hash);
+            Assert.AreNotEqual(Hash(id, access: 3), hash);
+            Assert.AreNotEqual(Hash(id, confidential: 4), hash);
+            Assert.AreEqual(Hash(id), hash);
         });
+    }
+
+    [DataTestMethod]
+    [DataRow("modified")]
+    [DataRow("populated")]
+    [DataRow("protected")]
+    [DataRow("wrong-station")]
+    public void IneligibleImportNeverReadsCredentials(string reason)
+    {
+        WithPackage(dir =>
+        {
+            WriteProvisioningSource(dir, reason == "protected" ? ", Parameters: {MasterSecretConfiguration: WithPassword}" : "");
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(dir.FullName, Yaml), null).Data!;
+            using var pair = new PlcCredentialPair(reason == "wrong-station" ? "Other" : "PLC",
+                Guid.NewGuid().ToString("D"), (_, _) => throw new AssertFailedException("Unexpected vault lookup."));
+            var response = HardwareDeclarationImport.Preview(source, "target", "session", reason == "modified",
+                reason == "populated" ? ["Existing"] : [], [], [], reader.Input, pair: pair);
+            var report = (JsonElement)response.Data!;
+            Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+        });
+    }
+
+    [TestMethod]
+    public void UncertainProvisioningCannotClaimCredentialsAreAbsent()
+    {
+        Assert.IsNull(PlcCredentialPair.Outcome("unknown", false));
+        Assert.IsNull(PlcCredentialPair.Outcome("committed", false));
+        Assert.AreEqual(false, PlcCredentialPair.Outcome("rolledBack", false));
+        Assert.AreEqual(true, PlcCredentialPair.Outcome("committed", true));
     }
 
     [TestMethod]

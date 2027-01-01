@@ -90,12 +90,9 @@ internal sealed partial class HardwareDeclarationImport
                         ExistingRanges(project, baseline, reference.Split('/')[0], execution.CancellationToken), member);
                 }
             }
-            var station = args.GetString("device-name");
-            if (provision && !PlcCredentialPair.Supports(input.Document, station))
-                return Blocked("Select the declared CPU 1511-1 PN V2.9 station by exact device name.");
-            using var pair = provision ? PlcCredentialPair.Open(station, args.GetString("credential-id")) : null;
-            if (provision && pair == null)
-                return Blocked("Two distinct Windows generic credentials are required for this PLC.");
+            using var pair = provision
+                ? new PlcCredentialPair(args.GetString("device-name"), args.GetString("credential-id"))
+                : null;
             var preview = Preview(source, path, review.Session, project.IsModified,
                 devices.Select(d => d.Name).ToArray(), proxies, subnets, input, additive, baseline, pair);
             if (!preview.Success) return preview;
@@ -210,6 +207,13 @@ internal sealed partial class HardwareDeclarationImport
             blockers.Add("Startdrive configuration cannot be verified from a hardware declaration. Review the source drive telegrams.");
 
         var applyBlockers = input.Check(source);
+        if (pair != null && blockers.Count == 0 && applyBlockers.Length == 0)
+        {
+            if (additive || !PlcCredentialPair.Supports(input.Document, pair.Station))
+                return Blocked("Select the declared CPU 1511-1 PN V2.9 station by exact device name in a new project.");
+            if (!pair.Load())
+                return Blocked("Two distinct Windows generic credentials are required for this PLC.");
+        }
         string? previewHash = blockers.Count == 0 && applyBlockers.Length == 0 ? TextExchangeFiles.Hash(new
         {
             session,
@@ -235,11 +239,10 @@ internal sealed partial class HardwareDeclarationImport
             blockers,
             source
         });
-        return blockers.Count == 0
-            ? CommandResult.CreateSuccess(report, applyBlockers.Length == 0
-                ? pair == null ? "Review coverage and settings before applying. Compilation and native importability are unverified."
-                    : "Review the import and both password writes on the new PLC. Compile separately after commit."
-                : "Inspection only. Review applyBlockers.")
-            : CommandResult.CreateValidationFailure(string.Join(" ", blockers), report);
+        if (blockers.Count != 0) return CommandResult.CreateValidationFailure(string.Join(" ", blockers), report);
+        if (applyBlockers.Length != 0) return CommandResult.CreateSuccess(report, "Inspection only. Review applyBlockers.");
+        return CommandResult.CreateSuccess(report, pair == null
+            ? "Review coverage and settings before applying. Compilation and native importability are unverified."
+            : "Review the import and both password writes on the new PLC. Compile separately after commit.");
     }
 }

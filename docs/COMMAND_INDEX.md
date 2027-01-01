@@ -4,7 +4,7 @@ Choose a task, then expand its row. Open a command to see its parameters and def
 
 [PLC hardware and programming](#plc-hardware-and-programming) · [WinCC Unified](#wincc-unified-engineering) · [Projects and team workflows](#tia-projects-and-team-workflows) · [Examples](#examples)
 
-**Search offline.** Open the [preview.15 HTML index](assets/command-index-preview.15.html) locally from the installer or download the raw file. Try `LAD`, `trend logging` or `audit-hardware-tag-mappings`. You can search and see required arguments offline. Links to the full reference need an internet connection.
+**Search offline.** Download the raw [source HTML index](assets/command-index-preview.15.html) and open it locally. The earlier preview.15 installer candidate includes 215 shared commands and lacks `import-and-provision-plc`. Try `LAD`, `trend logging` or `audit-hardware-tag-mappings`. You can search and see required arguments offline. Links to the full reference need an internet connection.
 
 **Before changing a project**, check the [Portal version and installed components](TIA_PORTAL_VERSION_SUPPORT.md) and confirm the target. Start with a project copy, preview changes where supported and read back the result. Each group lists related commands. Run only the ones your task requires.
 

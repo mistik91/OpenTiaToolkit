@@ -19,11 +19,22 @@ internal sealed class PlcCredentialPair : IDisposable
     internal long AccessRevision { get; private set; }
     internal long ConfidentialRevision { get; private set; }
 
-    internal PlcCredentialPair(string station, string id)
+    private readonly Func<string, SecureString, long> _read;
+
+    internal PlcCredentialPair(string station, string id, Func<string, SecureString, long>? read = null)
     {
         Station = station;
-        Id = id;
+        Id = Guid.ParseExact(id, "D").ToString("D");
+        _read = read ?? Read;
     }
+
+    // Only a verified commit or verified absence of a commit establishes the final state.
+    internal static bool? Outcome(string status, bool verified) => status switch
+    {
+        "committed" when verified => true,
+        "rolledBack" or "notStarted" => false,
+        _ => null
+    };
 
     internal static bool ValidRequest(CommandArgs args) =>
         args.Keys.All(k => k.ToLowerInvariant() is "device-name" or "credential-id" or "expected-project-path"
@@ -41,20 +52,13 @@ internal sealed class PlcCredentialPair : IDisposable
     }
 
     // Only read the two application-owned generic targets. No free-form vault lookup or secret arguments.
-    internal static PlcCredentialPair? Open(string station, string id)
+    internal bool Load()
     {
-        var pair = new PlcCredentialPair(station, Guid.ParseExact(id, "D").ToString("D"));
-        try
-        {
-            var prefix = "OpenTiaToolkit/PLC/" + pair.Id + "/";
-            pair.AccessRevision = Read(prefix + "Access", pair.Access);
-            pair.ConfidentialRevision = Read(prefix + "Confidential", pair.Confidential);
-            if (pair.AccessRevision != 0 && pair.ConfidentialRevision != 0 && !Equal(pair.Access, pair.Confidential))
-                return pair;
-        }
-        catch (Exception) { pair.Dispose(); throw; }
-        pair.Dispose();
-        return null;
+        var prefix = "OpenTiaToolkit/PLC/" + Id + "/";
+        AccessRevision = _read(prefix + "Access", Access);
+        if (AccessRevision == 0) return false;
+        ConfidentialRevision = _read(prefix + "Confidential", Confidential);
+        return ConfidentialRevision != 0 && !Equal(Access, Confidential);
     }
 
     private static bool Equal(SecureString a, SecureString b)

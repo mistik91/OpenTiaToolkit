@@ -166,6 +166,8 @@ For project integrity and existing PLC tag checks, use the native V21.1 worker a
 
 [Hardware declaration import](HARDWARE_AUTOMATION.md#hardware-declaration-import) requires the native V21.1 worker. Check `data.hardwareDeclarationImport.applyAvailable` in `capabilities` and `data.applyAvailable` in the preview. Older workers may expose only the preview.
 
+[New PLC provisioning](HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) requires the post-candidate source build and the native V21.1 worker. Check for `import-and-provision-plc` as well as native import availability. Qualification covers a CPU 1511-1 PN V2.9 in an empty standalone project on V21.1 Hotfix 1.
+
 [Device compilation](HARDWARE_AUTOMATION.md#device-compilation) is available in both worker builds for standalone projects. It depends on the selected station exposing a Siemens device compiler. Live tests of device compilation and hardware declaration persistence used native V21.1 both before and after Hotfix 1. The intermittent session loss during verification did not recur in the repeat run. Its cause remains unknown.
 
 [Hardware declaration export](HARDWARE_AUTOMATION.md#hardware-declaration-export) requires the native V21.1 profile, a standalone project and an appropriate STEP 7 license. Check `data.hardwareDeclarationExport.available` in the `capabilities` response and review device coverage after export. See the [preview.15 qualification report](PREVIEW15_ACCEPTANCE.md) for the tested round trip, blocked cases and compiler diagnostics.

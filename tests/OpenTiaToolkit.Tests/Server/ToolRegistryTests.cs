@@ -27,6 +27,7 @@ namespace OpenTiaToolkit.Tests.Server
         [DataRow("import-plc-alarm-text-list")]
         [DataRow("export-hardware-declaration")]
         [DataRow("import-hardware-declaration")]
+        [DataRow("import-and-provision-plc")]
         [DataRow("inspect-hardware-declaration")]
         [DataRow("export-library-texts")]
         [DataRow("import-library-texts")]
@@ -691,11 +692,13 @@ namespace OpenTiaToolkit.Tests.Server
         }
 
         [DataTestMethod]
-        [DataRow(true)]
-        [DataRow(false)]
-        public async Task ImportWaitsForTransactionOutcomeAfterTimeoutOrCancellation(bool timeout)
+        [DataRow("import-hardware-declaration", true)]
+        [DataRow("import-hardware-declaration", false)]
+        [DataRow("import-and-provision-plc", true)]
+        [DataRow("import-and-provision-plc", false)]
+        public async Task ImportWaitsForTransactionOutcomeAfterTimeoutOrCancellation(string name, bool timeout)
         {
-            var descriptor = Descriptor("import-hardware-declaration");
+            var descriptor = Descriptor(name);
             descriptor.EnforcesResolvedFilePolicy = true;
             var session = new FakeToolSession(descriptor);
             var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

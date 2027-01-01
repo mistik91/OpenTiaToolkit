@@ -220,7 +220,8 @@ The vendor-free regression `CompletePlcExportStillRequiresProtectionReview` chec
 
 Use the [credential setup](HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) with disposable Windows generic entries and a new pair ID for each case. Use three independent copies of an archived empty project on a licensed native V21.1 worker. Test the original HandPLC, Et200Sp and Et200Mp declarations. Never write temporary secrets into the test report.
 
-- Require refusal for missing or identical credentials, wrong station, wrong project and a credential revision changed between preview and apply. Check that the target remains empty.
+- Verify a protected export stays inspection-only without credential entries. Require refusal for missing or identical credentials, wrong station, wrong project, ordinary import approval, missing confirmation and a credential revision changed between preview and apply. Check that the target remains empty.
+- Confirm that a populated target is rejected even when the requested credential pair is missing. Test missing transaction outcomes and cancellation with the host tests. Never infer that credentials were absent after loss of a response.
 - On a disposable target only, exercise a confidential password rejected by the Siemens policy. Verify rollback with empty device and network reads and reject replay of the consumed approval.
 - Preview again with a valid pair, apply, verify the in-memory commit and reject replay. Compile every station and inspect the protected export. Save the owned test project explicitly. Reopen a copy in a fresh worker and compare inventory, tree, IO, networks, YAML, lock and manifest. Compile again. Check the original empty archive hash and remove only the temporary test entries.
 
