@@ -4,6 +4,42 @@ OpenTiaToolkit exposes vendor-neutral TIA Portal hardware primitives. A device-s
 
 The toolkit checks the selected controller interface, I/O system and subnet before adding an AutomationML station. Resolve any target conflicts in preview before applying. [AutomationML configuration](AUTOMATIONML.md) · [Preview.12 release notes](RELEASE_NOTES_1.0.0-preview.12.md)
 
+## Compare hardware declarations offline
+
+The source build after preview.15 qualification adds two read-only commands for both worker profiles. No Portal session, license check or live catalog lookup occurs. Use absolute paths and keep each file beside its original companions. The [inspector's file limits and MCP policy](#offline-hardware-declaration-inspection) apply to both packages, including the optional lock and manifest.
+
+```text
+compare-hardware-declaration --source-path="C:\Exports\Before\Hardware.yml" --comparison-path="C:\Exports\After\Hardware.yml"
+```
+
+The first file is the baseline. Use `changes` to locate additions, removals and changed fields by path and source line. Named devices, modules, submodules, interfaces, subnets and IO systems match by exact declaration identifier. Membership lists match by interface reference. Renames appear as removal and addition. A reorder of shared rows produces `orderChanged`. Other lists compare by position. Comments, mapping order and scalar quoting are ignored. Scalar text is compared exactly.
+
+- Check `declarationEqual` and `nameMappingsEqual` separately. A `lockName` difference refers to a project display name mapping. Added or removed subtrees count once. `changeCount` and `counts` cover all declaration and mapping differences. Only the first 200 are listed when `truncated=true`.
+- Check `yamlBytesEqual`, `lockBytesEqual` and `manifestBytesEqual` for file identity. Two absent companions compare equal. Review both `source.provenance` and `comparison.provenance` even with zero changes. Manifest differences alone do not increment the change count. The export log is excluded.
+- Structural fields such as IO starts, firmware, slots and IP addresses can show old and new values. Parameter values are withheld and unknown keys appear as `field`. Installation dates remain visible as `InstallationDate` changes so you can distinguish them from IO and protection changes. Treat reports as private engineering data.
+- Identical declarations can be incomplete or differ in [PLC credential state](#compile-ready-reference-configurations). For a real round trip also compare live device, tree, IO and network reads and compile separately.
+
+## Analyze hardware compatibility offline
+
+```text
+analyze-hardware-compatibility --source-path="C:\Exports\Before\Hardware.yml"
+```
+
+Review `nextStep` and `blockers` before using the per-device suggestions. `inspectionOnly` means stop. `reviewSourceCoverage` means the source has unknown coverage, as with a handwritten example. `reviewNativePreview` means a complete manifest was found and this screen found no blocker. No result validates a target, issues an approval hash or proves importability.
+
+| Device route | Suggested next check |
+| --- | --- |
+| `preserveAndReview` | Preserve protected or failsafe configurations and obtain an engineering review. |
+| `driveReview` | Check the original [Startdrive configuration and telegrams](#startdrive-and-sinamics-coverage). |
+| `gsdLayoutReview` | [Compare a GSDML profile](#compare-gsdml-slots-offline) before considering a separate station layout plan. |
+| `manualReview` | Identify omitted equipment or check [exact variants rejected on V21.1 HF1](#et-200mp-and-module-variants). |
+| `catalogReview` | Verify unfamiliar hardware against the intended catalog and firmware. |
+| `nativePreviewReview` | A station head matches a reference fixture. Review every module and the whole package before a separate native preview. |
+
+`devices` lists declared rows and omissions recorded by a matching manifest. A stale manifest cannot supply missing equipment. Review all `reasons` even when one route takes precedence. The screen also flags the CPU 1514SP F-2 PN article observed missing in the mixed-project export. `inspectionSafety` retains the original inspector's findings. `referenceHead` and `matchesProvisioningCpu` describe hardware matches only. Neither implies approval for the station or the package.
+
+The mixed-project qualification reported four stations requiring safety review, nine GSDML devices, eight drives and three other omissions. Repeated exports compared equal but both covered only 12 of 24 devices.
+
 ## Offline hardware declaration inspection
 
 Available in preview.15. Use either worker with no open project. Point the CLI or MCP tool at one UTF-8 declaration, including files with the double extension `.hwl.yml`. Use an absolute path because the worker has its own working directory. After a Release build, open a fresh PowerShell session in the repository root and try the [handwritten PLC example](../examples/hardware-declaration/HandPLC.yml). The first three lines select the matching local worker for this shell.

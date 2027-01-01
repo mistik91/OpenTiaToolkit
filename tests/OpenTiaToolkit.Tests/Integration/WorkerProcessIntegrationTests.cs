@@ -309,6 +309,51 @@ namespace OpenTiaToolkit.Tests.Integration
             }
         }
 
+        [DataTestMethod]
+        [DataRow("compare-hardware-declaration")]
+        [DataRow("analyze-hardware-compatibility")]
+        public async Task Worker_OfflineAnalysisEnforcesPolicyOnEachPackage(string name)
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "hwd-" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                const string yaml = "Devices: [{Name: PLC, Modules: [{Name: CPU, Slot: 1, TypeIdentifier: {OrderNumber: X, Version: V1}}]}]";
+                var path = Path.Combine(directory.FullName, "PLC.yml");
+                File.WriteAllText(path, yaml);
+                using var worker = await WorkerProcessTransport.StartAsync(ResolveWorkerPath(), TimeSpan.FromSeconds(30), CancellationToken.None);
+                var command = (await worker.GetCommandsAsync(CancellationToken.None)).Single(c => c.Name == name);
+                Assert.AreEqual(CommandRisk.ReadOnly, command.Risk);
+                Assert.IsTrue(command.EnforcesResolvedFilePolicy);
+                Assert.IsTrue(command.Parameters.All(p => p.Kind == CommandParameterKind.Path && p.Required));
+                var args = new Dictionary<string, JsonElement> { ["source-path"] = JsonSerializer.SerializeToElement(path) };
+                if (name == "compare-hardware-declaration")
+                {
+                    path = Path.Combine(directory.FullName, "Candidate.hwl.yml");
+                    File.WriteAllText(path, yaml);
+                    args["comparison-path"] = JsonSerializer.SerializeToElement(path);
+                }
+                var invocation = new CommandInvocation
+                {
+                    CommandName = name,
+                    Arguments = args,
+                    FilePolicy = new CommandFilePolicy { AllowedRoots = new[] { directory.FullName }, MaxInputFileBytes = 128 }
+                };
+                var result = await worker.ExecuteAsync(invocation, CancellationToken.None);
+                Assert.IsTrue(result.Success, result.Message);
+                Assert.IsFalse(result.Data!.Value.GetProperty("nativeValidationPerformed").GetBoolean());
+                foreach (var suffix in new[] { ".tia.lock.json", ".opentia.json", ".yml" })
+                {
+                    var deniedPath = Path.ChangeExtension(path, suffix);
+                    File.WriteAllText(deniedPath, new string('x', 129));
+                    var denied = await worker.ExecuteAsync(invocation, CancellationToken.None);
+                    Assert.IsFalse(denied.Success);
+                    Assert.AreEqual(ErrorCode.PolicyDenied, denied.Error!.Code, denied.Message);
+                    File.Delete(deniedPath);
+                }
+            }
+            finally { directory.Delete(recursive: true); }
+        }
+
         [TestMethod]
         public async Task Worker_InspectsOfflineAndEnforcesPolicyOnHardwareCompanionsAndGsdml()
         {

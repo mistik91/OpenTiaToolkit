@@ -80,6 +80,8 @@ public sealed class CommandFilePolicy
         string.Equals(command, "export-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
         IsHardwareImport(command) ||
         string.Equals(command, "inspect-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "compare-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "analyze-hardware-compatibility", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "export-library-texts", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "import-library-texts", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "validate-plc-tags", StringComparison.OrdinalIgnoreCase) ||

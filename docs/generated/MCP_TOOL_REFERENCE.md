@@ -10,6 +10,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `add-project-to-multiuser-server` | Multiuser | `server-alias`, `project-path`, `confirm` | Adds a closed single-user TIA project to a configured Project Server. |
 | `add-scl-source-transaction-operation` | PLC | `transaction-id`, `source-path`, `group-path`, `type-group-path`, `depends-on`, `confirm` | Adds validated SCL source import and exact generated-block replacement to a persistent PLC code transaction |
 | `add-simaticml-transaction-operation` | PLC | `transaction-id`, `input-path`, `baseline-path`, `group-path`, `allow-flgnet-topology`, `allowed-change-paths`, `depends-on`, `confirm` | Adds a baseline-bound SimaticML block or PLC type patch to a persistent PLC code transaction |
+| `analyze-hardware-compatibility` | Hardware | `source-path` | Screen a hardware declaration offline for import blockers and suggested workflows for declared and skipped devices. No catalog lookup or approval. |
 | `apply-automationml` | Hardware | `source-path`, `dry-run`, `confirm` | Previews and applies AR APC AutomationML configuration with guarded additions to existing projects |
 | `apply-block-document-import` | PLC | `apply-token`, `confirm` | Applies an exact-target SIMATIC SD plan and hash-verifies rollback after verification or compile failure |
 | `apply-blueprint` | V21 | `apply-token`, `confirm` | Applies a previously reviewed blueprint plan using its state-bound one-use token. |
@@ -33,6 +34,7 @@ Generated from the same runtime command catalog used by the CLI. Every command b
 | `close-project` | Portal | `save`, `confirm` | Closes the currently open project |
 | `close-tia-portal` | Portal | `confirm` | Closes the current TIA Portal instance |
 | `commit-multiuser-session` | Multiuser | `comment`, `require-up-to-date`, `require-no-conflicts`, `confirm` | Blocks unsupported automated local-session check-in and directs the caller to TIA Portal. |
+| `compare-hardware-declaration` | Hardware | `source-path`, `comparison-path` | Compare two hardware declarations offline, including IO, networks, lock names and export coverage. No live verification. |
 | `compare-software` | PLC | `plc-name`, `target`, `output-path` | Compares PLC software to the online target |
 | `compile-device` | Hardware | `expected-project-path`, `device-name`, `confirm` | Runs the Siemens device compiler for one station, including hardware, without saving or downloading |
 | `compile-software` | PLC | `plc-name`, `password` | Compiles the PLC software |

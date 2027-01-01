@@ -29,6 +29,8 @@ namespace OpenTiaToolkit.Tests.Server
         [DataRow("import-hardware-declaration")]
         [DataRow("import-and-provision-plc")]
         [DataRow("inspect-hardware-declaration")]
+        [DataRow("compare-hardware-declaration")]
+        [DataRow("analyze-hardware-compatibility")]
         [DataRow("export-library-texts")]
         [DataRow("import-library-texts")]
         [DataRow("apply-blueprint")]

@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **216**
+Commands: **218**
 
 ## Devices
 
@@ -24,6 +24,14 @@ Gets detailed information about a device item
 | `item-name` | String | yes |  | The name of the device item |
 
 ## Hardware
+
+### analyze-hardware-compatibility
+
+Screen a hardware declaration offline for import blockers and suggested workflows for declared and skipped devices. No catalog lookup or approval.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `source-path` | Path | yes |  | Exact .yml or .hwl.yml file with any original companions |
 
 ### apply-automationml
 
@@ -75,6 +83,15 @@ Checks whether a hardware module or submodule can be plugged at a target positio
 | `type-identifier` | String | yes |  | TIA hardware type identifier |
 | `item-name` | String | yes |  | Name for the new hardware item |
 | `position-number` | Integer | yes |  | Target slot or subslot position |
+
+### compare-hardware-declaration
+
+Compare two hardware declarations offline, including IO, networks, lock names and export coverage. No live verification.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `source-path` | Path | yes |  | Baseline .yml or .hwl.yml file |
+| `comparison-path` | Path | yes |  | Candidate .yml or .hwl.yml file |
 
 ### compile-device
 
