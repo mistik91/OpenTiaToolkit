@@ -115,7 +115,7 @@ Blueprints orchestrate reviewed steps sequentially. Earlier successful steps rem
 
 ## What you can automate
 
-Use the [command index](docs/COMMAND_INDEX.md) to find a task or [open the searchable preview.15 index](docs/assets/command-index-preview.15.html) for offline use. Open the saved HTML in a browser.
+Use the [command index](docs/COMMAND_INDEX.md) to find a task or [open the searchable source index](docs/assets/command-index-preview.15.html) for offline use. Open the saved HTML in a browser.
 
 Independent preview.8 acceptance covers a smaller set of targets and operations. Consult the [qualification matrix](docs/PREVIEW8_ACCEPTANCE.md) and validate other workflows on a disposable project before use.
 
@@ -144,7 +144,7 @@ For visual HMI work, start a capture-ready TIA session, open the intended screen
 | Simulation | PLCSIM Advanced is optional and required for simulator download/behavior workflows; physical PLC downloads are outside those guarded workflows |
 | Drives and collaboration | Appropriate Startdrive and Multiuser/Project Server components and licenses are required |
 
-Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 215 commands in the source tree. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
+Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 216 commands in the source tree, including [new PLC provisioning](docs/HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) added after candidate qualification. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
 
 ## Architecture and safety
 

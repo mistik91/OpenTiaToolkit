@@ -61,7 +61,7 @@ public sealed class CommandDispatcher
                     started,
                     ErrorCode.WorkerUnavailable,
                     ex.InnerException?.Message ?? ex.Message);
-                if (!decision.Preview && descriptor.Name == "import-hardware-declaration")
+                if (!decision.Preview && CommandFilePolicy.IsHardwareImport(descriptor.Name))
                 {
                     outcome.Message += " Hardware import outcome unknown. Inspect the project before retrying.";
                     outcome.Error!.Message = outcome.Message;

@@ -43,6 +43,7 @@ namespace OpenTiaToolkit.Tests.Application
             var arguments = new Dictionary<string, JsonElement>
             {
                 ["dry-run"] = Json("true"),
+                ["credential-id"] = Json("\"89374a63-3256-4c51-a0a5-391765349fc0\""),
                 ["safety-password-env"] = Json("\"OPENTIA_SAFETY_PASSWORD\"")
             };
 
@@ -52,6 +53,7 @@ namespace OpenTiaToolkit.Tests.Application
             Assert.AreEqual(1, transport.CallCount);
             Assert.IsTrue(journal.Records[0].Preview);
             Assert.AreEqual("[REDACTED]", journal.Records[0].RedactedArguments["safety-password-env"]);
+            Assert.AreEqual("[REDACTED]", journal.Records[0].RedactedArguments["credential-id"]);
         }
 
         [TestMethod]
@@ -82,11 +84,12 @@ namespace OpenTiaToolkit.Tests.Application
         }
 
         [DataTestMethod]
-        [DataRow(false)]
-        [DataRow(true)]
-        public async Task LostHardwareImportResponseRequiresRecoveryOnlyForApply(bool preview)
+        [DataRow("import-hardware-declaration", false)]
+        [DataRow("import-hardware-declaration", true)]
+        [DataRow("import-and-provision-plc", false)]
+        [DataRow("import-and-provision-plc", true)]
+        public async Task LostHardwareImportResponseRequiresRecoveryOnlyForApply(string name, bool preview)
         {
-            const string name = "import-hardware-declaration";
             var dispatcher = new CommandDispatcher(
                 new RecordingTransport { Failure = new IOException("pipe closed") },
                 new MutationPolicy(), new RecordingJournal(),
@@ -108,6 +111,7 @@ namespace OpenTiaToolkit.Tests.Application
             {
                 var report = outcome.Data.GetValueOrDefault();
                 Assert.AreEqual("unknown", report.GetProperty("transactionStatus").GetString());
+                Assert.IsFalse(report.TryGetProperty("credentialsProvisioned", out _));
                 Assert.IsTrue(report.GetProperty("recoveryRequired").GetBoolean());
                 Assert.IsFalse(report.GetProperty("verified").GetBoolean());
             }

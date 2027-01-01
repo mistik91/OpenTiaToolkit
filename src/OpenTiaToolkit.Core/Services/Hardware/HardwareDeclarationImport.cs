@@ -23,13 +23,13 @@ internal sealed partial class HardwareDeclarationImport
         return new { available, previewOnly = false, applyAvailable = available, unavailableReason = available ? null : Requirement };
     }
 
-    internal Task<CommandResult> ExecuteAsync(CommandArgs args, CommandExecutionContext execution)
+    internal Task<CommandResult> ExecuteAsync(CommandArgs args, CommandExecutionContext execution, bool provision = false)
     {
 #if OPENTIA_NATIVE_V211
         if (TiaPortalAssemblyResolver.SupportsNativeV211)
         {
             execution.CancellationToken.ThrowIfCancellationRequested();
-            return _session.RunExclusiveAsync(() => Task.FromResult(Run(args, execution)));
+            return _session.RunExclusiveAsync(() => Task.FromResult(Run(args, execution, provision)));
         }
 #endif
         return Task.FromResult(CommandResult.CreateValidationFailure(Requirement, NativeCapability()));
@@ -41,11 +41,13 @@ internal sealed partial class HardwareDeclarationImport
 
     public HardwareDeclarationImport(EngineeringSessionContext session) => _session = session;
 
-    private CommandResult Run(CommandArgs args, CommandExecutionContext execution)
+    private CommandResult Run(CommandArgs args, CommandExecutionContext execution, bool provision)
     {
         try
         {
             execution.CancellationToken.ThrowIfCancellationRequested();
+            if (provision && !PlcCredentialPair.ValidRequest(args))
+                return Blocked("Supply the device name and credential GUID. Only empty-project import is supported.");
             var requestError = ValidateRequest(args);
             if (requestError != null) return Blocked(requestError);
             var expected = args.GetString("expected-project-path");
@@ -88,8 +90,11 @@ internal sealed partial class HardwareDeclarationImport
                         ExistingRanges(project, baseline, reference.Split('/')[0], execution.CancellationToken), member);
                 }
             }
+            using var pair = provision
+                ? new PlcCredentialPair(args.GetString("device-name"), args.GetString("credential-id"))
+                : null;
             var preview = Preview(source, path, review.Session, project.IsModified,
-                devices.Select(d => d.Name).ToArray(), proxies, subnets, input, additive, baseline);
+                devices.Select(d => d.Name).ToArray(), proxies, subnets, input, additive, baseline, pair);
             if (!preview.Success) return preview;
             var data = (JsonElement)preview.Data!;
             if (!data.GetProperty("applyAvailable").GetBoolean())
@@ -109,11 +114,12 @@ internal sealed partial class HardwareDeclarationImport
             if (!HardwareReview.Matches(previous, hash, args.GetString("preview-sha256")))
                 return Blocked("Missing, consumed or stale preview. Review a new dry run.");
             review.Rotate();
-            return Apply(project, access, provider, input, hash, execution, baseline);
+            return Apply(project, access, provider, input, hash, execution, baseline, pair);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var failure = _session.RecordReadFailure(ex);
+            if (provision) return CommandResult.CreateFailure("PLC provisioning failed. Verify project state before retrying.");
             return CommandResult.CreateFailure(EngineeringFailure.Describe(failure), failure);
         }
     }
@@ -161,7 +167,7 @@ internal sealed partial class HardwareDeclarationImport
 
     internal static CommandResult Preview(JsonElement source, string projectPath, string session, bool modified,
         string[] devices, string[] deviceProxies, string[] subnets, HardwareDeclarationInput input,
-        bool additive = false, HardwareDeclarationDocument? baseline = null)
+        bool additive = false, HardwareDeclarationDocument? baseline = null, PlcCredentialPair? pair = null)
     {
         var target = new
         {
@@ -171,6 +177,7 @@ internal sealed partial class HardwareDeclarationImport
             deviceProxies,
             subnets,
             additive,
+            provisionStation = pair?.Station,
             existingController = input.Extension?.Reference,
             existingStation = input.Extension?.Member,
             existingIoSha256 = input.Extension?.ExistingIoHash,
@@ -200,11 +207,21 @@ internal sealed partial class HardwareDeclarationImport
             blockers.Add("Startdrive configuration cannot be verified from a hardware declaration. Review the source drive telegrams.");
 
         var applyBlockers = input.Check(source);
+        if (pair != null && blockers.Count == 0 && applyBlockers.Length == 0)
+        {
+            if (additive || !PlcCredentialPair.Supports(input.Document, pair.Station))
+                return Blocked("Select the declared CPU 1511-1 PN V2.9 station by exact device name in a new project.");
+            if (!pair.Load())
+                return Blocked("Two distinct Windows generic credentials are required for this PLC.");
+        }
         string? previewHash = blockers.Count == 0 && applyBlockers.Length == 0 ? TextExchangeFiles.Hash(new
         {
             session,
             target,
-            mode = "None",
+            mode = pair == null ? "None" : "Provision",
+            credentialId = pair?.Id,
+            accessRevision = pair?.AccessRevision,
+            confidentialRevision = pair?.ConfidentialRevision,
             sourcePath = input.Path,
             yaml = source.GetProperty("sourceSha256").GetString(),
             lockFile = source.GetProperty("lockFile"),
@@ -222,10 +239,10 @@ internal sealed partial class HardwareDeclarationImport
             blockers,
             source
         });
-        return blockers.Count == 0
-            ? CommandResult.CreateSuccess(report, applyBlockers.Length == 0
-                ? "Review coverage and settings before applying. Compilation and native importability are unverified."
-                : "Inspection only. Review applyBlockers.")
-            : CommandResult.CreateValidationFailure(string.Join(" ", blockers), report);
+        if (blockers.Count != 0) return CommandResult.CreateValidationFailure(string.Join(" ", blockers), report);
+        if (applyBlockers.Length != 0) return CommandResult.CreateSuccess(report, "Inspection only. Review applyBlockers.");
+        return CommandResult.CreateSuccess(report, pair == null
+            ? "Review coverage and settings before applying. Compilation and native importability are unverified."
+            : "Review the import and both password writes on the new PLC. Compile separately after commit.");
     }
 }

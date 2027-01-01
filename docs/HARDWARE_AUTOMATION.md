@@ -231,6 +231,47 @@ On both tested builds, the handwritten PLC passed software compilation but devic
 
 For a persistence check on a disposable project with native V21.1, compare a fresh export before an independently authorized `save-project` with another after reopening. Check device inventory, YAML and lock mappings. Review any changes from compilation before saving. Keep the original declaration and project archive intact.
 
+### Compile-ready reference configurations
+
+On V21.1 Hotfix 1 the CPU 1511-1 PN V2.9 compiled with zero errors in three disposable reference projects once both required credentials were configured. The YAML examples themselves contain no credentials. Keep a project archive for the configured reference.
+
+| Reference | Initial PLC errors | After full-access password | After confidential configuration protection | First protected PLC warnings |
+| --- | ---: | ---: | ---: | ---: |
+| [Standalone](../examples/hardware-declaration/HandPLC.yml) | 3 | 2 | 0 | 1 |
+| [ET 200SP](../examples/hardware-declaration/Et200Sp.yml) | 3 | 2 | 0 | 1 |
+| [ET 200MP](../examples/hardware-declaration/Et200Mp.yml) | 3 | 2 | 0 | 2 |
+
+The CPU retained `AccessLevel: NoAccess`. The confidential configuration password resolved both remaining errors without a separate certificate change. Both remote stations compiled with zero errors and warnings. After explicit save and reopen in a fresh session all five device compiles reported zero errors and warnings. These were repeat compiles, so retain the first warnings in the report.
+
+**File equality cannot establish credential preservation.** Setting only the full-access password left the YAML and lock byte-identical to the initial export. Importing these access-only exports into fresh empty projects reproduced all three PLC errors even though verification passed. A matching export cannot distinguish an unset full-access password from a configured one in these fixtures.
+
+Protecting confidential configuration changed only `MasterSecretConfiguration` from `WithoutPassword` to `WithPassword` in the YAML. The lock stayed identical. The toolkit reported complete device coverage and blocked import approval for each protected export. No protected package was applied. Native restoration of protected credentials remains untested. Keep the protected source and use the [qualification procedure](CLI_TESTING.md#compile-ready-plc-references) for independent controls. Never edit a protection marker to gain approval.
+
+### Import and provision a new PLC
+
+The source build after the preview.15 qualification adds `import-and-provision-plc`. Confirm that the command is listed and `capabilities` reports `data.hardwareDeclarationImport.applyAvailable=true` on a licensed native V21.1 worker. Use this command **instead of the initial ordinary import** when authorized to provision both credentials. It accepts a clean, empty standalone target and a declaration with the selected CPU 1511-1 PN (`6ES7 511-1AK02-0AB0`, V2.9) in slot 1. Only the named station receives credentials. The command cannot update passwords on an installed CPU. It rejects additive options and retains ordinary import restrictions, including the block on protected exports.
+
+**Prepare a pair outside the agent.** The operator generates a fresh public GUID with `[guid]::NewGuid().ToString('D')` and uses Windows Credential Manager under the worker's Windows account. Under Windows Credentials, add two **generic credentials** with these exact Internet or network addresses, substituting the same lower-case GUID for `<id>`. Use a descriptive user name and two distinct passwords that satisfy the project's PLC policy.
+
+| Generic credential target | Purpose |
+| --- | --- |
+| `OpenTiaToolkit/PLC/<id>/Access` | Full-access password while retaining `NoAccess` for unauthenticated access |
+| `OpenTiaToolkit/PLC/<id>/Confidential` | Confidential PLC configuration data |
+
+Use a dedicated pair per target and keep authorized access to the credentials for the life of the PLC. Give the agent only the public GUID. A process running under the same Windows account may have access to the stored values. Never include passwords in the declaration, chat, shell, MCP arguments or logs.
+
+In one interactive session, verify the empty project with `get-project-info` and `list-devices`. Inspect the unmodified [standalone example](../examples/hardware-declaration/HandPLC.yml). Substitute actual paths and the public ID in this preview.
+
+```text
+import-and-provision-plc --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\HandPLC.yml" --device-name="HandPLC" --credential-id="89374a63-3256-4c51-a0a5-391765349fc0" --dry-run=true
+```
+
+Check `target.provisionStation`, coverage, diagnostics and `applyAvailable`. The worker checks the source, station and target before reading credentials. An eligible preview reads both entries without invoking the importer. It cannot certify Siemens password policy. After explicit authorization for the entire import and both writes, repeat the same command in the same session replacing `--dry-run=true` with `--dry-run=false --confirm=true --preview-sha256="<previewHash>"`. The approval covers the credential ID and both Windows last-write timestamps. A change requires another preview. An ordinary import approval cannot authorize provisioning.
+
+The transaction verifies hardware before setting the full-access password and protecting confidential configuration. Check `transactionStatus=committed`, `verified=true` and `credentialsProvisioned=true`. The command checks `NoAccess` and `WithPassword` before and after commit. It never reads back a password or tests login. Run [device compilation](#device-compilation) separately and inspect all station diagnostics before deciding whether to save. No automatic save, compile or download occurs.
+
+On failure review `rollbackVerified`, `recoveryRequired` and fresh hardware reads. An unknown transaction outcome or failed post-commit check leaves `credentialsProvisioned` absent. Treat the credential state as unknown. On missing results or unknown state stop and inspect before any retry or save. Never submit the protected output as a replacement for the source declaration.
+
 ## Hardware declaration export
 
 Available in preview.15. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.

@@ -65,6 +65,10 @@ public sealed class CommandFilePolicy
     public long MaxInputFileBytes { get; set; }
     public bool AllowOverwrite { get; set; }
 
+    public static bool IsHardwareImport(string command) =>
+        string.Equals(command, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(command, "import-and-provision-plc", StringComparison.OrdinalIgnoreCase);
+
     public static bool RequiresWorkerEnforcement(string command) =>
         string.Equals(command, "export-vci-object", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "connect-vci-object", StringComparison.OrdinalIgnoreCase) ||
@@ -74,7 +78,7 @@ public sealed class CommandFilePolicy
         string.Equals(command, "export-plc-alarm-text-list", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "import-plc-alarm-text-list", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "export-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(command, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
+        IsHardwareImport(command) ||
         string.Equals(command, "inspect-hardware-declaration", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "export-library-texts", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(command, "import-library-texts", StringComparison.OrdinalIgnoreCase) ||

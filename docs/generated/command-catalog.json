@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 215,
+  "commandCount": 216,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -5110,6 +5110,64 @@
           "required": false,
           "defaultValue": false,
           "description": "Open hmi-name before probing when no matching HMI is selected"
+        }
+      ]
+    },
+    {
+      "name": "import-and-provision-plc",
+      "description": "Imports into a clean empty V21.1 project and sets full-access and confidential configuration passwords on one new PLC in the same transaction. Preview first. No save or download.",
+      "category": "Hardware",
+      "risk": "Mutating",
+      "supportsPreview": true,
+      "parameters": [
+        {
+          "name": "expected-project-path",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Absolute path of the open standalone project file"
+        },
+        {
+          "name": "source-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Absolute path of the .yml or .hwl.yml file"
+        },
+        {
+          "name": "device-name",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact name of the new CPU 1511-1 PN V2.9 station"
+        },
+        {
+          "name": "credential-id",
+          "type": "String",
+          "required": true,
+          "defaultValue": null,
+          "description": "Public GUID of the Windows generic credential pair for this new PLC. Never pass passwords."
+        },
+        {
+          "name": "dry-run",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": true,
+          "description": "Preview by default. Set false only after review"
+        },
+        {
+          "name": "preview-sha256",
+          "type": "String",
+          "required": false,
+          "defaultValue": null,
+          "description": "Latest eligible previewHash from this project session, required for apply"
+        },
+        {
+          "name": "confirm",
+          "type": "Boolean",
+          "required": false,
+          "defaultValue": false,
+          "description": "Explicitly authorize import and both credential writes in memory"
         }
       ]
     },

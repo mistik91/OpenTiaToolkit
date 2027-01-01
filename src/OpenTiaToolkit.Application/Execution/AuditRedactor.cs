@@ -11,7 +11,8 @@ public static class AuditRedactor
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (KeyValuePair<string, JsonElement> pair in arguments)
         {
-            bool sensitive = pair.Key.IndexOf("password", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            bool sensitive = pair.Key.Equals("credential-id", StringComparison.OrdinalIgnoreCase) ||
+                pair.Key.IndexOf("password", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 pair.Key.IndexOf("secret", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 pair.Key.IndexOf("token", StringComparison.OrdinalIgnoreCase) >= 0;
             result[pair.Key] = sensitive ? "[REDACTED]" : pair.Value.ToString();

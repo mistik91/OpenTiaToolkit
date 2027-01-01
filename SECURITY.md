@@ -13,10 +13,10 @@ If the report action is unavailable, use your existing private maintainer contac
 ## Security boundaries
 
 - CLI and MCP are vendor-free hosts. They cannot load Siemens assemblies or own a TIA session.
-- Siemens Openness runs only inside `OpenTiaToolkit.Worker.V21.exe`, through one serialized request queue.
+- Siemens Openness runs in the isolated V21 or native V21.1 worker through a serialized request queue.
 - MCP paths are allow-listed, size-limited, checked for reparse points, and protected against accidental overwrite.
 - Mutation policy executes in the Application dispatcher before IPC. Mutations require preview or explicit confirmation and are written to a redacted JSON-lines audit journal.
-- Passwords are referenced through environment-variable names and are never accepted as raw command values.
+- Never supply raw passwords in commands. Use the documented environment-variable references for existing password options. [New PLC provisioning](docs/HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) uses a public GUID identifying two dedicated Windows generic credentials. The worker reads them under its Windows account. Restrict access to that account and retain the credentials separately from project exports.
 - A timed-out or cancelled MCP operation can terminate its worker process without disposing Siemens objects concurrently in the host.
 
 Release artifacts include an SPDX SBOM, SHA-256 checksums, provenance, exact Siemens API compatibility hashes, and Authenticode signatures when a release signing certificate is supplied. Stable publication builds require a valid trusted signature. Explicitly labeled unsigned previews are permitted under [the release policy](docs/SUPPLY_CHAIN.md) and include an unsigned notice.

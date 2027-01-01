@@ -203,6 +203,30 @@ $env:OPEN_TIA_ET200SP_ACCEPTANCE_WORKER_EXE = 'C:\Build\OpenTiaToolkit.Worker.V2
 dotnet test tests/OpenTiaToolkit.Tests -c Release --filter "FullyQualifiedName~NativeEt200SpImport"
 ```
 
+## Compile-ready PLC references
+
+This licensed V21.1 HF1 experiment separates PLC configuration from HWD transport. It uses only fresh disposable projects and the three [reference configurations](HARDWARE_AUTOMATION.md#compile-ready-reference-configurations). No online connection, safety login, download or change to a user project is involved.
+
+1. For each unmodified example, import into a new empty project. Compile the PLC device, record Siemens counts and export to a new directory. Keep every stage separate.
+2. On that test CPU only, use the Siemens engineering workflow to provision a full-access password while retaining `NoAccess`. The isolated qualification harness used `PlcAccessLevelProvider.SetPassword` with `PlcProtectionAccessLevel.FullAccess`. Compile and export again. Retain this **independent access-only control** before continuing.
+3. Protect confidential configuration with a different temporary credential via `PlcMasterSecretConfigurator.Protect`. These are native Openness services, not CLI options. The experiment used random in-memory secure strings and discarded them. Never put passwords in arguments, YAML, logs, fixtures or source control. Keep the resulting projects private and disposable.
+4. Compile each station, export and review diagnostics. Save only the owned reference and close it. Reopen in a fresh Portal session. Repeat compilation and compare the YAML and lock bytes. Use the packaged native worker on a separate copy to verify `compile-device` and compare exports including the toolkit manifest before and after compilation.
+5. Inspect the complete protected package and preview against a new empty target. Require `safety.blocksImport=true`, no approval hash and unchanged empty inventory. Stop if those checks fail. Do not apply a protected package.
+6. In the empty target, independently inspect and preview the original access-only control from step 2. Compare its YAML and lock with the baseline from step 1 before authorizing a test import. Verify committed hardware, compile the PLC and compare a new export. Record compiler errors separately even when both files match.
+
+The vendor-free regression `CompletePlcExportStillRequiresProtectionReview` checks the preview decision with matched manifests. It does not exercise credential provisioning or the Siemens compiler.
+
+## Import and provision PLC acceptance
+
+Use the [credential setup](HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) with disposable Windows generic entries and a new pair ID for each case. Use three independent copies of an archived empty project on a licensed native V21.1 worker. Test the original HandPLC, Et200Sp and Et200Mp declarations. Never write temporary secrets into the test report.
+
+- Verify a protected export stays inspection-only without credential entries. Require refusal for missing or identical credentials, wrong station, wrong project, ordinary import approval, missing confirmation and a credential revision changed between preview and apply. Check that the target remains empty.
+- Confirm that a populated target is rejected even when the requested credential pair is missing. Test missing transaction outcomes and cancellation with the host tests. Never infer that credentials were absent after loss of a response.
+- On a disposable target only, exercise a confidential password rejected by the Siemens policy. Verify rollback with empty device and network reads and reject replay of the consumed approval.
+- Preview again with a valid pair, apply, verify the in-memory commit and reject replay. Compile every station and inspect the protected export. Save the owned test project explicitly. Reopen a copy in a fresh worker and compare inventory, tree, IO, networks, YAML, lock and manifest. Compile again. Check the original empty archive hash and remove only the temporary test entries.
+
+On V21.1 HF1 the MCP campaign passed these cases, including verified rollback on the standalone PLC. All five devices compiled with zero errors. Initial PLC warning counts were 1, 1 and 2 respectively. Fresh-session compiles returned zero warnings. No login, download or commissioning was tested.
+
 ## Native hardware declaration acceptance test
 
 Run this opt-in test on a licensed V21.1 installation with an authorized native worker built from the same checkout. Set the path to your actual worker executable.

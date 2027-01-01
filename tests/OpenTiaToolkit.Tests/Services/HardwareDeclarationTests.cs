@@ -2,6 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Core.Services;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -1099,6 +1100,129 @@ public sealed class HardwareDeclarationTests
             Assert.IsFalse(safety.GetRawText().Contains("privateValue"));
             Assert.AreEqual(safety.GetRawText(), Inspect(output).GetProperty("safety").GetRawText());
         });
+    }
+
+    [DataTestMethod]
+    [DataRow("WithoutPassword", true)]
+    [DataRow("WithPassword", false)]
+    public void CompletePlcExportStillRequiresProtectionReview(string configuration, bool eligible)
+    {
+        WithPackage(dir =>
+        {
+            WriteSimpleStation(dir);
+            var settings = "AccessProtection: {AccessLevel: NoAccess}, " +
+                "Parameters: {ProtectionLevel: 4, MasterSecretConfiguration: " + configuration + "}";
+            File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation.Replace("Slot: 1", "Slot: 1, " + settings));
+            var output = Destination(dir);
+            Assert.IsTrue(Publish(dir, output, "line.ap21_1", ["PLC"], "Success", Array.Empty<string>, null, default).Success);
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(output.FullName, Yaml), null).Data!;
+            var provenance = source.GetProperty("provenance");
+            Assert.AreEqual("matched", provenance.GetProperty("status").GetString());
+            Assert.AreEqual("complete", provenance.GetProperty("deviceCoverage").GetString());
+            Assert.AreEqual(!eligible, source.GetProperty("safety").GetProperty("blocksImport").GetBoolean());
+
+            var preview = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input);
+            var report = (JsonElement)preview.Data!;
+            Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
+            Assert.AreEqual(eligible, report.GetProperty("applyAvailable").GetBoolean());
+            Assert.AreEqual(eligible, report.TryGetProperty("previewHash", out _));
+        });
+    }
+
+    [TestMethod]
+    public void ProvisioningAcceptsOnlyAnExactStationAndPublicCredentialId()
+    {
+        var request = new Dictionary<string, object?>
+        {
+            ["device-name"] = "PLC",
+            ["credential-id"] = Guid.NewGuid().ToString("D")
+        };
+        Assert.IsTrue(PlcCredentialPair.ValidRequest(new CommandArgs(request)));
+        foreach (var key in new[] { "password", "access-password", "additive", "existing-controller", "existing-station" })
+        {
+            request[key] = "unexpected";
+            Assert.IsFalse(PlcCredentialPair.ValidRequest(new CommandArgs(request)));
+            request.Remove(key);
+        }
+        request["credential-id"] = "arbitrary-vault-target";
+        Assert.IsFalse(PlcCredentialPair.ValidRequest(new CommandArgs(request)));
+        var yaml = SimpleStation.Replace("OrderNumber: CPU, Version: V1.0", "OrderNumber: 6ES7 511-1AK02-0AB0, Version: V2.9");
+        HardwareDeclarationDocument Parse(string text) => new(System.Text.Encoding.UTF8.GetBytes(text), null);
+        Assert.IsTrue(PlcCredentialPair.Supports(Parse(yaml), "PLC"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(yaml), "plc"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(yaml.Replace("V2.9", "V3.0")), "PLC"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(yaml.Replace("Slot: 1", "Slot: 2")), "PLC"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(SimpleStation), "PLC"));
+    }
+
+    private static void WriteProvisioningSource(DirectoryInfo dir, string settings = "")
+    {
+        WriteSimpleStation(dir);
+        File.WriteAllText(Path.Combine(dir.FullName, Yaml), SimpleStation
+            .Replace("OrderNumber: CPU, Version: V1.0", "OrderNumber: 6ES7 511-1AK02-0AB0, Version: V2.9")
+            .Replace("Slot: 1", "Slot: 1" + settings));
+    }
+
+    [TestMethod]
+    public void HardwareImportApprovalBindsCredentialPairAndBothRevisions()
+    {
+        WithPackage(dir =>
+        {
+            WriteProvisioningSource(dir);
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(dir.FullName, Yaml), null).Data!;
+            string Hash(string? id, long access = 1, long confidential = 2)
+            {
+                using var pair = id == null ? null : new PlcCredentialPair("PLC", id, (target, secret) =>
+                {
+                    bool full = target.EndsWith("/Access", StringComparison.Ordinal);
+                    Assert.AreEqual("OpenTiaToolkit/PLC/" + id + (full ? "/Access" : "/Confidential"), target);
+                    secret.AppendChar(full ? 'A' : 'B');
+                    return full ? access : confidential;
+                });
+                var response = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input, pair: pair);
+                return ((JsonElement)response.Data!).GetProperty("previewHash").GetString()!;
+            }
+            var id = Guid.NewGuid().ToString("D");
+            var hash = Hash(id);
+            Assert.AreNotEqual(Hash(null), hash);
+            Assert.AreNotEqual(Hash(Guid.NewGuid().ToString("D")), hash);
+            Assert.AreNotEqual(Hash(id, access: 3), hash);
+            Assert.AreNotEqual(Hash(id, confidential: 4), hash);
+            Assert.AreEqual(Hash(id), hash);
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("modified")]
+    [DataRow("populated")]
+    [DataRow("protected")]
+    [DataRow("wrong-station")]
+    public void IneligibleImportNeverReadsCredentials(string reason)
+    {
+        WithPackage(dir =>
+        {
+            WriteProvisioningSource(dir, reason == "protected" ? ", Parameters: {MasterSecretConfiguration: WithPassword}" : "");
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(dir.FullName, Yaml), null).Data!;
+            using var pair = new PlcCredentialPair(reason == "wrong-station" ? "Other" : "PLC",
+                Guid.NewGuid().ToString("D"), (_, _) => throw new AssertFailedException("Unexpected vault lookup."));
+            var response = HardwareDeclarationImport.Preview(source, "target", "session", reason == "modified",
+                reason == "populated" ? ["Existing"] : [], [], [], reader.Input, pair: pair);
+            var report = (JsonElement)response.Data!;
+            Assert.IsFalse(report.GetProperty("applyAvailable").GetBoolean());
+            Assert.IsFalse(report.TryGetProperty("previewHash", out _));
+        });
+    }
+
+    [TestMethod]
+    public void UncertainProvisioningCannotClaimCredentialsAreAbsent()
+    {
+        Assert.IsNull(PlcCredentialPair.Outcome("unknown", false));
+        Assert.IsNull(PlcCredentialPair.Outcome("committed", false));
+        Assert.AreEqual(false, PlcCredentialPair.Outcome("rolledBack", false));
+        Assert.AreEqual(true, PlcCredentialPair.Outcome("committed", true));
     }
 
     [TestMethod]
