@@ -79,12 +79,13 @@ internal sealed partial class HardwareDeclarationImport
                 if (HardwareDeclarationExport.Tree(devices.SelectMany(d => d.DeviceItems)).Any(item =>
                     HardwareDeclarationSafety.IsKnownType(item.TypeIdentifier) || HardwareDeclarationExport.IsDriveItem(item)))
                     return Blocked("Additive import cannot verify existing failsafe or Startdrive hardware.", projectPath: path);
-                baseline = CaptureBaseline(provider, execution.CancellationToken);
+                var member = args.Has("existing-station") ? args.GetString("existing-station") : null;
+                baseline = CaptureBaseline(provider, execution.CancellationToken, member?.Split('/')[0]);
                 if (args.Has("existing-controller"))
                 {
                     var reference = args.GetString("existing-controller");
                     input.Extension = new HardwareDeclarationExtension(reference,
-                        ExistingRanges(project, baseline, reference.Split('/')[0], execution.CancellationToken));
+                        ExistingRanges(project, baseline, reference.Split('/')[0], execution.CancellationToken), member);
                 }
             }
             var preview = Preview(source, path, review.Session, project.IsModified,
@@ -122,6 +123,8 @@ internal sealed partial class HardwareDeclarationImport
     {
         if (args.Has("additive") && !bool.TryParse(args.GetString("additive"), out _))
             return "Specify a boolean additive.";
+        if (args.Has("existing-station") && (!args.Has("existing-controller") || string.IsNullOrWhiteSpace(args.GetString("existing-station"))))
+            return "An existing-station interface Ref requires existing-controller.";
         if (args.Has("existing-controller") && (!args.GetBool("additive") || string.IsNullOrWhiteSpace(args.GetString("existing-controller"))))
             return "An existing-controller reference requires additive=true and an exact interface Ref.";
         if (args.Has("dry-run") && !bool.TryParse(args.GetString("dry-run"), out _))
@@ -169,6 +172,7 @@ internal sealed partial class HardwareDeclarationImport
             subnets,
             additive,
             existingController = input.Extension?.Reference,
+            existingStation = input.Extension?.Member,
             existingIoSha256 = input.Extension?.ExistingIoHash,
             method = additive ? "hardwareApi" : "nativeDeclaration",
             baselineSha256 = baseline?.YamlHash,

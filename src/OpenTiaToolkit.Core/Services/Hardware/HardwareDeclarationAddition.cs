@@ -58,6 +58,8 @@ internal static class HardwareDeclarationAddition
                 if (ModuleBits.ContainsKey(type) &&
                     (!int.TryParse(Required(module, "Slot"), NumberStyles.None, CultureInfo.InvariantCulture, out var slot) || slot < 2))
                     return "ET 200MP IO modules require slots starting at 2.";
+                if (extension?.Member != null && ModuleBits.ContainsKey(type) && Rows(module, "Submodules").Count() != 1)
+                    return "Each appended IO module requires exactly one submodule in slot 1.";
                 if (extension != null && ModuleBits.ContainsKey(type) &&
                     !Rows(module, "Submodules").Any(s => s.Children.ContainsKey("IoConfiguration")))
                     return "Explicit IO addresses are required when extending an existing IO system.";
@@ -71,10 +73,12 @@ internal static class HardwareDeclarationAddition
                         var value = Field((YamlMappingNode)config, direction + "Address");
                         var bits = LengthBits(type, direction);
                         if (extension != null && value == null && bits != 0)
-                            return "Supply all IO directions on the new station.";
+                            return "Supply all IO directions on the new module.";
                         if (value == null) continue;
                         if (bits == 0 || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var start))
                             return "Unsupported IO direction or address for the selected module.";
+                        if (extension?.Member != null && value != start.ToString(CultureInfo.InvariantCulture))
+                            return "Use canonical decimal IO addresses without leading zeros.";
                         var key = Required(station, "Name") + "/" + Required(module, "Name");
                         // The additive profile has exactly one new IO controller across all new stations.
                         ranges.Add(new HardwareIoRange(extension?.Station ?? "the new controller", direction, key, start, bits));
@@ -138,14 +142,17 @@ internal static class HardwareDeclarationAddition
         IEnumerable<string> Identities(HardwareDeclarationDocument doc) =>
             Sections.SelectMany(section => Names(doc, section)).SelectMany(id =>
                 doc.Names.TryGetValue(id, out var name) ? new[] { id, name } : new[] { id });
-        var newNames = extension == null ? Identities(source) : source.DeviceIds.Where(id => id != extension.Station);
+        var newNames = extension == null ? Identities(source) : source.DeviceIds.Where(id => id != extension.Station && id != extension.Remote);
         if (Identities(baseline).Intersect(newNames, StringComparer.OrdinalIgnoreCase).Any())
             yield return "Existing device, subnet or IO system name conflicts with the addition.";
         var newStations = new HashSet<string>(source.DeviceIds.Where(id => id != extension?.Station), StringComparer.Ordinal);
+        var appended = extension?.Remote is string remote && source.Objects.TryGetValue(remote, out var station)
+            ? Rows(station, "Modules").Skip(1).Select(m => Required(m, "Name")).ToArray() : null;
         var ids = source.Objects.Keys.Where(key => extension?.IsNewInterface(key) != true).Select(key => key.Split('/'))
-            .Where(parts => extension == null || newStations.Contains(parts[0])).Select(parts => parts.Last()).ToArray();
+            .Where(parts => appended != null ? parts.Length > 1 && parts[0] == extension?.Remote && appended.Contains(parts[1]) :
+                extension == null || newStations.Contains(parts[0])).Select(parts => parts.Last()).ToArray();
         if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length ||
-            ids.Intersect(baseline.Objects.Keys.Select(key => key.Split('/').Last()), StringComparer.OrdinalIgnoreCase).Any())
+            ids.Intersect(baseline.Objects.Keys.Select(key => key.Split('/').Last()).Concat(baseline.Names.Values), StringComparer.OrdinalIgnoreCase).Any())
             yield return "Declaration identifiers must be unique across the existing and new hardware.";
         IEnumerable<string> Addresses(HardwareDeclarationDocument doc, string? skip = null) =>
             Rows(doc.Root, "Devices").Where(device => Required(device, "Name") != skip).SelectMany(device => Rows(device, "Modules"))
@@ -156,7 +163,7 @@ internal static class HardwareDeclarationAddition
             yield return "Use canonical IPv4 host addresses on the same /24 network.";
         if (addresses.Distinct().Count() != addresses.Length)
             yield return "The addition contains duplicate IP addresses.";
-        if (Addresses(baseline).Intersect(Addresses(source, extension?.Station), StringComparer.OrdinalIgnoreCase).Any())
+        if (extension?.Member == null && Addresses(baseline).Intersect(Addresses(source, extension?.Station), StringComparer.OrdinalIgnoreCase).Any())
             yield return "An IP address is already used by the target.";
     }
 
@@ -187,7 +194,13 @@ internal static class HardwareDeclarationAddition
                 else
                 {
                     if (extension != null && extension.Project(section, id, before, row) is YamlMappingNode projected)
-                        rows.Add(projected);
+                    {
+                        // A retained station can precede its PLC in the target export.
+                        // The append declaration always describes the PLC first.
+                        if (extension.Member != null && section == "Devices" && id == extension.Station)
+                            rows.Children.Insert(0, projected);
+                        else rows.Add(projected);
+                    }
                     else if (!before.Equals(row)) throw new InvalidDataException("Existing hardware changed during addition.");
                     remaining.Remove(id);
                 }

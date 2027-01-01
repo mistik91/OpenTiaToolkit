@@ -7,9 +7,12 @@ using static OpenTiaToolkit.Core.Services.HardwareDeclarationDocument;
 
 namespace OpenTiaToolkit.Core.Services;
 
-// A source declaration describes one existing controller and only the new IO members.
-internal sealed class HardwareDeclarationExtension(string reference, HardwareIoRange[] ranges)
+// A source declaration describes one existing controller and new IO members or modules appended to one existing member.
+internal sealed class HardwareDeclarationExtension(string reference, HardwareIoRange[] ranges, string? memberReference = null)
 {
+    internal string? Member { get; } = memberReference;
+    internal string? Remote { get; } = memberReference?.Split('/')[0];
+    internal string? RemoteName { get; private set; }
     internal string Reference { get; } = reference;
     internal string Station { get; } = reference.Split('/')[0];
     internal HardwareIoRange[] Ranges { get; } = ranges;
@@ -20,6 +23,7 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
     internal string ModuleType { get; private set; } = "";
     internal string Subnet { get; private set; } = "";
     internal string SystemName { get; private set; } = "";
+    private string? _firstSubnetLink;
     private readonly HashSet<string> _members = new(StringComparer.Ordinal);
 
     // The exported interface leaf can repeat under another station. All bindings use the full Ref.
@@ -38,7 +42,7 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
             return "The first station and controller interface must match existing-controller exactly.";
         // Exported identifiers can differ from both CPU and interface names in TIA.
         ModuleKey = Reference.Substring(0, Reference.LastIndexOf('/'));
-        ModuleName = baseline.Names.TryGetValue(ModuleKey, out var module) ? module : ModuleKey.Split('/').Last();
+        ModuleName = baseline.Names.TryGetValue(ModuleKey, out var cpuName) ? cpuName : ModuleKey.Split('/').Last();
         InterfaceName = baseline.Names.TryGetValue(Reference, out var port) ? port : Reference.Split('/').Last();
         ModuleType = HardwareDeclarationAddition.Type(source.Objects[ModuleKey]);
         var networks = Rows(baseline.Root, "SimaticSubnets").Where(n => Required(n, "Name") == Subnet).ToArray();
@@ -57,8 +61,40 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
                 Rows(networks[0], "Interfaces").Single(row => Required(row, "Ref") == Reference), "Controller link");
         }
         catch (InvalidDataException) { return "Existing controller, subnet or IO system fields differ from the declaration."; }
+        if (Member != null)
+        {
+            if (source.DeviceIds.Length != 2 || source.DeviceIds[1] != Remote || !_members.SetEquals(new[] { Member }) ||
+                !baseline.Objects.ContainsKey(Member))
+                return "Require exactly the selected existing-station interface on one existing ET 200MP station.";
+            _firstSubnetLink = Required(Rows(subnet, "Interfaces").First(), "Ref");
+            RemoteName = baseline.ProjectName(Remote!);
+            var old = baseline.Objects[Remote!];
+            var requested = source.Objects[Remote!];
+            var modules = Rows(requested, "Modules").ToArray();
+            var installed = Rows(old, "Modules").ToArray();
+            if (installed.Length == 0 || modules.Length < 2 || installed.Any(m => !int.TryParse(Field(m, "Slot"), out _)))
+                return "Require a known rack layout and at least one new module.";
+            var last = installed.Max(m => int.Parse(Required(m, "Slot")));
+            foreach (var module in modules.Skip(1))
+                if (Required(module, "Slot") != (++last).ToString() || last > 31)
+                    return "Append modules in consecutive free slots after the last installed module, through slot 31.";
+            try
+            {
+                HardwareDeclarationInput.CompareNode(Without(requested, "Modules"), old, "Station");
+                HardwareDeclarationInput.CompareNode(modules[0], installed[0], "Head");
+                foreach (var pair in new[] { (subnet, networks[0], "Interfaces"), (system, systems[0], "DeviceInterfaces") })
+                {
+                    var existing = Rows(pair.Item2, pair.Item3).Where(r => Required(r, "Ref") == Member).ToArray();
+                    var link = Rows(pair.Item1, pair.Item3).Single(r => Required(r, "Ref") == Member);
+                    if (existing.Length != 1 || pair.Item3 == "DeviceInterfaces" && PnDeviceNumber(link) == null)
+                        return "Require matching existing station membership and explicit device number.";
+                    HardwareDeclarationInput.CompareNode(link, existing[0], "Station link");
+                }
+            }
+            catch (InvalidDataException) { return "Existing station, head or network settings differ."; }
+        }
         var numbers = new HashSet<int>();
-        foreach (var member in Rows(systems[0], "DeviceInterfaces").Concat(Rows(system, "DeviceInterfaces")))
+        foreach (var member in Rows(systems[0], "DeviceInterfaces").Concat(Rows(system, "DeviceInterfaces").Where(_ => Member == null)))
             if (PnDeviceNumber(member) is not int number || number == 0 || !numbers.Add(number))
                 return "Require explicit, unique PROFINET device numbers across existing and new stations.";
         return null;
@@ -80,6 +116,17 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
             if (!before.Equals(actual)) throw new InvalidDataException("Existing PLC configuration changed.");
             return actual;
         }
+        if (section == "Devices" && id == Remote)
+        {
+            var installed = Rows(before, "Modules").ToArray();
+            var modules = Rows(actual, "Modules").ToArray();
+            if (!Without(before, "Modules").Equals(Without(actual, "Modules")) ||
+                !installed.SequenceEqual(modules.Take(installed.Length)))
+                throw new InvalidDataException("Existing station or installed modules changed.");
+            var station = Without(actual, "Modules");
+            station.Add("Modules", new YamlSequenceNode(modules.Take(1).Concat(modules.Skip(installed.Length))));
+            return station;
+        }
         var field = section == "SimaticSubnets" && id == Subnet ? "Interfaces" :
             section == "IoSystems" && id == SystemName ? "DeviceInterfaces" : null;
         if (field == null) return null;
@@ -90,8 +137,11 @@ internal sealed class HardwareDeclarationExtension(string reference, HardwareIoR
         foreach (var link in Rows(actual, field))
         {
             var key = Required(link, "Ref");
-            if (!_members.Contains(key)) oldLinks.Add(link);
-            if (_members.Contains(key) || key == Reference) selected.Add(link);
+            if (Member != null || !_members.Contains(key)) oldLinks.Add(link);
+            // Keep the original order in retained for exact comparison. Match the two
+            // requested links by Ref even if the user's YAML lists the station first.
+            if (field == "Interfaces" && key == _firstSubnetLink) selected.Children.Insert(0, link);
+            else if (_members.Contains(key) || key == Reference) selected.Add(link);
         }
         if (oldLinks.Children.Count != 0 || before.Children.ContainsKey(field)) retained.Add(field, oldLinks);
         if (!before.Equals(retained))

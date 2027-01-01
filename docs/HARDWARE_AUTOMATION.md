@@ -122,6 +122,20 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Copy\Copy.ap
 
 On V21.1 HF1 the second station exported as `Remote2/Remote2Head/PROFINETinterface_1`. Its interface name also appeared on an unrelated PLC. Check full references. The example uses a new four-byte input range and a new four-byte output range, each starting at byte 100. The disposable PLC compiler reported three credential and certificate errors, two topology warnings and one display protection warning. The example is unsuitable for download as supplied.
 
+### Append modules to an existing ET 200MP
+
+Use [Et200MpModules.yml](../examples/hardware-declaration/Et200MpModules.yml) on a saved copy of the independent addition. Use the same single-system profile as above. Copy the full controller and station interface references from the same IO system in a fresh export. Keep exported identifiers in the declaration and selectors. The target lock file resolves the selected station’s project name for live lookup. Other devices with mapped station names still block this operation. The native import restriction on mapped device names remains in effect.
+
+```text
+import-hardware-declaration --expected-project-path="C:\Engineering\Copy\Copy.ap21_1" --source-path="C:\Exports\Et200MpModules.yml" --additive=true --existing-controller="MainPLC/SeedCPU/PROFINETinterface_1_1" --existing-station="Remote1/Remote1Head/PROFINETinterface" --dry-run=true
+```
+
+List the controller first and exactly one existing station second. The two subnet interface references can appear in either order. Repeat the station’s head, network settings and PROFINET device number. After the head, list only new IO modules in consecutive free slots following the last installed module, through slot 31. Each new module requires exactly one submodule in slot 1. Supply every applicable input and output start byte in decimal without leading zeros.
+
+The example appends slots 7 and 8 and uses bytes 120–123 in each direction. Omitted modules remain installed. Replacements, deletions, rewiring and changes to existing ranges are unsupported.
+
+Check both `target.existingController` and `target.existingStation` and review all requested ranges against live IO. Repeat both selectors on confirmed apply. Check `verifiedIo`, device count, network bindings and retained modules. After a failure verify rollback and IO readback before continuing. Compile separately and save only with authorization.
+
 ### Multiple PROFINET interfaces
 
 [DualProfinet.yml](../examples/hardware-declaration/DualProfinet.yml) is a handwritten example for a disposable empty project. A CPU 1515-2 PN V2.9 controls two ET 200SP stations on separate networks. The example contains no credentials and is unsuitable for download as supplied.

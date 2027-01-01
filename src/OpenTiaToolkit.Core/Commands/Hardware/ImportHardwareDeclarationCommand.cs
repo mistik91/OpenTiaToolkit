@@ -14,6 +14,7 @@ internal sealed class ImportHardwareDeclarationCommand(HardwareDeclarationImport
         new CommandParameter("expected-project-path", CommandParameterType.String, "Absolute path of the open standalone project file", required: true),
         new CommandParameter("source-path", CommandParameterType.Path, "Absolute path of the .yml or .hwl.yml file", required: true),
         new CommandParameter("additive", CommandParameterType.Boolean, "Add hardware to a saved populated target. Creates an independent network unless existing-controller is specified", required: false, defaultValue: false),
+        new CommandParameter("existing-station", CommandParameterType.String, "With additive=true and existing-controller, append IO modules to this exact exported ET 200MP device interface Ref", required: false),
         new CommandParameter("existing-controller", CommandParameterType.String, "With additive=true, extend the existing IO system at this exact exported controller interface Ref", required: false),
         new CommandParameter("dry-run", CommandParameterType.Boolean, "Preview by default. Set false only after review", required: false, defaultValue: true),
         new CommandParameter("preview-sha256", CommandParameterType.String, "Latest eligible previewHash from this project session, required for apply", required: false),
