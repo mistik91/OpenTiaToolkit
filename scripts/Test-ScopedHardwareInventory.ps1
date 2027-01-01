@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SnapshotPath,
-    [Parameter(Mandatory)][string[]]$ExpectedDevices
+    [Parameter(Mandatory)][string[]]$ExpectedDevices,
+    [switch]$QualifyEt200Mp
 )
 
 # Compare the probe's sorted reads to each other and to an independent inventory.
@@ -50,7 +51,7 @@ $unresolved = 0
 $processIo = 0
 foreach ($row in $rows) {
     $kind = $row[0]
-    if ($kind -notin 'device','item','controller','member','node','io','subnet') {
+    if ($kind -notin 'device','item','controller','member','node','io','subnet','protection','candidate') {
         throw 'Unexpected record kind.'
     }
     $counts[$kind]++
@@ -93,7 +94,11 @@ foreach ($row in $rows) {
     }
 }
 if ($expected.Count -or !$names.Count -or !$counts['item']) { throw 'Incomplete device inventory.' }
+$qualification = if ($QualifyEt200Mp) {
+    & (Join-Path $PSScriptRoot 'test-assets/Measure-Et200MpScope.ps1') -Rows $rows
+}
 [pscustomobject]@{
+    Qualification = $qualification
     StableProjection = $true
     DeviceNamesMatched = $true
     Counts = $counts

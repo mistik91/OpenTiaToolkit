@@ -1,4 +1,4 @@
-# Phase 11A — Direct hardware inventory on complex projects
+# Phase 11 â€” Direct inventory and scoped hardware qualification
 
 Can Openness observe the scope of a one-module addition even if Hardware Declaration Data omits unrelated devices? The first experiment measures inventory coverage, repeatability after reopen and gaps in address ownership. It cannot authorize a change.
 
@@ -36,7 +36,7 @@ if ($LASTEXITCODE) { throw 'Inventory capture failed.' }
 
 Use a trusted independent list of project device names, never the shorter list of declared devices. Two identical, ordinally sorted snapshots and exact inventory agreement establish repeatability for the captured fields only. Check repeated paths and unresolved IO independently. The verifier always returns `ApplyAvailable=false`. Missing associations are unknown, even when a station appears connected. Zero-length diagnostic rows remain in the comparison but do not consume process IO.
 
-## Results on V21.1 Hotfix 1
+## Phase 11A results on V21.1 Hotfix 1
 
 Both disposable projects produced identical sorted records after reopening. The name sets matched the project inventories recorded during the earlier export campaign. No import, save, compile or online operation was performed.
 
@@ -59,9 +59,58 @@ Both disposable projects produced identical sorted records after reopening. The 
 
 The probe compares a subset of observable state. It cannot certify drive parameters, safety configuration, protected content, PLC credentials or every device attribute. Identical sorted rows can hide a swap between indistinguishable objects. No application command or import restriction changed.
 
-## Next experiment
+## Phase 11B — Scoped dependency analysis
 
-1. Build an independent disposable mixed fixture with the qualified standard controller and ET 200MP station on a separate IO system, plus unrelated unsupported hardware. Keep a pristine archive. Confirm that the proposed target and its dependency chain exclude protected, safety and drive hardware.
-2. Resolve a single station, head, controller, interface, subnet and IO system. Require matching inventory across reads. Check physical slot availability and controller-specific ranges. Block ambiguous ownership in the affected scope and any potential overlap with unresolved ranges. Reject the real mixed fixture as a target.
-3. Before any write, bind an exact one-module plan to the session, project and fresh inventory. Recheck under exclusive access. Allow only the new module, its generated children, expected identifiers and exact IO assignments. Require independent readback of the station and dependencies and an unchanged unrelated inventory.
-4. Force a verification failure after plugging on a disposable copy. Verify rollback with fresh reads. Test stale selections, conflicting addresses, changed unrelated equipment and protected dependencies. Separately compare compilation and save/reopen results on a successful copy. Keep writes unavailable until these checks pass.
+The opt-in `-QualifyEt200Mp` check tests one proposal against the [direct Openness reference rows](../scripts/test-assets/Et200MpScope.json) captured from the [standard example](../examples/hardware-declaration/Et200Mp.yml). It requires PowerShell 7.2 or newer and a fresh probe build. The check consumes no HWD export, lock file or manifest. It has no write entry point.
+
+The proposed module is `ExtraInputs`, a 32-bit DI `6ES7 521-1BL00-0AB0/V1.0` in slot 7 at input bytes 120–123. The check requires all 44 reference rows exactly once. These include the CPU 1511-1 PN V2.9 in MainPLC, ET 200MP ST V4.1 in Remote1, physical and logical paths, existing modules and hardware identifiers, subnet SeedPN, SeedIO number 100, device number 17 and the six existing assignments with their physical address owner. The probe asks the rack `CanPlugNew` for that article, name and slot. The analyzer separately checks bit-range overlap. The Siemens call does not check the proposed input address.
+
+The scope is deliberately narrow. Other station names, hardware identifiers, initial IO layouts or firmware require independent qualification. The check refuses groups, additional subnets, outside IO rows, peer connectors, connected peers and unresolved ownership. A peer controller must have a matching interface item and disconnected node. Equipment outside the selected pair is included in a separate fingerprint. A changed outside fingerprint requires investigation even if the scope still matches.
+
+The CPU service must report `NoAccess` and `WithoutPassword`. Missing or changed evidence blocks the experiment. These values cannot prove the absence of an access password. The test only qualifies a known disposable seed with controlled history. Never use these results as authorization to change an existing customer project.
+
+### Build a disposable mixed fixture
+
+Start with the exact closed, unprovisioned reference used for Phase 11A. Use the same shell variables as the probe build. The separate fixture executable **writes and saves a new disconnected F-CPU in the seed copy** and archives that copy. Keep the two executables separate. Register only the exact test executables through the authorized workflow and verify their entries before running.
+
+```powershell
+$fixture = Join-Path $dir.FullName 'ScopedMixedFixture.exe'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /main:ScopedMixedFixture /out:$fixture /r:"$api\Siemens.Engineering.Base.dll" /r:System.Web.Extensions.dll scripts\test-assets\ScopedInventoryProbe.cs scripts\test-assets\ScopedMixedFixture.cs
+if ($LASTEXITCODE) { throw 'Fixture compilation failed.' }
+foreach ($program in $fixture,$exe) {
+    if (!(./scripts/Register-OpennessAllowList.ps1 -CheckOnly -ExecutablePath $program -SkipVersionedWhitelist).Registered) {
+        throw 'Check the exact test executable registration.'
+    }
+}
+$seed = Join-Path $dir.FullName 'Seed'
+if (Test-Path -LiteralPath $seed) { throw 'Use a fresh directory.' }
+Copy-Item -LiteralPath 'C:\Disposable\TestF09' -Destination $seed -Recurse
+& $fixture $dir.FullName
+if ($LASTEXITCODE) { throw 'Mixed fixture setup failed.' }
+$archive = Get-FileHash (Join-Path $dir.FullName 'Mixed.zap21_1')
+$working = Join-Path $dir.FullName 'Readback'
+if (Test-Path -LiteralPath $working) { throw 'Use a fresh copy.' }
+Copy-Item -LiteralPath $seed -Destination $working -Recurse
+$reads = Join-Path $dir.FullName 'mixed.jsonl'
+& $exe (Join-Path $working 'TestF09.ap21_1') > $reads
+if ($LASTEXITCODE) { throw 'Mixed fixture probe failed.' }
+if ((Get-FileHash $archive.Path).Hash -ne $archive.Hash) { throw 'Archive changed.' }
+./scripts/Test-ScopedHardwareInventory.ps1 -SnapshotPath $reads -ExpectedDevices MainPLC,Remote1,ExcludedStation -QualifyEt200Mp | ConvertTo-Json -Depth 6
+./scripts/Test-ScopedQualificationCases.ps1
+```
+
+### Results and limitations
+
+| Disposable test | Result |
+| --- | --- |
+| Standard ET 200MP seed | Qualified for the one-module experiment |
+| Same seed plus disconnected CPU 1511F-1 PN | Identical selected scope, 11 separately tracked outside rows |
+| Same reference with confidential protection provisioned | Blocked by `WithPassword` even though the rack allowed the slot |
+| Mixed 24-device project | Blocked by missing target, unsupported dependencies and unresolved IO |
+
+All four projects matched across two opens. The setup archive hash remained unchanged. Twenty offline regression cases cover both positive and negative outcomes. No proposed DI module was inserted. The experiment did not compile hardware or inspect protected contents. Both `ApplyAvailable` fields remain false, including when `Qualification.QualifiedForExperiment` is true. The report's controller and station names describe the requested profile even on a refusal. Compare the fingerprints only for the same probe and serialization version. They represent observations and have no approval semantics.
+
+## Next experiments
+
+1. Before any write, bind an exact one-module plan to the session, project and fresh inventory. Recheck under exclusive access. Allow only the new module, its generated children, expected identifiers and exact IO assignments. Require independent readback of the station and dependencies and an unchanged unrelated inventory.
+2. Force a verification failure after plugging on a disposable copy. Verify rollback with fresh reads. Test stale selections, conflicting addresses, changed unrelated equipment and protected dependencies. Separately compare compilation and save/reopen results on a successful copy. Keep writes unavailable until these checks pass.

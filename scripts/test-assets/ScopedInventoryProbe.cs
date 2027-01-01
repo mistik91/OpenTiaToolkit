@@ -15,6 +15,13 @@ internal static class ScopedInventoryProbe
 
     public static int Main(string[] args)
     {
+        RegisterApi();
+        try { Run(new FileInfo(args[0])); return 0; }
+        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    internal static void RegisterApi()
+    {
         Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         AppDomain.CurrentDomain.AssemblyResolve += delegate(object sender, ResolveEventArgs request)
         {
@@ -25,8 +32,6 @@ internal static class ScopedInventoryProbe
                 @"Siemens\Automation\Portal V21.1\PublicAPI\V21.1\net48", name + ".dll");
             return File.Exists(path) ? Assembly.LoadFrom(path) : null;
         };
-        try { Run(new FileInfo(args[0])); return 0; }
-        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
     }
 
     private static void Run(FileInfo file)
@@ -71,6 +76,25 @@ internal static class ScopedInventoryProbe
             var id = path.Concat(new[] { device.Name }).ToArray();
             rows.Add(Json.Serialize(new object[] { "device", id, device.TypeIdentifier }));
             Items(rows, id, device.DeviceItems);
+            foreach (var item in device.DeviceItems)
+            {
+                if (item.PositionNumber != 1) continue;
+                if (item.TypeIdentifier == "OrderNumber:6ES7 511-1AK02-0AB0/V2.9")
+                {
+                    var access = item.GetService<PlcAccessLevelProvider>();
+                    var secret = item.GetService<PlcMasterSecretConfigurator>();
+                    rows.Add(Json.Serialize(new object[] { "protection", id, Physical(item),
+                        access == null ? null : access.PlcProtectionAccessLevel.ToString(),
+                        secret == null ? null : secret.MasterSecretConfiguration.ToString() }));
+                }
+                if (item.TypeIdentifier == "OrderNumber:6ES7 155-5AA01-0AB0/V4.1")
+                {
+                    const string article = "OrderNumber:6ES7 521-1BL00-0AB0/V1.0";
+                    var rack = item.Container as DeviceItem;
+                    rows.Add(Json.Serialize(new object[] { "candidate", id, Physical(item), article,
+                        "ExtraInputs", 7, rack != null && rack.CanPlugNew(article, "ExtraInputs", 7) }));
+                }
+            }
         }
     }
 
