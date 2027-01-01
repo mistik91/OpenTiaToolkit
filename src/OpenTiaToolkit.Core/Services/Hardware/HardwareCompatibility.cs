@@ -25,9 +25,7 @@ internal static class HardwareCompatibility
         var failsafe = Names("knownFailsafeDevices");
         var skipped = provenance.TryGetProperty("skippedDevices", out var omitted)
             ? omitted.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>();
-        var blockers = new HashSet<string>(reader.Input.Check(source), StringComparer.Ordinal);
-        foreach (var diagnostic in source.GetProperty("diagnostics").EnumerateArray())
-            blockers.Add(diagnostic.GetString()!);
+        var blockers = new HashSet<string>(reader.Input.Check(source, standaloneReport: true), StringComparer.Ordinal);
 
         var routes = new Dictionary<string, int>(StringComparer.Ordinal);
         var devices = new List<object>();
@@ -37,6 +35,9 @@ internal static class HardwareCompatibility
             var profiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool drive = drives.Contains(name);
             bool knownRejected = false;
+            bool misplacedHead = false;
+            bool mpSt = false;
+            string? spInputSlot = null;
             string? referenceHead = null;
             bool provisioningCpu = false;
             var safety = new HardwareDeclarationSafety { HasKnownDevices = failsafe.Contains(name) };
@@ -58,11 +59,20 @@ internal static class HardwareCompatibility
                         safety.HasKnownDevices = true;
                         blockers.Add("The CPU 1514SP F-2 PN requires independent safety review.");
                     }
-                    knownRejected |= RejectedOnHotfix1(article, version);
+                    var part = article.Replace(" ", "").ToUpperInvariant();
+                    knownRejected |= RejectedOnHotfix1(part, version);
                     if (topLevel)
                     {
                         var slot = Field(module, "Slot");
-                        referenceHead ??= ReferenceHead(article, version, slot);
+                        // Match the exact failed ET 200MP ST probes, independent of module order.
+                        if (part == "6ES7155-5AA01-0AB0" && version == "V4.1")
+                        {
+                            misplacedHead |= slot == "0";
+                            mpSt |= slot == "1";
+                        }
+                        if (part == "6ES7131-6BF01-0BA0" && version == "V0.0" && slot is "2" or "6")
+                            spInputSlot = slot;
+                        referenceHead ??= ReferenceHead(part, version, slot);
                         provisioningCpu |= slot == "1" && article == PlcCredentialPair.Article && version == PlcCredentialPair.Version;
                     }
                 }
@@ -77,9 +87,17 @@ internal static class HardwareCompatibility
                 reasons.Add("rejectedOnV211Hotfix1");
                 blockers.Add("The native V21.1 Hotfix 1 importer rejected a tested article and firmware combination.");
             }
+            bool mixedLayout = mpSt && spInputSlot != null;
+            if (misplacedHead || mixedLayout)
+            {
+                reasons.Add("rejectedLayoutOnV211Hotfix1");
+                blockers.Add(misplacedHead
+                    ? $"Layout matches a V21.1 Hotfix 1 rejection. ET 200MP ST head in slot 0 on '{name}'."
+                    : $"Layout matches a V21.1 Hotfix 1 rejection. ET 200SP input in ET 200MP ST slot {spInputSlot} on '{name}'.");
+            }
             var route = safety.BlocksImport ? "preserveAndReview" :
                 drive ? "driveReview" :
-                device == null || knownRejected ? "manualReview" :
+                device == null || knownRejected || misplacedHead || mixedLayout ? "manualReview" :
                 profiles.Count != 0 ? "gsdLayoutReview" :
                 referenceHead != null ? "nativePreviewReview" : "catalogReview";
             routes.TryGetValue(route, out int count);
@@ -137,7 +155,7 @@ internal static class HardwareCompatibility
     }
 
     // A reference head identifies a previous fixture, not every possible station layout.
-    private static string? ReferenceHead(string article, string? version, string? slot) => (article.Replace(" ", ""), version, slot) switch
+    private static string? ReferenceHead(string article, string? version, string? slot) => (article, version, slot) switch
     {
         ("6ES7511-1AK02-0AB0", "V2.9", "1") => "CPU 1511-1 PN",
         ("6ES7515-2AM02-0AB0", "V2.9", "1") => "CPU 1515-2 PN",
@@ -148,7 +166,7 @@ internal static class HardwareCompatibility
 
     // Only the exact negative probes in HARDWARE_AUTOMATION.md. No inference for other firmware.
     private static bool RejectedOnHotfix1(string article, string? version) =>
-        (article.Replace(" ", "").ToUpperInvariant(), version) is
+        (article, version) is
             ("6ES7157-1AB00-0AB0" or "6ES7157-1MA00-0AB0", "V1.0") or
             ("6ES7141-6BF00-0AB0", "V7.0") or ("6ES7141-6BH00-0BB0", "V6.0") or
             ("6ES7141-7BH00-0BB0", "V2.0") or ("6ES7151-3AA23-0AB0", "V7.0");

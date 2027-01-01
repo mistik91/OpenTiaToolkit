@@ -154,6 +154,33 @@ public sealed class HardwareAnalysisTests
         Assert.IsFalse(Data(HardwareCompatibility.Run(Args())).GetProperty("devices")[0].TryGetProperty("referenceHead", out _));
     }
 
+    [DataTestMethod]
+    [DataRow("0", "2", "6ES7 521-1BL00-0AB0", "V1.0", true)]
+    [DataRow("1", "2", "6ES7 131-6BF01-0BA0", "V0.0", true)]
+    [DataRow("1", "6", "6ES7 131-6BF01-0BA0", "V0.0", true)]
+    [DataRow("1", "2", "6ES7 131-6BF01-0BA0", "V0.1", false)]
+    [DataRow("1", "2", "6ES7 521-1BL00-0AB0", "V1.0", false)]
+    public void RejectedMpLayoutsRequireExactEvidence(string head, string slot, string article, string version, bool rejected)
+    {
+        File.WriteAllText(Source, $$"""
+            Devices:
+            - Name: Remote
+              Modules:
+              - Name: Input
+                Slot: {{slot}}
+                TypeIdentifier: {OrderNumber: {{article}}, Version: {{version}}}
+              - Name: Head
+                Slot: {{head}}
+                TypeIdentifier: {OrderNumber: 6ES7 155-5AA01-0AB0, Version: V4.1}
+            """);
+        var data = Data(HardwareCompatibility.Run(Args()));
+        Assert.AreEqual(rejected ? "inspectionOnly" : "reviewSourceCoverage", data.GetProperty("nextStep").GetString());
+        var device = data.GetProperty("devices")[0];
+        Assert.AreEqual(rejected ? "manualReview" : "nativePreviewReview", device.GetProperty("route").GetString());
+        Assert.AreEqual(rejected, device.GetProperty("reasons").EnumerateArray()
+            .Any(reason => reason.GetString() == "rejectedLayoutOnV211Hotfix1"));
+    }
+
     [TestMethod]
     public void InstallationDateAndProtectionChangesHaveLabelsButNoParameterValues()
     {
@@ -206,6 +233,10 @@ public sealed class HardwareAnalysisTests
         var args = new CommandArgs(new Dictionary<string, object?> { ["source-path"] = path });
         var data = Data(HardwareCompatibility.Run(args));
         Assert.AreEqual("inspectionOnly", data.GetProperty("nextStep").GetString());
+        var blockers = data.GetProperty("blockers").EnumerateArray().Select(b => b.GetString()!).ToArray();
+        Assert.AreEqual(1, blockers.Count(b => b.Contains("Startdrive configuration")));
+        Assert.IsFalse(blockers.Any(b => b.Contains("source.")));
+        Assert.IsTrue(blockers.Any(b => b.Contains("inspectionSafety")));
         Assert.AreEqual(4, data.GetProperty("devices").GetArrayLength());
         foreach (var route in new[] { "driveReview", "gsdLayoutReview", "preserveAndReview", "manualReview" })
             Assert.AreEqual(1, data.GetProperty("routes").GetProperty(route).GetInt32());

@@ -22,7 +22,7 @@ The first file is the baseline. Use `changes` to locate additions, removals and 
 ## Analyze hardware compatibility offline
 
 ```text
-analyze-hardware-compatibility --source-path="C:\Exports\Before\Hardware.yml"
+analyze-hardware-compatibility --source-path="C:\Exports\After\Hardware.yml"
 ```
 
 Review `nextStep` and `blockers` before using the per-device suggestions. `inspectionOnly` means stop. `reviewSourceCoverage` means the source has unknown coverage, as with a handwritten example. `reviewNativePreview` means a complete manifest was found and this screen found no blocker. No result validates a target, issues an approval hash or proves importability.
@@ -32,7 +32,7 @@ Review `nextStep` and `blockers` before using the per-device suggestions. `inspe
 | `preserveAndReview` | Preserve protected or failsafe configurations and obtain an engineering review. |
 | `driveReview` | Check the original [Startdrive configuration and telegrams](#startdrive-and-sinamics-coverage). |
 | `gsdLayoutReview` | [Compare a GSDML profile](#compare-gsdml-slots-offline) before considering a separate station layout plan. |
-| `manualReview` | Identify omitted equipment or check [exact variants rejected on V21.1 HF1](#et-200mp-and-module-variants). |
+| `manualReview` | Identify omitted equipment or check [exact variants and layouts rejected on V21.1 HF1](#et-200mp-and-module-variants). |
 | `catalogReview` | Verify unfamiliar hardware against the intended catalog and firmware. |
 | `nativePreviewReview` | A station head matches a reference fixture. Review every module and the whole package before a separate native preview. |
 
@@ -204,7 +204,9 @@ Siemens logged a warning about attributes on the remote IE1 node in all three ca
 
 The ST and 8-bit SP exports also imported into separate empty projects. Re-exporting each produced byte-identical `Hardware.yml` and `Hardware.tia.lock.json` files.
 
-Check the observed module `typeIdentifier` in each `data.verifiedIo` row. Match by module path, submodule slot and direction. The MP combination module `6ES7 523-1BL00-0AA0/V1.0` produces two rows for slot 6, submodule 1. Both span bytes 64–65 in separate address spaces. Expect six assignments in total. Siemens rejected the MP head in slot 0 and the SP input module in MP slot 2. Each rejection left the scratch device and network inventories empty after rollback.
+Check the observed module `typeIdentifier` in each `data.verifiedIo` row. Match by module path, submodule slot and direction. The MP combination module `6ES7 523-1BL00-0AA0/V1.0` produces two rows for slot 6, submodule 1. Both span bytes 64–65 in separate address spaces. Expect six assignments in total. On V21.1 Hotfix 1 Siemens rejected the ET 200MP ST head `155-5AA01-0AB0/V4.1` in slot 0. With that head in slot 1, Siemens rejected the SP input module `131-6BF01-0BA0/V0.0` in MP slot 2 and, in a separate probe, slot 6. Each rejection left the scratch device and network inventories empty after rollback.
+
+The offline analyzer reports `rejectedLayoutOnV211Hotfix1` and `inspectionOnly` for those combinations. The same SP input module worked on an ET 200SP station. Check the station and slot before drawing conclusions about the module itself. Other firmware and untested layouts still require independent review.
 
 PLC software compiled cleanly. MP hardware compilation reported the same three controller credential and certificate errors as SP, plus display and device replacement topology warnings. Compilation left the exports unchanged. These examples are unsuitable for download.
 
