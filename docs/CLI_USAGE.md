@@ -179,7 +179,7 @@ OpenTiaToolkit.CLI.exe add-device --order-number="OrderNumber:6ES7 214-1AG40-0XB
 
 #### compile-device
 
-Available in source after preview.14. In the interactive CLI session with the standalone project open, use the exact path from `get-project-info` and the case-sensitive station name from `list-devices`.
+Available in preview.15. In the interactive CLI session with the standalone project open, use the exact path from `get-project-info` and the case-sensitive station name from `list-devices`.
 
 ```text
 compile-device --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --device-name="HandPLC" --confirm=true

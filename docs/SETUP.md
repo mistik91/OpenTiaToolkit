@@ -1,6 +1,6 @@
 # Setup
 
-OpenTiaToolkit runs on Windows. The unsigned [preview.14 installer](RELEASE_NOTES_1.0.0-preview.14.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
+OpenTiaToolkit runs on Windows. The unsigned [preview.15 installer](RELEASE_NOTES_1.0.0-preview.15.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
 
 ## Prerequisites
 
@@ -49,7 +49,7 @@ Open a new terminal and check the installed identity before connecting:
 & "C:\Program Files\OpenTiaToolkit\cli\OpenTiaToolkit.CLI.exe"
 ```
 
-Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. Use `compile-software` for PLC software. Builds after preview.14 also offer [`compile-device`](HARDWARE_AUTOMATION.md#device-compilation) for station hardware. Use the TIA UI for HMI checks or when the station compiler is unavailable.
+Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. Use `compile-software` for PLC software. Builds after preview.15 also offer [`compile-device`](HARDWARE_AUTOMATION.md#device-compilation) for station hardware. Use the TIA UI for HMI checks or when the station compiler is unavailable.
 
 ### Select a Portal release
 
