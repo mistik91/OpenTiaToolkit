@@ -7,10 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.0.0-preview.15] - unsigned release candidate
+
 ### Added
 
 - Append IO modules to an existing ET 200MP station on V21.1 with `import-hardware-declaration`, `additive=true`, `existing-controller` and `existing-station`. Preview checks slots, network membership and live IO ranges.
-
 - [Add ET 200MP stations to an existing IO system](docs/HARDWARE_AUTOMATION.md#add-stations-to-an-existing-io-system) using an explicit controller reference, live IO collision checks and transactional verification.
 - [Independent hardware additions](docs/HARDWARE_AUTOMATION.md#independent-additions) on saved, populated V21.1 projects with explicit opt-in, baseline checks and transactional readback.
 - [Failsafe and protection checks](docs/HARDWARE_AUTOMATION.md#failsafe-declarations-and-protected-configurations) for hardware declarations, including known F-devices omitted by Siemens, redacted finding locations and pre-commit verification.

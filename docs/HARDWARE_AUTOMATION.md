@@ -6,7 +6,7 @@ The toolkit checks the selected controller interface, I/O system and subnet befo
 
 ## Offline hardware declaration inspection
 
-Available in source after preview.14. Use either worker with no open project. Point the CLI or MCP tool at one UTF-8 declaration, including files with the double extension `.hwl.yml`. Use an absolute path because the worker has its own working directory. After a Release build, open a fresh PowerShell session in the repository root and try the [handwritten PLC example](../examples/hardware-declaration/HandPLC.yml). The first three lines select the matching local worker for this shell.
+Available in preview.15. Use either worker with no open project. Point the CLI or MCP tool at one UTF-8 declaration, including files with the double extension `.hwl.yml`. Use an absolute path because the worker has its own working directory. After a Release build, open a fresh PowerShell session in the repository root and try the [handwritten PLC example](../examples/hardware-declaration/HandPLC.yml). The first three lines select the matching local worker for this shell.
 
 ```powershell
 $env:OPEN_TIA_PORTAL_VERSION = 'V21'
@@ -73,7 +73,7 @@ In disposable V21.1 Hotfix 1 tests, importing only the DAP populated seven slots
 
 ## Hardware declaration import
 
-Available in source after preview.14. Start with [offline inspection](#offline-hardware-declaration-inspection). For import, use a licensed native V21.1 session. The offline PowerShell example above pins its shell to the V21 compatibility worker. Start a separate session and check `doctor` and `capabilities`. Verify `data.hardwareDeclarationImport.applyAvailable=true` before planning a write.
+Available in preview.15. Start with [offline inspection](#offline-hardware-declaration-inspection). For import, use a licensed native V21.1 session. The offline PowerShell example above pins its shell to the V21 compatibility worker. Start a separate session and check `doctor` and `capabilities`. Verify `data.hardwareDeclarationImport.applyAvailable=true` before planning a write.
 
 ### Hardware declaration import preview
 
@@ -215,7 +215,7 @@ For a direct MCP apply, cancellation and timeout request a stop at the next [che
 
 ## Device compilation
 
-Available in source after preview.14. After a verified import, inspect the hardware tree, network, IO addresses and diagnostics. Use `get-project-info` and `list-devices` to identify the exact standalone project and station. Copy the full project file path and preserve the case of the device name. With authorization, invoke the Siemens device compiler in the same CLI or MCP session.
+Available in preview.15. After a verified import, inspect the hardware tree, network, IO addresses and diagnostics. Use `get-project-info` and `list-devices` to identify the exact standalone project and station. Copy the full project file path and preserve the case of the device name. With authorization, invoke the Siemens device compiler in the same CLI or MCP session.
 
 ```text
 compile-device --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --device-name="HandPLC" --confirm=true
@@ -233,7 +233,7 @@ For a persistence check on a disposable project with native V21.1, compare a fre
 
 ## Hardware declaration export
 
-Available in source after preview.14. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
+Available in preview.15. Use the native V21.1 worker and an appropriate STEP 7 license (S7PRO1 21.1). This standalone project export uses Siemens HwdProvider directly. It needs no VCI workspace. Import is outside this command's scope.
 
 In one connected CLI or MCP session, check `doctor`, then `capabilities` and `get-project-info`. Verify `data.hardwareDeclarationExport.available` and use the exact open project file path. The V21 compatibility worker lists the command and rejects it with `available=false`. Availability checks the API profile only. Siemens checks licensing during export.
 
@@ -251,6 +251,14 @@ Read the result before using the package.
 - `deviceCoverage=partial` means Siemens reported `PartialSuccess` or the export omitted devices. Even `nativeState=Success` can accompany a partial export. Inspect the log for details.
 - `deviceCoverage=complete` means Siemens returned success and every inventoried device appeared in the YAML. Individual parameters and safety settings can still be missing. Use a project archive for backup.
 - A proxy refusal returns `deviceProxies`. If Siemens reports failure or its package cannot be verified, the command publishes no directory. Check `nativeState` and `messages` when available.
+
+### Verify a native round trip
+
+Keep the original project archive. Use a disposable source copy and a separate empty test project for the complete package. Stop before applying if the export manifest is missing or stale, coverage is incomplete or unknown, or import preview reports blockers. Preserve the original YAML, lock file, manifest and export log.
+
+Compare `list-devices`, `get-hardware-tree`, `get-hardware-io-addresses` and `get-hardware-networks` against the source. Compare the re-exported YAML, lock file and manifest byte for byte. For an authorized persistence test, explicitly save the disposable target and repeat those comparisons after reopening in a fresh session. Report [hardware compilation](#device-compilation) separately.
+
+The [preview.15 qualification report](PREVIEW15_ACCEPTANCE.md) records both outcomes. The ET 200MP fixture retained the hardware through reopening but failed compilation. The mixed project exported only 12 of 24 devices despite Siemens reporting success.
 
 ### Startdrive and SINAMICS coverage
 

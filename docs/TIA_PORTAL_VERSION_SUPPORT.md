@@ -4,7 +4,7 @@
 
 OpenTiaToolkit targets the **TIA Portal V21 release line** with its V21 worker. No compatibility is claimed for another major version until a dedicated worker package, Siemens API baseline, binary compatibility profile, and live workflow suite have been implemented and validated for that version.
 
-The unsigned [preview.14 installer](RELEASE_NOTES_1.0.0-preview.14.md) ships both the V21 compatibility worker and the native V21.1 worker. The Claude Desktop MCPB ships only the compatibility worker. Check `doctor` for the selected Portal release, worker path and API version. [Build from source](../README.md#build-from-source) · [Native V21.1 worker](#optional-native-v211-worker)
+The unsigned [preview.15 installer](RELEASE_NOTES_1.0.0-preview.15.md) ships both the V21 compatibility worker and the native V21.1 worker. The Claude Desktop MCPB ships only the compatibility worker. Check `doctor` for the selected Portal release, worker path and API version. [Build from source](../README.md#build-from-source) · [Native V21.1 worker](#optional-native-v211-worker)
 
 V21 remains the baseline for the following components.
 
@@ -168,7 +168,7 @@ For project integrity and existing PLC tag checks, use the native V21.1 worker a
 
 [Device compilation](HARDWARE_AUTOMATION.md#device-compilation) is available in both worker builds for standalone projects. It depends on the selected station exposing a Siemens device compiler. Live tests of device compilation and hardware declaration persistence used native V21.1 both before and after Hotfix 1. The intermittent session loss during verification did not recur in the repeat run. Its cause remains unknown.
 
-[Hardware declaration export](HARDWARE_AUTOMATION.md#hardware-declaration-export) requires the native V21.1 profile, a standalone project and an appropriate STEP 7 license. Check `capabilities.hardwareDeclarationExport` and review device coverage after export.
+[Hardware declaration export](HARDWARE_AUTOMATION.md#hardware-declaration-export) requires the native V21.1 profile, a standalone project and an appropriate STEP 7 license. Check `data.hardwareDeclarationExport.available` in the `capabilities` response and review device coverage after export. See the [preview.15 qualification report](PREVIEW15_ACCEPTANCE.md) for the tested round trip, blocked cases and compiler diagnostics.
 
 Standalone PLC alarm text documents and library translation workbooks use the native V21.1 worker. Check `capabilities.plcAlarmTextDocuments` and `capabilities.libraryTextExchange` after selecting a Portal instance. Mapped alarm text lists use the VCI capability checks. [Portable alarm texts and library translations](PORTABLE_ALARM_AND_LIBRARY_TEXTS.md)
 

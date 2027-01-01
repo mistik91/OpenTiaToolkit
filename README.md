@@ -20,17 +20,19 @@ OpenTiaToolkit connects to Siemens TIA Portal through TIA Portal Openness. Use t
 
 <p align="center"><a href="#tia-portal-v211-support">V21.1 workflows</a> · <a href="#quick-start">Quick start</a> · <a href="https://github.com/mistik91/OpenTiaToolkit/releases/tag/v1.0.0-preview.14">Download preview.14</a> · <a href="docs/generated/COMMAND_REFERENCE.md">Command reference</a></p>
 
-## What's new in preview.14
+## Preview.15 release candidate · Hardware Declaration Data
 
-**Upgrade for the YAML security fix.** The Windows installer and Claude Desktop MCPB include YamlDotNet 18.1.2, which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). Update the package that supplies your worker. The portable agent plugin uses the installed toolkit.
+**Review a station before importing it.** [Inspect the YAML offline](docs/HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) with either worker. The native V21.1 worker can [export a standalone project](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export), [preview an import](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import) and verify supported hardware in memory. Compile and save separately.
 
-**New in source after preview.14** · [Inspect hardware declarations offline](docs/HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection), [compare GSDML slot defaults](docs/HARDWARE_AUTOMATION.md#compare-gsdml-slots-offline), [reconstruct a new GSD station layout](docs/HARDWARE_AUTOMATION.md#gsd-station-reconstruction) or [export hardware declaration data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export) with native V21.1. [Preview and import hardware](docs/HARDWARE_AUTOMATION.md#hardware-declaration-import) into an empty V21.1 project with transaction and readback checks. See the [ET 200SP distributed IO example](docs/HARDWARE_AUTOMATION.md#et-200sp-distributed-io). Use [device compilation](docs/HARDWARE_AUTOMATION.md#device-compilation) to check hardware diagnostics. Saving is separate.
+- **Build a new configuration** from the [ET 200SP](docs/HARDWARE_AUTOMATION.md#et-200sp-distributed-io), [ET 200MP](docs/HARDWARE_AUTOMATION.md#et-200mp-and-module-variants) or [dual PROFINET](docs/HARDWARE_AUTOMATION.md#multiple-profinet-interfaces) examples.
+- **Extend a saved project** with [an independent network](docs/HARDWARE_AUTOMATION.md#independent-additions), [a station on an existing IO system](docs/HARDWARE_AUTOMATION.md#add-stations-to-an-existing-io-system) or [modules on an existing ET 200MP](docs/HARDWARE_AUTOMATION.md#append-modules-to-an-existing-et-200mp).
+- **Check the limits.** Partial exports, GSDML declarations, detected drives, failsafe configurations and unsupported protection settings block import. Preserve all companion files and review the [release notes](docs/RELEASE_NOTES_1.0.0-preview.15.md).
 
-The [command index](docs/COMMAND_INDEX.md) groups all 215 shared commands and three MCP session tools by task. It includes a WinCC Unified binding check and a PowerShell example for validating blueprints. [Release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md)
+The candidate includes 215 shared CLI and MCP commands plus three MCP session tools. The [qualification report](docs/PREVIEW15_ACCEPTANCE.md) covers a verified ET 200MP round trip and a mixed project where Siemens declared only 12 of 24 devices. The published preview.14 lacks the Hardware Declaration Data commands. [Build the native worker](#build-from-source) to try the candidate.
 
 ## TIA Portal V21.1 support
 
-The **unsigned 1.0.0-preview.14** Windows installer includes the V21 compatibility worker and the native V21.1 worker. Run `doctor` to check which worker the selected Portal uses. The Claude Desktop MCPB bundles only the compatibility worker. [Preview.14 release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md) · [Build from source](#build-from-source)
+The **unsigned 1.0.0-preview.15** candidate installer includes the V21 compatibility worker and the native V21.1 worker. Run `doctor` to check which worker the selected Portal uses. The Claude Desktop MCPB bundles only the compatibility worker. [Preview.15 release notes](docs/RELEASE_NOTES_1.0.0-preview.15.md) · [Build from source](#build-from-source)
 
 - **Edit Unified screens in version control.** Export, connect and synchronize Siemens WinCCML packages, including the screen YAML and its text, font and JavaScript files. Preview and verify changes in TIA, or refresh a mapped package from the project. [WinCCML editing guide](skills/hmi-unified-agent-editing/references/winccml-screens.md)
 - **Transfer a standalone Unified screen.** Use the native V21.1 worker to export a portable WinCCML package or create a new screen from it. [Standalone screen exchange](docs/WINCCML_SCREEN_EXCHANGE.md)
@@ -113,7 +115,7 @@ Blueprints orchestrate reviewed steps sequentially. Earlier successful steps rem
 
 ## What you can automate
 
-Use the [command index](docs/COMMAND_INDEX.md) to find a task or [download the searchable preview.14 index](https://github.com/mistik91/OpenTiaToolkit/releases/download/v1.0.0-preview.14/command-index-preview.14.html) for offline use. Open the saved HTML in a browser.
+Use the [command index](docs/COMMAND_INDEX.md) to find a task or [open the searchable preview.15 index](docs/assets/command-index-preview.15.html) for offline use. Open the saved HTML in a browser.
 
 Independent preview.8 acceptance covers a smaller set of targets and operations. Consult the [qualification matrix](docs/PREVIEW8_ACCEPTANCE.md) and validate other workflows on a disposable project before use.
 
@@ -122,7 +124,7 @@ Independent preview.8 acceptance covers a smaller set of targets and operations.
 | Projects | Discover and connect to TIA, open/create/retrieve/archive projects, inspect project trees |
 | PLC | Block and type import/export, LAD via SIMATIC SD (S7DCL), native SCL, tags, cross-references, compilation, persistent code transactions, guarded PLCSIM Advanced probes |
 | WinCC Unified | Screen creation, JSON edits, Next Gen editor PNG capture, tag bindings and WinCCML exchange, discrete alarms, trends and data logging, recipes, texts and faceplates |
-| Hardware | Catalog discovery, modules, PROFINET identity and wiring, IO addresses, Startdrive telegrams, GSD/GSDML parameters, AutomationML comparison and supported additions |
+| Hardware | [Hardware Declaration Data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export), station compilation, catalog discovery, modules, PROFINET, IO addresses, Startdrive telegrams, GSD/GSDML parameters and AutomationML |
 | VCI and libraries | Workspace mappings and synchronization, [V21.1 object package workflows](docs/VCI_OBJECT_WORKFLOW.md), library inspection and master copies, project-language import/export |
 | Collaboration | Identity-bound Multiuser inspection and local-session workflows; check-in is handed to the owning TIA UI |
 
@@ -152,7 +154,7 @@ flowchart LR
     U --> MCP[MCP server]
     CLI --> APP[Validation and mutation policy]
     MCP --> APP
-    APP -->|Versioned IPC| W[Isolated V21 worker]
+    APP -->|Versioned IPC| W[Isolated V21 or native V21.1 worker]
     W --> TIA["TIA Portal V21 / V21.1"]
 ```
 
@@ -189,7 +191,17 @@ $env:OPEN_TIA_WORKER_V21_EXE = (Resolve-Path .\src\OpenTiaToolkit.Worker.V21\bin
 
 For development MCP setup and other install layouts, see the [setup guide](docs/SETUP.md) and [contribution guidance](CONTRIBUTING.md).
 
-For standalone WinCCML screen exchange, follow the [native V21.1 build and setup](docs/WINCCML_SCREEN_EXCHANGE.md#select-the-native-worker).
+The solution build above creates the compatibility worker. For hardware declaration export and import or standalone WinCCML screen exchange, stage both workers and the CLI from the repository root.
+
+```powershell
+.\scripts\Build-Installer.ps1 -IncludeNativeV211 -StageOnly
+$stage = (Resolve-Path .\artifacts\installer\stage).Path
+$env:OPEN_TIA_PORTAL_VERSION = 'V21.1'
+$env:OPEN_TIA_WORKER_V211_EXE = "$stage\worker-v211\OpenTiaToolkit.Worker.V211.exe"
+& "$stage\cli\OpenTiaToolkit.CLI.exe" doctor
+```
+
+Register that exact native executable before connecting, using the registration command above with `-ExecutablePath $env:OPEN_TIA_WORKER_V211_EXE` and `-PortalVersion 21.1`. Verify the worker path and Openness assembly version `21.1.0.0` in `doctor`. Check [workflow availability](docs/TIA_PORTAL_VERSION_SUPPORT.md#optional-native-v211-worker) in `capabilities`.
 
 ## Documentation and support
 
@@ -199,7 +211,7 @@ For standalone WinCCML screen exchange, follow the [native V21.1 build and setup
 | [Setup](docs/SETUP.md) | [PLC/CLI workflows](docs/CLI_USAGE.md) |
 | [Agent plugins](docs/INSTALL_AGENT_PLUGINS.md) | [Hardware automation](docs/HARDWARE_AUTOMATION.md) |
 | [MCP client configs](docs/mcp-client-configs/README.md) | [Blueprints](docs/BLUEPRINTS.md) |
-| [Preview.14 release notes](docs/RELEASE_NOTES_1.0.0-preview.14.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
+| [Preview.15 release notes](docs/RELEASE_NOTES_1.0.0-preview.15.md) | [MCP protocol](docs/MCP_PROTOCOL.md) |
 | [Release history](CHANGELOG.md) | [AutomationML configuration](docs/AUTOMATIONML.md) |
 | [Report a bug](https://github.com/mistik91/OpenTiaToolkit/issues/new/choose) | [Supply chain](docs/SUPPLY_CHAIN.md) |
 
