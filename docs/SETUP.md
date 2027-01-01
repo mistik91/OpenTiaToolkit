@@ -1,6 +1,6 @@
 # Setup
 
-OpenTiaToolkit runs on Windows. The unsigned [preview.15 installer](RELEASE_NOTES_1.0.0-preview.15.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
+OpenTiaToolkit runs on Windows. The unsigned [preview.15 installer candidate](RELEASE_NOTES_1.0.0-preview.15.md) includes the V21 compatibility worker and a native V21.1 worker for the documented V21.1 workflows. [Version support](TIA_PORTAL_VERSION_SUPPORT.md) · [Build from source](../README.md#build-from-source)
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ For V21.1, point `TiaPortalPublicApiPath` at the installation's `PublicAPI\V21\n
 
 ## Installed Product Setup
 
-Choose a release that lists your Portal version. Download its Windows installer and `INSTALLER-SHA256SUMS.txt`, plus `UNSIGNED-NOTICE.txt` for an unsigned preview. Verify the installer hash, then run Setup with the worker registration task selected and approve Windows elevation when requested. [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases) · [Checksum verification](../README.md#install-a-preview)
+Check the release version as well as the Portal version. Hardware Declaration Data commands require preview.15 or later. Preview.14 lacks these commands even with TIA Portal V21.1 installed. From the selected release, download the Windows installer and `INSTALLER-SHA256SUMS.txt`, plus `UNSIGNED-NOTICE.txt` for an unsigned preview. Verify the installer hash, then run Setup with the worker registration task selected and approve Windows elevation when requested. [GitHub Releases](https://github.com/mistik91/OpenTiaToolkit/releases) · [Checksum verification](../README.md#install-a-preview)
 
 The installer places OpenTiaToolkit under:
 
@@ -49,7 +49,7 @@ Open a new terminal and check the installed identity before connecting:
 & "C:\Program Files\OpenTiaToolkit\cli\OpenTiaToolkit.CLI.exe"
 ```
 
-Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. Use `compile-software` for PLC software. Builds after preview.15 also offer [`compile-device`](HARDWARE_AUTOMATION.md#device-compilation) for station hardware. Use the TIA UI for HMI checks or when the station compiler is unavailable.
+Use one interactive/script session for a connected workflow. Inspect running instances and the exact project before mutations; see the [README example](../README.md#install-a-preview). Begin engineering on a disposable project copy with independent backups. Use `compile-software` for PLC software. Preview.15 includes [`compile-device`](HARDWARE_AUTOMATION.md#device-compilation) for station hardware. Use the TIA UI for HMI checks or when the station compiler is unavailable.
 
 ### Select a Portal release
 

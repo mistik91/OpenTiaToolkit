@@ -11,6 +11,6 @@
 
 ## Qualification limits
 
-A declaration describes hardware, not the complete engineering project. Keep the project archive. Partial exports, GSDML declarations, detected Startdrive devices, failsafe configurations and unsupported protection settings block import. A separate [GSD station layout patch](HARDWARE_AUTOMATION.md#gsd-station-reconstruction) covers selected modules and IO only.
+Keep the project archive. A hardware declaration alone cannot restore the complete engineering project. Partial exports, GSDML declarations, detected Startdrive devices, failsafe configurations and unsupported protection settings block import. A separate [GSD station layout patch](HARDWARE_AUTOMATION.md#gsd-station-reconstruction) covers selected modules and IO only.
 
-See the candidate validation record for tested configurations, compilation results and installation limits. The [command index](COMMAND_INDEX.md) covers 215 shared commands and three MCP session tools. Verify the installer against its published SHA-256 checksum before running it.
+The [candidate validation record](PREVIEW15_ACCEPTANCE.md) distinguishes a complete ET 200MP round trip from a mixed project that exported only 12 of 24 devices. The ET 200MP fixture retained its hardware but failed compilation with three credential and certificate errors. The [command index](COMMAND_INDEX.md) covers 215 shared commands and three MCP session tools. Verify the installer against its published SHA-256 checksum before running it.

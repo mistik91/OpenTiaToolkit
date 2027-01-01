@@ -252,6 +252,14 @@ Read the result before using the package.
 - `deviceCoverage=complete` means Siemens returned success and every inventoried device appeared in the YAML. Individual parameters and safety settings can still be missing. Use a project archive for backup.
 - A proxy refusal returns `deviceProxies`. If Siemens reports failure or its package cannot be verified, the command publishes no directory. Check `nativeState` and `messages` when available.
 
+### Verify a native round trip
+
+Keep the original project archive. Use a disposable source copy and a separate empty test project for the complete package. Stop before applying if the export manifest is missing or stale, coverage is incomplete or unknown, or import preview reports blockers. Preserve the original YAML, lock file, manifest and export log.
+
+Compare `list-devices`, `get-hardware-tree`, `get-hardware-io-addresses` and `get-hardware-networks` against the source. Compare the re-exported YAML, lock file and manifest byte for byte. For an authorized persistence test, explicitly save the disposable target and repeat those comparisons after reopening in a fresh session. Report [hardware compilation](#device-compilation) separately.
+
+The [preview.15 qualification report](PREVIEW15_ACCEPTANCE.md) records both outcomes. The ET 200MP fixture retained the hardware through reopening but failed compilation. The mixed project exported only 12 of 24 devices despite Siemens reporting success.
+
 ### Startdrive and SINAMICS coverage
 
 On V21.1 Hotfix 1 with Startdrive installed, the hardware catalog and native drive service could create and read both of these drives. Siemens hardware declaration import and export reported both as unsupported.

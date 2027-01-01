@@ -28,7 +28,7 @@ OpenTiaToolkit connects to Siemens TIA Portal through TIA Portal Openness. Use t
 - **Extend a saved project** with [an independent network](docs/HARDWARE_AUTOMATION.md#independent-additions), [a station on an existing IO system](docs/HARDWARE_AUTOMATION.md#add-stations-to-an-existing-io-system) or [modules on an existing ET 200MP](docs/HARDWARE_AUTOMATION.md#append-modules-to-an-existing-et-200mp).
 - **Check the limits.** Partial exports, GSDML declarations, detected drives, failsafe configurations and unsupported protection settings block import. Preserve all companion files and review the [release notes](docs/RELEASE_NOTES_1.0.0-preview.15.md).
 
-The candidate includes 215 shared CLI and MCP commands plus three MCP session tools. The download links below still point to the published preview.14. Build this branch to try the new hardware workflows before publication.
+The candidate includes 215 shared CLI and MCP commands plus three MCP session tools. The [qualification report](docs/PREVIEW15_ACCEPTANCE.md) covers a verified ET 200MP round trip and a mixed project where Siemens declared only 12 of 24 devices. The published preview.14 lacks the Hardware Declaration Data commands. [Build the native worker](#build-from-source) to try the candidate.
 
 ## TIA Portal V21.1 support
 
@@ -124,7 +124,7 @@ Independent preview.8 acceptance covers a smaller set of targets and operations.
 | Projects | Discover and connect to TIA, open/create/retrieve/archive projects, inspect project trees |
 | PLC | Block and type import/export, LAD via SIMATIC SD (S7DCL), native SCL, tags, cross-references, compilation, persistent code transactions, guarded PLCSIM Advanced probes |
 | WinCC Unified | Screen creation, JSON edits, Next Gen editor PNG capture, tag bindings and WinCCML exchange, discrete alarms, trends and data logging, recipes, texts and faceplates |
-| Hardware | Catalog discovery, modules, PROFINET identity and wiring, IO addresses, Startdrive telegrams, GSD/GSDML parameters, AutomationML comparison and supported additions |
+| Hardware | [Hardware Declaration Data](docs/HARDWARE_AUTOMATION.md#hardware-declaration-export), station compilation, catalog discovery, modules, PROFINET, IO addresses, Startdrive telegrams, GSD/GSDML parameters and AutomationML |
 | VCI and libraries | Workspace mappings and synchronization, [V21.1 object package workflows](docs/VCI_OBJECT_WORKFLOW.md), library inspection and master copies, project-language import/export |
 | Collaboration | Identity-bound Multiuser inspection and local-session workflows; check-in is handed to the owning TIA UI |
 
@@ -154,7 +154,7 @@ flowchart LR
     U --> MCP[MCP server]
     CLI --> APP[Validation and mutation policy]
     MCP --> APP
-    APP -->|Versioned IPC| W[Isolated V21 worker]
+    APP -->|Versioned IPC| W[Isolated V21 or native V21.1 worker]
     W --> TIA["TIA Portal V21 / V21.1"]
 ```
 
@@ -191,7 +191,17 @@ $env:OPEN_TIA_WORKER_V21_EXE = (Resolve-Path .\src\OpenTiaToolkit.Worker.V21\bin
 
 For development MCP setup and other install layouts, see the [setup guide](docs/SETUP.md) and [contribution guidance](CONTRIBUTING.md).
 
-For standalone WinCCML screen exchange, follow the [native V21.1 build and setup](docs/WINCCML_SCREEN_EXCHANGE.md#select-the-native-worker).
+The solution build above creates the compatibility worker. For hardware declaration export and import or standalone WinCCML screen exchange, stage both workers and the CLI from the repository root.
+
+```powershell
+.\scripts\Build-Installer.ps1 -IncludeNativeV211 -StageOnly
+$stage = (Resolve-Path .\artifacts\installer\stage).Path
+$env:OPEN_TIA_PORTAL_VERSION = 'V21.1'
+$env:OPEN_TIA_WORKER_V211_EXE = "$stage\worker-v211\OpenTiaToolkit.Worker.V211.exe"
+& "$stage\cli\OpenTiaToolkit.CLI.exe" doctor
+```
+
+Register that exact native executable before connecting, using the registration command above with `-ExecutablePath $env:OPEN_TIA_WORKER_V211_EXE` and `-PortalVersion 21.1`. Verify the worker path and Openness assembly version `21.1.0.0` in `doctor`. Check [workflow availability](docs/TIA_PORTAL_VERSION_SUPPORT.md#optional-native-v211-worker) in `capabilities`.
 
 ## Documentation and support
 

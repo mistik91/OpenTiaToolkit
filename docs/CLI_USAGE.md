@@ -405,6 +405,18 @@ HMI_1                           TP1200                          Controller_1    
 
 These commands expose vendor-neutral TIA Portal hardware primitives for GSD/GSDML devices, modules, PROFINET interfaces, and parameter records. Keep manufacturer-specific catalog identifiers and parameter encodings in a device workflow or skill; see [HARDWARE_AUTOMATION.md](HARDWARE_AUTOMATION.md) for the full safety model.
 
+#### Hardware Declaration Data
+
+Preview.15 adds these commands. Check the CLI version and run `doctor`. Either worker supports offline inspection. Export and import require a licensed native V21.1 session. Use the exact project path from `get-project-info` in each connected session.
+
+| Task | Command |
+| --- | --- |
+| [Export](HARDWARE_AUTOMATION.md#hardware-declaration-export) to a new directory outside the source project | `export-hardware-declaration --expected-project-path="C:\Engineering\Source\Source.ap21_1" --output-path="C:\Exports\Station"` |
+| [Inspect](HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) the exported files together | `inspect-hardware-declaration --source-path="C:\Exports\Station\Hardware.yml"` |
+| [Preview](HARDWARE_AUTOMATION.md#hardware-declaration-import-preview) against a separate, empty disposable target | `import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.ap21_1" --source-path="C:\Exports\Station\Hardware.yml" --dry-run=true` |
+
+Stop on a proxy refusal or partial coverage. A successful Siemens export can omit devices. Compare `exportedDeviceCount` with `deviceCount` and review `skippedDevices`. Check `applyAvailable` and the blockers before using the [confirmed apply workflow](HARDWARE_AUTOMATION.md#hardware-declaration-import). For populated targets, review [the supported additions](HARDWARE_AUTOMATION.md#independent-additions) first. Compilation and saving are separate operations.
+
 #### find-hardware-catalog-items
 
 Searches the installed TIA Portal hardware catalog for usable type identifiers.
