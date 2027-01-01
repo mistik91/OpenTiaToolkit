@@ -162,7 +162,7 @@ The native worker loads the `21.1.0.0` Openness assemblies from `PublicAPI\V21.1
 
 For project integrity and existing PLC tag checks, use the native V21.1 worker and review the separate entries under `capabilities.validation`. [Project and PLC tag validation](PROJECT_AND_PLC_TAG_VALIDATION.md)
 
-[Offline declaration inspection](HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) works with either worker without a Portal session.
+[Offline declaration inspection](HARDWARE_AUTOMATION.md#offline-hardware-declaration-inspection) works with either worker without a Portal session. The source build also supports [offline comparison and compatibility analysis](HARDWARE_AUTOMATION.md#compare-hardware-declarations-offline) on both workers. These reports do not query the installed hardware catalog.
 
 [Hardware declaration import](HARDWARE_AUTOMATION.md#hardware-declaration-import) requires the native V21.1 worker. Check `data.hardwareDeclarationImport.applyAvailable` in `capabilities` and `data.applyAvailable` in the preview. Older workers may expose only the preview.
 

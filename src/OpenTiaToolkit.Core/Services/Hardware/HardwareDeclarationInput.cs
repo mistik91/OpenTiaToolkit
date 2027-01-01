@@ -50,16 +50,19 @@ internal sealed class HardwareDeclarationInput(string path, byte[] yaml, byte[]?
         }
     }
 
-    internal string[] Check(JsonElement source, string? retainedStation = null)
+    internal string[] Check(JsonElement source, string? retainedStation = null, bool standaloneReport = false)
     {
         var issues = new HashSet<string>();
         var diagnostics = source.GetProperty("diagnostics");
-        if (diagnostics.GetArrayLength() != 0)
+        if (standaloneReport)
+            foreach (var diagnostic in diagnostics.EnumerateArray()) issues.Add(diagnostic.GetString()!);
+        else if (diagnostics.GetArrayLength() != 0)
             issues.Add(diagnostics[0].GetString() + " Review source.diagnostics before applying.");
+        var safetyPath = standaloneReport ? "inspectionSafety" : "source.safety";
         if (Document.Safety.HasFailsafe)
-            issues.Add("Failsafe settings or known F-modules are inspection-only. Review source.safety.");
+            issues.Add($"Failsafe settings or known F-modules are inspection-only. Review {safetyPath}.");
         if (Document.Safety.HasUnsupportedProtection)
-            issues.Add("Unverified protection settings are inspection-only. Review source.safety.");
+            issues.Add($"Unverified protection settings are inspection-only. Review {safetyPath}.");
         if (HasExternalReference(Document.Root))
             issues.Add("External source settings are unsupported.");
         if (companion != null && !SupportedLock(companion))

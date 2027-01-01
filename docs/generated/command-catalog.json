@@ -1,7 +1,7 @@
 ﻿{
   "schemaVersion": "2.0",
   "protocolVersion": "1.0",
-  "commandCount": 216,
+  "commandCount": 218,
   "commands": [
     {
       "name": "add-delete-plc-type-transaction-operation",
@@ -313,6 +313,22 @@
           "required": true,
           "defaultValue": null,
           "description": "Confirm adding the reviewed XML patch operation"
+        }
+      ]
+    },
+    {
+      "name": "analyze-hardware-compatibility",
+      "description": "Screen a hardware declaration offline for import blockers and suggested workflows for declared and skipped devices. No catalog lookup or approval.",
+      "category": "Hardware",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "source-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Exact .yml or .hwl.yml file with any original companions"
         }
       ]
     },
@@ -1345,6 +1361,29 @@
           "required": false,
           "defaultValue": false,
           "description": "Explicitly authorizes this state-changing command after review of its target and impact."
+        }
+      ]
+    },
+    {
+      "name": "compare-hardware-declaration",
+      "description": "Compare two hardware declarations offline, including IO, networks, lock names and export coverage. No live verification.",
+      "category": "Hardware",
+      "risk": "ReadOnly",
+      "supportsPreview": false,
+      "parameters": [
+        {
+          "name": "source-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Baseline .yml or .hwl.yml file"
+        },
+        {
+          "name": "comparison-path",
+          "type": "Path",
+          "required": true,
+          "defaultValue": null,
+          "description": "Candidate .yml or .hwl.yml file"
         }
       ]
     },

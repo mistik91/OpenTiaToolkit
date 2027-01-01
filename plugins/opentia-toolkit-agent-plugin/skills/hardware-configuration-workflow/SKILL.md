@@ -1,6 +1,6 @@
 ---
 name: hardware-configuration-workflow
-description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including station compilation and hardware diagnostics, offline hardware declaration inspection, GSDML slot comparison and new station layout reconstruction, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
+description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automation, including station compilation and hardware diagnostics, offline hardware declaration inspection, comparison and compatibility analysis, GSDML slot comparison and new station layout reconstruction, native V21.1 transactional hardware declaration import and YAML export, AutomationML AR APC reconciliation, greenfield project/device bootstrap, hardware catalog lookup, module or submodule plugging, device tree target paths, PROFINET identity and network wiring, IO address assignment, Startdrive telegram changes, GSD/GSDML parameter reads or writes, and apply-hardware-patch dry-run/apply workflows.
 ---
 
 # Hardware Configuration Workflow
@@ -10,6 +10,14 @@ description: Use for OpenTiaToolkit generic Siemens TIA Portal hardware automati
 Use this skill for generic TIA hardware operations through OpenTiaToolkit. The safest pattern is discover, build a guarded patch, dry-run transactionally, apply only after a clean dry-run, then verify with focused reads.
 
 Device-specific catalog IDs and GSD parameter byte meanings belong in project instructions or device-specific skills, not in this generic workflow.
+
+## Offline hardware comparison and compatibility
+
+Check the installed command catalog. Both analysis commands work offline with either worker. For a live project use a fresh, authorized export first. Keep each YAML with its original lock and manifest. Use absolute paths.
+
+- Run `compare-hardware-declaration` with baseline `source-path` and candidate `comparison-path`. Check both provenance reports, declaration equality, name mappings and byte equality separately. Check counts and truncation. Review changed rows locally by line, especially opaque parameter changes. Never infer matching credentials or complete coverage from equal YAML.
+- Run `analyze-hardware-compatibility` with `source-path`. Report `nextStep`, blockers, route counts, declared and omitted devices and all applicable reasons. Stop on `inspectionOnly`. For `rejectedLayoutOnV211Hotfix1`, report the station and slot from `blockers`. Avoid generalizing a failed layout to other stations or firmware. Review unknown coverage and retain original archives. A matching head, catalog review suggestion or `matchesProvisioningCpu` flag cannot approve a write. GSD layouts and drive telegrams need separate workflows.
+- Neither report qualifies the installed catalog, target project, safety or compiler. Use a separate import preview only for an eligible package. Do not remove unsupported rows to make the package eligible.
 
 ## Hardware declaration round trips
 

@@ -26,11 +26,11 @@ internal sealed class HardwareDeclarationInspection
 
     internal HardwareDeclarationInput Input { get; private set; } = null!;
 
-    internal CommandResult ReadSource(CommandArgs args, string? gsdmlPath = null)
+    internal CommandResult ReadSource(CommandArgs args, string? gsdmlPath = null, string pathKey = "source-path")
     {
         try
         {
-            return Inspect(args.GetString("source-path"), args.RequireResolvedFileAccess, gsdmlPath);
+            return Inspect(args.GetString(pathKey), args.RequireResolvedFileAccess, gsdmlPath);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or FormatException or System.Text.Json.JsonException or YamlDotNet.Core.YamlException)

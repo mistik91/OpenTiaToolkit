@@ -144,7 +144,7 @@ For visual HMI work, start a capture-ready TIA session, open the intended screen
 | Simulation | PLCSIM Advanced is optional and required for simulator download/behavior workflows; physical PLC downloads are outside those guarded workflows |
 | Drives and collaboration | Appropriate Startdrive and Multiuser/Project Server components and licenses are required |
 
-Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 216 commands in the source tree, including [new PLC provisioning](docs/HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) added after candidate qualification. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
+Run `doctor` to confirm the selected Portal release and worker. The CLI and MCP share 218 commands in the source tree, including [offline hardware comparison and compatibility analysis](docs/HARDWARE_AUTOMATION.md#compare-hardware-declarations-offline) and [new PLC provisioning](docs/HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc) added after candidate qualification. MCP adds three session tools. `get-vci-object-capabilities` reports which VCI operations the selected release and object support. Validate writes on a disposable project with the relevant licenses and components. [Version support](docs/TIA_PORTAL_VERSION_SUPPORT.md) · [API compatibility](docs/API_COMPATIBILITY.md)
 
 ## Architecture and safety
 

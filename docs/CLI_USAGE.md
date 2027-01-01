@@ -407,9 +407,16 @@ These commands expose vendor-neutral TIA Portal hardware primitives for GSD/GSDM
 
 #### Hardware Declaration Data
 
+The source build adds [offline comparison and compatibility analysis](HARDWARE_AUTOMATION.md#compare-hardware-declarations-offline) with either worker. Compare the candidate against the baseline, then check the candidate for omissions and blockers.
+
+```text
+compare-hardware-declaration --source-path="C:\Exports\Before\Hardware.yml" --comparison-path="C:\Exports\After\Hardware.yml"
+analyze-hardware-compatibility --source-path="C:\Exports\After\Hardware.yml"
+```
+
 For a new CPU 1511-1 PN V2.9 needing both credentials, the post-candidate source build offers [`import-and-provision-plc`](HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc). Use it in place of the ordinary import into a clean empty project. Only a public Windows credential pair GUID goes in the command.
 
-Preview.15 adds these commands. Check the CLI version and run `doctor`. Either worker supports offline inspection. Export and import require a licensed native V21.1 session. Use the exact project path from `get-project-info` in each connected session.
+The preview.15 candidate includes the three commands in the table below. Check the CLI version and run `doctor`. Either worker supports offline inspection. Export and import require a licensed native V21.1 session. Use the exact project path from `get-project-info` in each connected session.
 
 | Task | Command |
 | --- | --- |
