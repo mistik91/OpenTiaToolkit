@@ -43,6 +43,7 @@ namespace OpenTiaToolkit.Tests.Application
             var arguments = new Dictionary<string, JsonElement>
             {
                 ["dry-run"] = Json("true"),
+                ["credential-id"] = Json("\"89374a63-3256-4c51-a0a5-391765349fc0\""),
                 ["safety-password-env"] = Json("\"OPENTIA_SAFETY_PASSWORD\"")
             };
 
@@ -52,6 +53,7 @@ namespace OpenTiaToolkit.Tests.Application
             Assert.AreEqual(1, transport.CallCount);
             Assert.IsTrue(journal.Records[0].Preview);
             Assert.AreEqual("[REDACTED]", journal.Records[0].RedactedArguments["safety-password-env"]);
+            Assert.AreEqual("[REDACTED]", journal.Records[0].RedactedArguments["credential-id"]);
         }
 
         [TestMethod]

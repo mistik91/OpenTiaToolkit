@@ -44,6 +44,14 @@ This operation creates a new station without `target`, `targetRef` or `resultId`
 
 Use this mode only when the schema offers `existing-station`. Follow `Et200MpModules.yml` for one existing ET 200MP on the single-system CPU 1511-1 PN profile. On a clean disposable copy, set `additive=true` and supply both `existing-controller` and `existing-station` from the same exported IO system. Keep full exported interface references even when project names contain spaces. List the controller first, then the selected station with its unchanged head and memberships. Append only new IO modules in consecutive free slots after the last installed module, through slot 31. Use one submodule in slot 1 per new module. Specify each applicable IO start byte in decimal without leading zeros and check ranges across the controller. Never infer removal from omission. Verify both selectors in the preview and repeat them on confirmed apply. Check retained modules, device count, network, IO readback and rollback flags. Compile separately.
 
+## New PLC credentials during import
+
+Use `import-and-provision-plc` only with explicit authorization for the entire import and both credential writes. Check the command catalog and native V21.1 import capability. Use a clean empty standalone copy and the exact declared `device-name` of a CPU 1511-1 PN V2.9 in slot 1. Choose this workflow before ordinary import. Never use it to rotate credentials, change an existing device or process a protected declaration.
+
+The operator supplies only a public `credential-id` GUID for two distinct Windows generic credentials under the worker account, `OpenTiaToolkit/PLC/<lower-case-guid>/Access` and `OpenTiaToolkit/PLC/<lower-case-guid>/Confidential`. Never request, read or supply password values. Preview with both absolute paths, station and GUID. Check `target.provisionStation`, coverage and `applyAvailable`. After authorization repeat identical inputs with `dry-run=false`, `confirm=true` and the latest `preview-sha256` in the same session. Credential changes require a fresh preview.
+
+Check `transactionStatus=committed`, `verified` and `credentialsProvisioned`. Review device compilation separately before saving. Protection flags cannot establish login or download readiness. Stop on unknown state and check rollback and fresh inventory after a failure.
+
 ## Hardware declaration import
 
 Inspect offline first. Use `doctor` to verify the native V21.1 worker. Check that `capabilities` returns `data.hardwareDeclarationImport.available=true`. The compatibility worker also lists the command. Use a separate Portal instance for import and confirm the intended standalone disposable project with `get-project-info`. Pass its `data.Path` as `expected-project-path`, the absolute YAML file as `source-path` and `dry-run=true` to `import-hardware-declaration`.

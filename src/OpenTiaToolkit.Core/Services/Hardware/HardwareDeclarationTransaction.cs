@@ -42,7 +42,7 @@ internal sealed partial class HardwareDeclarationImport
     }
 
     private CommandResult Apply(Project project, ExclusiveAccess access, HwdProvider provider,
-        HardwareDeclarationInput input, string hash, CommandExecutionContext execution, HardwareDeclarationDocument? baseline)
+        HardwareDeclarationInput input, string hash, CommandExecutionContext execution, HardwareDeclarationDocument? baseline, PlcCredentialPair? pair)
     {
         var token = execution.CancellationToken;
         void Checkpoint(string stageName)
@@ -64,6 +64,7 @@ internal sealed partial class HardwareDeclarationImport
         {
             additive = baseline != null, dryRun = false, previewHash = hash, projectPath, nativeImportPerformed = invoked && baseline == null,
             hardwareApiInvoked = invoked && baseline != null,
+            provisionStation = pair?.Station, credentialsProvisioned = pair != null && verified,
             transactionStatus = status, nativeState, messages, diagnostics, observedDevices,
             applied = status == "unknown" ? (bool?)null : status == "committed",
             verified, verifiedIo, rollbackChecks, rollbackVerified = status == "rolledBack",
@@ -107,11 +108,22 @@ internal sealed partial class HardwareDeclarationImport
                 if (baseline != null && diagnostics.Count != 0)
                     throw new InvalidDataException("Additive verification export contains warnings.");
                 input.Compare(actual, baseline);
+                if (pair != null)
+                {
+                    Checkpoint("Before credential provisioning");
+                    ConfigurePlc(project, pair, token, write: true);
+                }
                 Checkpoint("Before hardware commit");
                 transaction.CommitOnDispose();
             }
             status = "committed";
             verifiedIo = VerifyHardware(project, input, baseline);
+            if (pair != null)
+            {
+                ConfigurePlc(project, pair, CancellationToken.None, write: false);
+                return CommandResult.CreateSuccess(Report(true),
+                    "Imported and provisioned the new PLC in memory. Compile the device before deciding whether to save.");
+            }
             return CommandResult.CreateSuccess(Report(true),
                 "Imported and verified hardware in memory. Review diagnostics and compile separately before saving.");
         }
@@ -147,10 +159,35 @@ internal sealed partial class HardwareDeclarationImport
                 }
                 catch (Exception readError) { _session.RecordReadFailure(readError); }
             }
+            if (pair != null)
+                return CommandResult.CreateFailure($"PLC provisioning transaction {status}. Check the target and credential policy before retrying.", Report(false));
             var reason = ex is OperationCanceledException ? "Import cancelled." : EngineeringFailure.Describe(failure);
             return CommandResult.CreateFailure($"Hardware import {status}. {reason}", Report(false), failure);
         }
         finally { TextExchangeFiles.Cleanup(stage); }
+    }
+
+    private static void ConfigurePlc(Project project, PlcCredentialPair pair, CancellationToken token, bool write)
+    {
+        var station = HardwareDeclarationExport.AllDevices(project).Single(d => d.Name == pair.Station);
+        var cpu = station.DeviceItems.Single(i => i.PositionNumber == 1 &&
+            i.TypeIdentifier == $"OrderNumber:{PlcCredentialPair.Article}/{PlcCredentialPair.Version}");
+        var level = cpu.GetService<PlcAccessLevelProvider>();
+        var secret = cpu.GetService<PlcMasterSecretConfigurator>();
+        if (level == null || secret == null || level.PlcProtectionAccessLevel != PlcProtectionAccessLevel.NoAccess)
+            throw new InvalidDataException("Unexpected PLC access protection.");
+        if (write)
+        {
+            if (secret.MasterSecretConfiguration != MasterSecretConfiguration.WithoutPassword)
+                throw new InvalidDataException("PLC already protected.");
+            token.ThrowIfCancellationRequested();
+            level.SetPassword(PlcProtectionAccessLevel.FullAccess, pair.Access);
+            token.ThrowIfCancellationRequested();
+            secret.Protect(pair.Confidential);
+        }
+        if (level.PlcProtectionAccessLevel != PlcProtectionAccessLevel.NoAccess ||
+            secret.MasterSecretConfiguration != MasterSecretConfiguration.WithPassword)
+            throw new InvalidDataException("PLC protection readback failed.");
     }
 
     private static void CheckLog(DirectoryInfo directory, string name, List<string> diagnostics, CancellationToken token)

@@ -170,6 +170,7 @@ namespace OpenTiaToolkit.Tests.Integration
         [DataRow("import-plc-alarm-text-list", "plcAlarmTextDocuments", true, "input-path")]
         [DataRow("export-hardware-declaration", "hardwareDeclarationExport", false, "output-path")]
         [DataRow("import-hardware-declaration", "hardwareDeclarationImport", true, "source-path")]
+        [DataRow("import-and-provision-plc", "hardwareDeclarationImport", true, "source-path")]
         [DataRow("export-library-texts", "libraryTextExchange", false, "output-path")]
         [DataRow("import-library-texts", "libraryTextExchange", true, "input-path")]
         public async Task Worker_V21DocumentCommandsAdvertiseResolvedPathsAndRequireTheNativeApi(

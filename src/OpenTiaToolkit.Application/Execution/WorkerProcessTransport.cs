@@ -120,10 +120,10 @@ public sealed class WorkerProcessTransport : ICommandTransport, ICommandCatalogP
             Invocation = invocation,
             ReportTagProgress = string.Equals(invocation.CommandName, "list-hmi-tags", StringComparison.OrdinalIgnoreCase) &&
                 (invocation.ReportTagProgress != null || cancellationToken.CanBeCanceled),
-            ReportImportCheckpoints = string.Equals(invocation.CommandName, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase),
+            ReportImportCheckpoints = CommandFilePolicy.IsHardwareImport(invocation.CommandName),
             ReportMilestones = reportMilestone != null
         }, cancellationToken, reportMilestone).ConfigureAwait(false);
-        if (response.Outcome == null && string.Equals(invocation.CommandName, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase))
+        if (response.Outcome == null && CommandFilePolicy.IsHardwareImport(invocation.CommandName))
             throw new InvalidDataException(response.Error?.Message ?? "Worker returned no hardware import outcome.");
         return response.Outcome ?? new CommandOutcome
         {

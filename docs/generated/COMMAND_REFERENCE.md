@@ -2,7 +2,7 @@
 
 Generated from the runtime `CommandSchema` catalog. Do not edit by hand; run `scripts/Generate-CommandReference.ps1`.
 
-Commands: **215**
+Commands: **216**
 
 ## Devices
 
@@ -214,6 +214,20 @@ Gets nested hardware devices and device items with reusable hardware target path
 |---|---|---:|---|---|
 | `device-name` | String | no |  | Optional device name filter |
 | `output-path` | Path | no |  | Optional JSON file or folder path for the hardware tree |
+
+### import-and-provision-plc
+
+Imports into a clean empty V21.1 project and sets full-access and confidential configuration passwords on one new PLC in the same transaction. Preview first. No save or download.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---:|---|---|
+| `expected-project-path` | String | yes |  | Absolute path of the open standalone project file |
+| `source-path` | Path | yes |  | Absolute path of the .yml or .hwl.yml file |
+| `device-name` | String | yes |  | Exact name of the new CPU 1511-1 PN V2.9 station |
+| `credential-id` | String | yes |  | Public GUID of the Windows generic credential pair for this new PLC. Never pass passwords. |
+| `dry-run` | Boolean | no | True | Preview by default. Set false only after review |
+| `preview-sha256` | String | no |  | Latest eligible previewHash from this project session, required for apply |
+| `confirm` | Boolean | no | False | Explicitly authorize import and both credential writes in memory |
 
 ### import-hardware-declaration
 

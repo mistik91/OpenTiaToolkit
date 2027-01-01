@@ -2,6 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenTiaToolkit.Core.Commands;
 using OpenTiaToolkit.Core.Services;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -1126,6 +1127,53 @@ public sealed class HardwareDeclarationTests
             Assert.IsFalse(report.GetProperty("nativeImportPerformed").GetBoolean());
             Assert.AreEqual(eligible, report.GetProperty("applyAvailable").GetBoolean());
             Assert.AreEqual(eligible, report.TryGetProperty("previewHash", out _));
+        });
+    }
+
+    [TestMethod]
+    public void ProvisioningAcceptsOnlyAnExactStationAndPublicCredentialId()
+    {
+        var request = new Dictionary<string, object?>
+        {
+            ["device-name"] = "PLC",
+            ["credential-id"] = Guid.NewGuid().ToString("D")
+        };
+        Assert.IsTrue(PlcCredentialPair.ValidRequest(new CommandArgs(request)));
+        foreach (var key in new[] { "password", "access-password", "additive", "existing-controller", "existing-station" })
+        {
+            request[key] = "unexpected";
+            Assert.IsFalse(PlcCredentialPair.ValidRequest(new CommandArgs(request)));
+            request.Remove(key);
+        }
+        request["credential-id"] = "arbitrary-vault-target";
+        Assert.IsFalse(PlcCredentialPair.ValidRequest(new CommandArgs(request)));
+        var yaml = SimpleStation.Replace("OrderNumber: CPU, Version: V1.0", "OrderNumber: 6ES7 511-1AK02-0AB0, Version: V2.9");
+        HardwareDeclarationDocument Parse(string text) => new(System.Text.Encoding.UTF8.GetBytes(text), null);
+        Assert.IsTrue(PlcCredentialPair.Supports(Parse(yaml), "PLC"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(yaml), "plc"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(yaml.Replace("V2.9", "V3.0")), "PLC"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(yaml.Replace("Slot: 1", "Slot: 2")), "PLC"));
+        Assert.IsFalse(PlcCredentialPair.Supports(Parse(SimpleStation), "PLC"));
+    }
+
+    [TestMethod]
+    public void HardwareImportApprovalCannotAuthorizeCredentialWrites()
+    {
+        WithPackage(dir =>
+        {
+            WriteSimpleStation(dir);
+            var reader = new HardwareDeclarationInspection();
+            var source = (JsonElement)reader.Inspect(Path.Combine(dir.FullName, Yaml), null).Data!;
+            string Hash(PlcCredentialPair? pair)
+            {
+                var response = HardwareDeclarationImport.Preview(source, "target", "session", false, [], [], [], reader.Input, pair: pair);
+                return ((JsonElement)response.Data!).GetProperty("previewHash").GetString()!;
+            }
+            using var pair = new PlcCredentialPair("PLC", Guid.NewGuid().ToString("D"));
+            using var changed = new PlcCredentialPair("PLC", Guid.NewGuid().ToString("D"));
+            Assert.AreNotEqual(Hash(null), Hash(pair));
+            Assert.AreNotEqual(Hash(pair), Hash(changed));
+            Assert.AreEqual(Hash(pair), Hash(pair));
         });
     }
 

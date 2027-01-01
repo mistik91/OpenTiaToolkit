@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenTiaToolkit.Core.Commands;
+using OpenTiaToolkit.Contracts.Commands;
 using OpenTiaToolkit.Contracts.Outcomes;
 using OpenTiaToolkit.Contracts.Protocol;
 
@@ -93,7 +94,7 @@ internal sealed class WorkerServer
                             new WorkerResponse { RequestId = request.RequestId, Milestone = milestone }, JsonOptions))
                         : null;
                     bool importing = request.ReportImportCheckpoints &&
-                        string.Equals(request.Invocation.CommandName, "import-hardware-declaration", StringComparison.OrdinalIgnoreCase);
+                        CommandFilePolicy.IsHardwareImport(request.Invocation.CommandName);
                     using var cancellation = importing || (request.ReportTagProgress &&
                         string.Equals(request.Invocation.CommandName, "list-hmi-tags", StringComparison.OrdinalIgnoreCase))
                         ? new CancellationTokenSource() : null;
