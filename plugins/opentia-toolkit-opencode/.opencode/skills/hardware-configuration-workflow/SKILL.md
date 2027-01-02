@@ -26,6 +26,12 @@ Check the installed command catalog. Both analysis commands work offline with ei
 3. Preview the unchanged package against a separate, empty test project. Follow the guarded import procedure only if eligible and authorized. Compare all four reads with the source and compare re-exported YAML, lock file and manifest byte for byte. Read the actual artifacts when a response gives a file path.
 4. Report import, compilation and persistence separately. With explicit authorization, save the disposable target and verify the same reads and files after reopening in a fresh session. Record compiler errors and warnings even if all comparisons pass. Limit conclusions to the tested configuration.
 
+## Mixed-project limits
+
+The additive import workflow requires a complete target export. Generic device and tree reads can miss ungrouped devices. Reconcile them with the export inventory and network memberships. Stop on coverage gaps, ambiguous identity or unresolved IO ownership. An IO system name can be shared by multiple systems. Check its number and controller interface. A repeated logical path needs physical container and slot evidence. Never treat an unresolved range as free.
+
+The repository’s scoped ET 200MP experiment covers one disposable fixture with a disconnected failsafe peer. It provides no CLI or MCP write capability. Never use a matching snapshot, `CanPlugNew` result or `QualifiedForExperiment` flag to bypass import checks or infer safety settings or credentials.
+
 ## Hardware declaration inspection
 
 For a local declaration, check that the installed worker lists `inspect-hardware-declaration`. If unavailable, report the version gap. Otherwise call `inspect-hardware-declaration` with the absolute path to the `.yml` or `.hwl.yml` file as `source-path`. No connection is needed. Keep same-base companions beside it. Stop on malformed or mismatched locks. Never pass a malformed lock to Siemens. Review diagnostics, safety and protection flags, controller ownership and unassigned addresses. Flag repeated GSDML slots for catalog review. Never remove entries to suppress a warning. Report partial or unknown source coverage explicitly. Offline validity cannot establish importability, safety or compile readiness.

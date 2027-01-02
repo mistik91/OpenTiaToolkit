@@ -29,6 +29,10 @@ jobs:
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-RepositoryHygiene.ps1
 
+      - name: Scoped hardware qualification cases
+        shell: pwsh
+        run: ./scripts/Test-ScopedQualificationCases.ps1
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:

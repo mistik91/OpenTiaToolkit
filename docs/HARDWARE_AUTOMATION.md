@@ -126,6 +126,10 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.
 - Apply supports order-number modules with explicit versions, [multiple network interfaces](#multiple-profinet-interfaces) on a module and one level of submodules. Interfaces on submodules and deeper nesting are inspection-only. Each IO system needs one controller interface. [Startdrive devices and potential SINAMICS components](#startdrive-and-sinamics-coverage), GSDML, unresolved IO diagnostics, detected failsafe parameters, external references and unrecognized protection settings are inspection-only. The verifier accepts the default protection fields observed in the V21.1 PLC fixture, including `NoAccess` and `WithoutPassword`. This does not certify safety or provision credentials. Review security settings separately.
 - A lock must use version 1 name mappings and preserve device identifiers. A successful preview does not test the installed catalog or native importability.
 
+### Scoped inventory investigation
+
+The [Phase 11 read-only probe](SCOPED_HARDWARE_INVENTORY.md) checks direct Openness coverage and stability on disposable mixed projects. Its [scoped qualification experiment](SCOPED_HARDWARE_INVENTORY.md#phase-11b--scoped-dependency-analysis) tests a single ET 200MP slot against a fixed reference and tracks disconnected equipment separately. A separate [disposable transaction test](SCOPED_HARDWARE_INVENTORY.md#phase-11c--single-module-transaction-and-rollback) verifies one module addition and a forced rollback. Its [optional persistence check](SCOPED_HARDWARE_INVENTORY.md#phase-11d--persistence-and-mixed-project-preservation) saves a separate fixture copy and checks it after reopening. The published additive workflow still needs a complete export. Never use a matching probe result to override an import blocker.
+
 ### Independent additions
 
 On V21.1 Hotfix 1, Siemens rejected a disjoint declaration on a populated project even with different device names. The default import still requires an empty project. Use `additive=true` only for an independent addition to a saved, populated standalone copy. Archive the project first.
