@@ -128,7 +128,7 @@ import-hardware-declaration --expected-project-path="C:\Engineering\Empty\Empty.
 
 ### Scoped inventory investigation
 
-The [Phase 11 read-only probe](SCOPED_HARDWARE_INVENTORY.md) checks direct Openness coverage and stability on disposable mixed projects. Its [scoped qualification experiment](SCOPED_HARDWARE_INVENTORY.md#phase-11b--scoped-dependency-analysis) tests a single ET 200MP slot against a fixed reference and tracks disconnected equipment separately. The published additive workflow still needs a complete export. Never use a matching probe result to override an import blocker.
+The [Phase 11 read-only probe](SCOPED_HARDWARE_INVENTORY.md) checks direct Openness coverage and stability on disposable mixed projects. Its [scoped qualification experiment](SCOPED_HARDWARE_INVENTORY.md#phase-11b--scoped-dependency-analysis) tests a single ET 200MP slot against a fixed reference and tracks disconnected equipment separately. A separate [disposable transaction test](SCOPED_HARDWARE_INVENTORY.md#phase-11c--single-module-transaction-and-rollback) verifies one module addition and a forced rollback. The published additive workflow still needs a complete export. Never use a matching probe result to override an import blocker.
 
 ### Independent additions
 

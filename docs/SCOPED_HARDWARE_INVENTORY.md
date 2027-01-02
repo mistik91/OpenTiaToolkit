@@ -110,7 +110,40 @@ if ((Get-FileHash $archive.Path).Hash -ne $archive.Hash) { throw 'Archive change
 
 All four projects matched across two opens. The setup archive hash remained unchanged. Twenty offline regression cases cover both positive and negative outcomes. No proposed DI module was inserted. The experiment did not compile hardware or inspect protected contents. Both `ApplyAvailable` fields remain false, including when `Qualification.QualifiedForExperiment` is true. The report's controller and station names describe the requested profile even on a refusal. Compare the fingerprints only for the same probe and serialization version. They represent observations and have no approval semantics.
 
-## Next experiments
+## Phase 11C — Single-module transaction and rollback
 
-1. Before any write, bind an exact one-module plan to the session, project and fresh inventory. Recheck under exclusive access. Allow only the new module, its generated children, expected identifiers and exact IO assignments. Require independent readback of the station and dependencies and an unchanged unrelated inventory.
-2. Force a verification failure after plugging on a disposable copy. Verify rollback with fresh reads. Test stale selections, conflicting addresses, changed unrelated equipment and protected dependencies. Separately compare compilation and save/reopen results on a successful copy. Keep writes unavailable until these checks pass.
+[ScopedTransaction.cs](../scripts/test-assets/ScopedTransaction.cs) is an isolated acceptance executable for the Phase 11B archive. It cannot attach to a user session. It retrieves three new copies and closes each without saving. It does not call the HWD provider or change the CLI, MCP, or production import guards.
+
+The executable requires explicit confirmation, a new output directory and the previously recorded archive digest. It holds the archive open for reading and checks the hash again at the end. Each copy must be unmodified and match the pinned SHA-256 of all 55 sorted records from the qualified mixed fixture, including the 11 outside records. The digest covers the UTF-8 compact JSON array without a line terminator. A different seed, hardware identifier, locale-dependent item name or changed peer can invalidate it. Stop on mismatch. Never substitute a digest from an unreviewed project.
+
+| Copy | Check |
+| --- | --- |
+| Baseline | Compile the PLC and station separately. Capture messages and verify that the observed hardware stays unchanged. |
+| Rollback | Recheck the project path, clean state, inventory and rack under exclusive access. Plug the DI, assign byte 120 and verify the full result. Then deliberately expect byte 121 in a test assertion. Dispose without committing and require an immediate baseline match with no unsaved changes. |
+| Commit | Repeat the same insertion on a fresh copy. Commit in memory only after verification. Reread the project, compile both devices, compare diagnostics with the baseline and verify the hardware again. |
+
+Each transaction uses a fresh preview and the same project object within a single exclusive session. There is no reusable approval token. The verifier preserves multiplicity when matching the original rows. Only the slot eligibility flag can change from true to false. The three extra rows must describe the slot 7 module, its generated submodule at position 1 with a new hardware identifier, and 32 input bits starting at byte 120 with the expected physical controller. Any unexpected failure aborts the run. Keep failed copies private and discard them after investigation.
+
+### Reproduce the experiment
+
+Use the Phase 11B shell variables and its reviewed archive hash. Compile the separate transaction executable. Follow the [registration workflow](CLI_TESTING.md) for that executable alone. Run in an ordinary shell after checking registration. Keep the output directory private. It contains project copies and compiler diagnostics.
+
+```powershell
+$transaction = Join-Path $dir.FullName 'ScopedTransaction.exe'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /main:ScopedTransaction /out:$transaction /r:"$api\Siemens.Engineering.Base.dll" /r:System.Web.Extensions.dll scripts\test-assets\ScopedInventoryProbe.cs scripts\test-assets\ScopedTransaction.cs
+if ($LASTEXITCODE) { throw 'Transaction probe compilation failed.' }
+if (!(./scripts/Register-OpennessAllowList.ps1 -CheckOnly -ExecutablePath $transaction -SkipVersionedWhitelist).Registered) {
+    throw 'Check the exact transaction probe registration.'
+}
+$run = Join-Path $dir.FullName "transaction-$([guid]::NewGuid())"
+& $transaction $archive.Path $run $archive.Hash --confirm-disposable
+if ($LASTEXITCODE) { throw 'Inspect the failed run. Do not reuse its project copies.' }
+```
+
+### Observed result on V21.1 Hotfix 1
+
+Both runs observed 55 records before insertion and 58 afterwards. The forced rollback restored all 55 immediately with `IsModified=false`. The commit, post-compile and pending snapshots matched. After closing without saving, a new headless Portal reopened all three projects with the original 55 records and no unsaved changes. The archive hash stayed unchanged.
+
+The transaction passed. Hardware compilation still failed with the same three errors and two warnings for each device before and after the change. The errors concerned full-access and confidential configuration passwords and the dependent communication certificate. The fixture is unsuitable for download. Compiler results are evaluated separately from transaction success.
+
+These tests cover observable inventory on a controlled fixture with a disconnected failsafe peer. They do not prove hidden safety data, drive settings, access password state or persistence of the inserted module. The next experiment must save a separate disposable copy, reopen it independently and verify the new module, dependencies and untouched inventory again.

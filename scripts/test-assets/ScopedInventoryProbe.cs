@@ -48,18 +48,24 @@ internal static class ScopedInventoryProbe
                         throw new InvalidDataException("Project path mismatch.");
                     using (portal.ExclusiveAccess("Read scoped hardware inventory"))
                     {
-                        var rows = new List<string>();
-                        Add(rows, new[] { "root" }, project.Devices);
-                        Add(rows, new[] { "ungrouped" }, project.UngroupedDevicesGroup.Devices);
-                        foreach (var group in project.DeviceGroups) Group(rows, new[] { "groups" }, group);
-                        foreach (var subnet in project.Subnets) rows.Add(Json.Serialize(new object[] { "subnet", subnet.Name }));
-                        rows.Sort(StringComparer.Ordinal);
+                        var rows = Capture(project);
                         Console.WriteLine("[" + string.Join(",", rows) + "]");
                     }
                 }
                 finally { project.Close(); }
             }
         }
+    }
+
+    internal static List<string> Capture(Project project)
+    {
+        var rows = new List<string>();
+        Add(rows, new[] { "root" }, project.Devices);
+        Add(rows, new[] { "ungrouped" }, project.UngroupedDevicesGroup.Devices);
+        foreach (var group in project.DeviceGroups) Group(rows, new[] { "groups" }, group);
+        foreach (var subnet in project.Subnets) rows.Add(Json.Serialize(new object[] { "subnet", subnet.Name }));
+        rows.Sort(StringComparer.Ordinal);
+        return rows;
     }
 
     private static void Group(List<string> rows, string[] parent, DeviceUserGroup group)
