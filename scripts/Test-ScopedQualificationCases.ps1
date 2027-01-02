@@ -57,6 +57,9 @@ try {
     Test-Scenario { $rows = @($rows | Where-Object { $_[0] -ne 'protection' }) } 'missingOrChanged:protection' | Out-Null
     Test-Scenario { $byKind.protection[3] = $null } 'protectedOrUnknown' | Out-Null
     Test-Scenario { $byKind.candidate[6] = 'true' } 'slotNotConfirmed' | Out-Null
-    '20 scoped qualification cases passed.'
+    Test-Scenario { $rows = @($rows | Where-Object { $_[0] -ne 'item' -or $_[3] -notlike '*511-1FK01*' }) } 'unverifiedPeerCpu' | Out-Null
+    Test-Scenario { $byKind.item[3] = 'Unknown' } 'unsupportedPeerHardware' | Out-Null
+    Test-Scenario { $byKind.controller[1][1][1][1] = 'OtherCPU' } 'unverifiedPeerCpu' | Out-Null
+    '23 scoped qualification cases passed.'
 }
 finally { Remove-Item -LiteralPath $path }

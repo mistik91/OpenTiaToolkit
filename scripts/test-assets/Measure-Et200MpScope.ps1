@@ -26,6 +26,9 @@ $peerControllers = [Collections.Generic.HashSet[string]]::new([StringComparer]::
 $peerNodes = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $peerItems = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $peerDevices = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$controllerParents = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$peerCpus = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$peerArticle = 'OrderNumber:6ES7 511-1FK01-0AB0/V2.9'
 $peerInterfaces = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $expectedSizes = @{ device=3; item=5; node=6; controller=3; member=4; io=6; candidate=7; protection=5; subnet=2 }
 
@@ -84,7 +87,14 @@ foreach ($r in $Rows) {
     $outside.Add($r)
     switch ($kind) {
         'device' { [void]$peerDevices.Add($device) }
-        'item' { [void]$peerItems.Add((Format-Record $r[1])) }
+        'item' {
+            [void]$peerItems.Add((Format-Record $r[1]))
+            if ($r[3] -ceq $peerArticle -and $r[2] -eq 1) {
+                if (!$peerCpus.Add((Format-Record $physical))) { Block-Scope 'ambiguousPeerCpu' }
+            } elseif ($null -ne $r[3] -and $r[3] -cne 'OrderNumber:6ES7 590-1***0-0AA0') {
+                Block-Scope 'unsupportedPeerHardware'
+            }
+        }
         'node' {
             if ($null -ne $r[3]) { Block-Scope 'connectedPeer' }
             if (!$peerNodes.Add((Format-Record $r[1]))) { Block-Scope 'duplicatePeerNode' }
@@ -92,7 +102,13 @@ foreach ($r in $Rows) {
         'controller' {
             if ($null -ne $r[2]) { Block-Scope 'connectedPeer' }
             if (!$peerControllers.Add((Format-Record $r[1]))) { Block-Scope 'duplicatePeerController' }
-            [void]$peerInterfaces.Add($device)
+            if (!$peerInterfaces.Add($device)) { Block-Scope 'ambiguousPeerController' }
+            if ($physical.Count -lt 3) { Block-Scope 'unverifiedPeerCpu' }
+            else {
+                $parent = $physical[0..($physical.Count - 2)]
+                [void]$controllerParents.Add((Format-Record $parent))
+                if ($parent[-1][2] -cne $peerArticle) { Block-Scope 'unverifiedPeerCpu' }
+            }
         }
         'member' { Block-Scope 'externalConnector' }
         'protection' { Block-Scope 'additionalStandardController' }
@@ -101,6 +117,7 @@ foreach ($r in $Rows) {
         'subnet' { Block-Scope 'additionalSubnet' }
     }
 }
+if ($peerDevices.Count -gt 1 -or !$peerCpus.SetEquals($controllerParents)) { Block-Scope 'unverifiedPeerCpu' }
 if (!$peerDevices.SetEquals($peerInterfaces) -or !$peerControllers.SetEquals($peerNodes) -or
     !$peerNodes.IsSubsetOf($peerItems)) { Block-Scope 'unverifiedPeerInterface' }
 foreach ($kind in $remaining.Values) { Block-Scope "missingOrChanged:$kind" }

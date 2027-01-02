@@ -27,8 +27,9 @@ foreach ($stage in 'baseline/preview','baseline/compiled','baseline/reopened','r
 }
 
 $committed = Read-Evidence 'persist/committed.json'
-foreach ($stage in 'pending','saved','reopened','compiled') {
-    if (![string]::Equals((Read-Evidence "persist/$stage.json"), $committed, [StringComparison]::Ordinal)) {
+foreach ($stage in 'rollback/pending','commit/pending','commit/committed','commit/compiled',
+    'persist/pending','persist/saved','persist/reopened','persist/compiled') {
+    if (![string]::Equals((Read-Evidence "$stage.json"), $committed, [StringComparison]::Ordinal)) {
         throw "Persisted hardware drift at $stage."
     }
 }
@@ -55,8 +56,12 @@ $extra = [Collections.Generic.List[string]]::new()
 foreach ($row in ($committed | ConvertFrom-Json)) {
     $extra.Add((ConvertTo-Json -InputObject $row -Depth 32 -Compress))
 }
+$originalIds = [Collections.Generic.HashSet[long]]::new()
 $peerRows = 0
 foreach ($row in ($baseline | ConvertFrom-Json)) {
+    if ($row[0] -eq 'item') {
+        foreach ($id in $row[4]) { [void]$originalIds.Add($id) }
+    }
     if ($row[0] -eq 'candidate') { $row[6] = $false }
     $key = ConvertTo-Json -InputObject $row -Depth 32 -Compress
     if (!$extra.Remove($key)) { throw "Original $($row[0]) record changed." }
@@ -66,19 +71,35 @@ if ($peerRows -ne 11 -or $extra.Count -ne 3) { throw 'Unexpected change scope.' 
 $added = @($extra | ForEach-Object { ConvertFrom-Json -InputObject $_ -NoEnumerate })
 $items = @($added | Where-Object { $_[0] -eq 'item' } | Sort-Object { $_[2] } -Descending)
 $io = @($added | Where-Object { $_[0] -eq 'io' })
-if ($items.Count -ne 2 -or $io.Count -ne 1 -or $items[0][2] -ne 7 -or $items[1][2] -ne 1 -or
-    $items[0][3] -cne 'OrderNumber:6ES7 521-1BL00-0AB0/V1.0' -or
-    ($items[0][1][0] -join '/') -cne 'root/Remote1/ExtraInputs' -or
-    ($items[1][1][0] -join '/') -cne 'root/Remote1/ExtraInputs/ExtraInputs' -or
-    (ConvertTo-Json -InputObject $items[1][1] -Depth 32) -cne (ConvertTo-Json -InputObject $io[0][1] -Depth 32) -or
-    $io[0][2] -cne 'Input' -or $io[0][3] -ne 120 -or $io[0][4] -ne 32 -or
-    $io[0][5][0] -cne '["MainPLC",[0,"Rack","OrderNumber:6ES7 590-1***0-0AA0"],[1,"SeedCPU","OrderNumber:6ES7 511-1AK02-0AB0/V2.9"]]') {
-    throw 'Unexpected module or input assignment.'
+if ($items.Count -ne 2 -or $io.Count -ne 1 -or $items[1][4] -isnot [array] -or $items[1][4].Count -ne 1) {
+    throw 'Unexpected added rows.'
+}
+$id = $items[1][4][0]
+if (($id -isnot [long] -and $id -isnot [int]) -or $id -le 0 -or $originalIds.Contains($id)) {
+    throw 'Missing or reused hardware identifier.'
+}
+
+# Match complete logical and physical paths, including slot, type and generated child.
+$rack = @(0,'Rack','OrderNumber:6ES7 590-1***0-0AA0')
+$module = @(7,'ExtraInputs','OrderNumber:6ES7 521-1BL00-0AB0/V1.0')
+$parent = @(@('root','Remote1','ExtraInputs'),@('Remote1',$rack,$module))
+$child = @(@('root','Remote1','ExtraInputs','ExtraInputs'),@('Remote1',$rack,$module,@(1,'ExtraInputs',$null)))
+$owner = '["MainPLC",[0,"Rack","OrderNumber:6ES7 590-1***0-0AA0"],[1,"SeedCPU","OrderNumber:6ES7 511-1AK02-0AB0/V2.9"]]'
+$expectedRows = @(
+    @('item',$parent,7,$module[2],@()),
+    @('item',$child,1,$null,@($id)),
+    @('io',$child,'Input',120,32,@($owner))
+)
+foreach ($record in $expectedRows) {
+    if (!$extra.Contains((ConvertTo-Json -InputObject $record -Depth 32 -Compress))) {
+        throw 'Unexpected module or input assignment.'
+    }
 }
 [pscustomobject]@{
     CommittedSha256 = Get-SnapshotDigest $committed
     PreservedPeerRows = $peerRows
     AddedRows = $extra.Count
+    GeneratedHardwareId = $id
     ProcessIo = $inventory.ProcessIo
     IndependentReads = $reads.Count
     DiagnosticsUnchanged = $true

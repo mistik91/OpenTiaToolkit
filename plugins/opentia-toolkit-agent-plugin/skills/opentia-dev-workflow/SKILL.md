@@ -104,6 +104,10 @@ Keep MCP calls serial and verify project context after reconnecting.
 
 For mutation tests, never use the user's original open project as the test target. Follow the disposable-project, rollback, evidence, and process-ownership rules in [references/validation-ladder.md](references/validation-ladder.md). Treat environment-dependent skips as explicit skips, not passes.
 
+## Scoped hardware experiments
+
+For the Phase 11 investigation, use `docs/SCOPED_HARDWARE_INVENTORY.md` and run `scripts/Test-ScopedQualificationCases.ps1` with PowerShell 7.2 or newer. Keep the read-only, fixture-building and transaction executables separate. Verify registration for each executable used. Only run writes on the documented disposable restores with the reviewed archive hash. Never change a pinned digest to clear a mismatch. The transaction test discards changes by default. Use `--save-fixture-copy` only for authorized persistence testing, then compare the two separate probe reads with `scripts/Test-ScopedPersistence.ps1`. Report compiler diagnostics separately from inventory, rollback and persistence results.
+
 ## Completion And Merge Gate
 
 Before handoff:

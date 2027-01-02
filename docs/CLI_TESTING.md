@@ -227,6 +227,10 @@ Use the [credential setup](HARDWARE_AUTOMATION.md#import-and-provision-a-new-plc
 
 On V21.1 HF1 the MCP campaign passed these cases, including verified rollback on the standalone PLC. All five devices compiled with zero errors. Initial PLC warning counts were 1, 1 and 2 respectively. Fresh-session compiles returned zero warnings. No login, download or commissioning was tested.
 
+## Scoped hardware qualification
+
+The [Phase 11 developer experiment](SCOPED_HARDWARE_INVENTORY.md) uses isolated V21.1 executables and a pinned disposable ET 200MP fixture. Run `./scripts/Test-ScopedQualificationCases.ps1` in PowerShell 7.2 or newer for the offline cases. The live test separates inventory, fixture setup, forced rollback, commit, save and independent reopen. A passing transaction can still have compiler errors. This experiment adds no CLI or MCP commands and leaves the additive import requirements unchanged.
+
 ## Native hardware declaration acceptance test
 
 Run this opt-in test on a licensed V21.1 installation with an authorized native worker built from the same checkout. Set the path to your actual worker executable.

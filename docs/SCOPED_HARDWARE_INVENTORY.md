@@ -10,7 +10,7 @@ The generic device enumerator visits project devices and user groups. On the mix
 
 ## Reproduce the read-only experiment
 
-Use PowerShell 7 on the licensed V21.1 Hotfix 1 test machine with the default Siemens installation and .NET Framework 4.8. Use a fresh, closed disposable copy of a standalone project without proxies. Never point the helper at an original. Opening and closing a project can change working files. The helper owns a new headless Portal, checks the exact project path, reads under exclusive access, closes without saving and repeats. It never attaches to a running user session.
+Use PowerShell 7.4 or newer on the licensed V21.1 Hotfix 1 test machine with the default Siemens installation and .NET Framework 4.8. Use a fresh, closed disposable copy of a standalone project without proxies. Never point the helper at an original. Opening and closing a project can change working files. The helper owns a new headless Portal, checks the exact project path, reads under exclusive access, closes without saving and repeats. It never attaches to a running user session.
 
 Compile the isolated test helper from the repository root. Keep the executable and all reports private. The rows contain hardware names, identifiers and network addresses.
 
@@ -61,17 +61,19 @@ The probe compares a subset of observable state. It cannot certify drive paramet
 
 ## Phase 11B — Scoped dependency analysis
 
-The opt-in `-QualifyEt200Mp` check tests one proposal against the [direct Openness reference rows](../scripts/test-assets/Et200MpScope.json) captured from the [standard example](../examples/hardware-declaration/Et200Mp.yml). It requires PowerShell 7.2 or newer and a fresh probe build. The check consumes no HWD export, lock file or manifest. It has no write entry point.
+The opt-in `-QualifyEt200Mp` check tests one proposal against the [direct Openness reference rows](../scripts/test-assets/Et200MpScope.json) captured from the [standard example](../examples/hardware-declaration/Et200Mp.yml). Use PowerShell 7.4 or newer to preserve UTF-8 output when redirecting the native probe to a file. Build a fresh probe for this test. The check consumes no HWD export, lock file or manifest. It has no write entry point.
 
 The proposed module is `ExtraInputs`, a 32-bit DI `6ES7 521-1BL00-0AB0/V1.0` in slot 7 at input bytes 120–123. The check requires all 44 reference rows exactly once. These include the CPU 1511-1 PN V2.9 in MainPLC, ET 200MP ST V4.1 in Remote1, physical and logical paths, existing modules and hardware identifiers, subnet SeedPN, SeedIO number 100, device number 17 and the six existing assignments with their physical address owner. The probe asks the rack `CanPlugNew` for that article, name and slot. The analyzer separately checks bit-range overlap. The Siemens call does not check the proposed input address.
 
-The scope is deliberately narrow. Other station names, hardware identifiers, initial IO layouts or firmware require independent qualification. The check refuses groups, additional subnets, outside IO rows, peer connectors, connected peers and unresolved ownership. A peer controller must have a matching interface item and disconnected node. Equipment outside the selected pair is included in a separate fingerprint. A changed outside fingerprint requires investigation even if the scope still matches.
+The scope is deliberately narrow. Other station names, hardware identifiers, initial IO layouts or firmware require independent qualification. The check refuses groups, additional subnets, outside IO rows, peer connectors, connected peers and unresolved ownership. The only tested peer is one disconnected CPU 1511F-1 PN V2.9. Its interface item, physical CPU parent, controller and node must agree. Reject unknown peer articles and additional peers. Equipment outside the selected pair is included in a separate fingerprint. A changed outside fingerprint requires investigation even if the scope still matches.
 
 The CPU service must report `NoAccess` and `WithoutPassword`. Missing or changed evidence blocks the experiment. These values cannot prove the absence of an access password. The test only qualifies a known disposable seed with controlled history. Never use these results as authorization to change an existing customer project.
 
 ### Build a disposable mixed fixture
 
-Start with the exact closed, unprovisioned reference used for Phase 11A. Use the same shell variables as the probe build. The separate fixture executable **writes and saves a new disconnected F-CPU in the seed copy** and archives that copy. Keep the two executables separate. Register only the exact test executables through the authorized workflow and verify their entries before running.
+Start with the exact closed, unprovisioned reference used for Phase 11A. The test expects `TestF09.ap21_1`, created by importing [Et200Mp.yml](../examples/hardware-declaration/Et200Mp.yml) into a clean disposable TestF09 project and saving without provisioning credentials. Follow the [guarded import procedure](HARDWARE_AUTOMATION.md#hardware-declaration-import-preview). The repository contains the example and expected inventory only. Recreating it on another installation may produce different identifiers. Stop if the probe disagrees.
+
+Use the same shell variables as the probe build. The separate fixture executable checks the clean seed against the 44 pinned reference records, creates `Reference.zap21_1`, retrieves it under `Build`, and repeats the checks. It **adds and saves a disconnected F-CPU only on that restore** and creates `Mixed.zap21_1`. The two device names alone cannot qualify a seed. Use a new run directory after any failure. Keep the two executables separate. Register only the exact test executables through the authorized workflow and verify their entries before running.
 
 ```powershell
 $fixture = Join-Path $dir.FullName 'ScopedMixedFixture.exe'
@@ -85,12 +87,12 @@ foreach ($program in $fixture,$exe) {
 $seed = Join-Path $dir.FullName 'Seed'
 if (Test-Path -LiteralPath $seed) { throw 'Use a fresh directory.' }
 Copy-Item -LiteralPath 'C:\Disposable\TestF09' -Destination $seed -Recurse
-& $fixture $dir.FullName
+& $fixture $dir.FullName --confirm-disposable
 if ($LASTEXITCODE) { throw 'Mixed fixture setup failed.' }
 $archive = Get-FileHash (Join-Path $dir.FullName 'Mixed.zap21_1')
 $working = Join-Path $dir.FullName 'Readback'
 if (Test-Path -LiteralPath $working) { throw 'Use a fresh copy.' }
-Copy-Item -LiteralPath $seed -Destination $working -Recurse
+Copy-Item -LiteralPath (Join-Path $dir.FullName 'Build\TestF09') -Destination $working -Recurse
 $reads = Join-Path $dir.FullName 'mixed.jsonl'
 & $exe (Join-Path $working 'TestF09.ap21_1') > $reads
 if ($LASTEXITCODE) { throw 'Mixed fixture probe failed.' }
@@ -108,7 +110,7 @@ if ((Get-FileHash $archive.Path).Hash -ne $archive.Hash) { throw 'Archive change
 | Same reference with confidential protection provisioned | Blocked by `WithPassword` even though the rack allowed the slot |
 | Mixed 24-device project | Blocked by missing target, unsupported dependencies and unresolved IO |
 
-All four projects matched across two opens. The setup archive hash remained unchanged. Twenty offline regression cases cover both positive and negative outcomes. No proposed DI module was inserted. The experiment did not compile hardware or inspect protected contents. Both `ApplyAvailable` fields remain false, including when `Qualification.QualifiedForExperiment` is true. The report's controller and station names describe the requested profile even on a refusal. Compare the fingerprints only for the same probe and serialization version. They represent observations and have no approval semantics.
+All four projects matched across two opens. The setup archive hash remained unchanged. Twenty-three offline regression cases cover both positive and negative outcomes. No proposed DI module was inserted. The experiment did not compile hardware or inspect protected contents. Both `ApplyAvailable` fields remain false, including when `Qualification.QualifiedForExperiment` is true. The report's controller and station names describe the requested profile even on a refusal. Compare the fingerprints only for the same probe and serialization version. They represent observations and have no approval semantics.
 
 ## Phase 11C — Single-module transaction and rollback
 
@@ -170,7 +172,7 @@ if ($LASTEXITCODE) { throw 'Independent inventory read failed.' }
 if ((Get-FileHash $archive.Path).Hash -ne $archive.Hash) { throw 'Archive changed.' }
 ```
 
-The [offline check](../scripts/Test-ScopedPersistence.ps1) compares the saved and reopened evidence with the in-memory commit and two additional reads from the separate inventory executable. Both executables share the snapshot reader. The check compares all original rows, including the disconnected peer, and allows only the slot eligibility change and the three expected new rows. Keep the original three copies as controls. A matching inventory does not attest to hidden safety parameters or credentials.
+The [offline check](../scripts/Test-ScopedPersistence.ps1) compares the saved and reopened evidence with the in-memory commit and two additional reads from the separate inventory executable. For this fixed fixture it also requires the same inserted hardware and generated identifier on the rollback and unsaved commit controls. Missing intermediate snapshots fail the check. Both executables share the snapshot reader. The check compares all original rows, including the disconnected peer, and allows only the slot eligibility change and the three expected new rows. Keep the original three copies as controls. A matching inventory does not attest to hidden safety parameters or credentials.
 
 ### Persistence result on V21.1 Hotfix 1
 
