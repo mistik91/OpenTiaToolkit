@@ -9,7 +9,7 @@ using Siemens.Engineering;
 using Siemens.Engineering.Compiler;
 using Siemens.Engineering.HW;
 
-// Isolated qualification only. No path to an open project, save or download.
+// Isolated qualification only. Only the optional fourth archive restore can be saved.
 internal static class ScopedTransaction
 {
     // Exact 55 sorted records from the two validated Phase 11B mixed fixture reads.
@@ -23,7 +23,8 @@ internal static class ScopedTransaction
         ScopedInventoryProbe.RegisterApi();
         try
         {
-            if (args.Length != 4 || args[3] != "--confirm-disposable")
+            bool persist = args.Length == 5 && args[4] == "--save-fixture-copy";
+            if ((!persist && args.Length != 4) || args[3] != "--confirm-disposable")
                 throw new ArgumentException("Supply the fixture archive, new run directory, reviewed archive SHA-256 and --confirm-disposable.");
             var file = new FileInfo(args[0]);
             var root = new DirectoryInfo(args[1]);
@@ -34,11 +35,13 @@ internal static class ScopedTransaction
                 var hash = Hash(stream);
                 Require(String.Equals(hash, args[2], StringComparison.OrdinalIgnoreCase), "Wrong archive digest.");
                 Console.WriteLine("Archive " + hash);
-                Run(file, root);
+                Run(file, root, persist);
                 stream.Position = 0;
                 Require(Hash(stream) == hash, "Archive changed.");
             }
-            Console.WriteLine("PASS: transaction and cleanup verified. Review baseline compiler diagnostics separately.");
+            Console.WriteLine(persist ? "PASS: transaction, rollback and persistence verified."
+                : "PASS: transaction and cleanup verified.");
+            Console.WriteLine("Review baseline compiler diagnostics separately.");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
@@ -72,13 +75,16 @@ internal static class ScopedTransaction
         return digest;
     }
 
-    private static void Run(FileInfo file, DirectoryInfo root)
+    private static void Run(FileInfo file, DirectoryInfo root, bool persist)
     {
         var paths = new Dictionary<string, DirectoryInfo>();
         var diagnostics = new Dictionary<string, string[]>();
+        string savedPath = null, savedBaseline = null, savedDigest = null;
+        var modes = new List<string> { "baseline", "rollback", "commit" };
+        if (persist) modes.Add("persist");
         using (var portal = new TiaPortal(TiaPortalMode.WithoutUserInterface))
         {
-            foreach (var mode in new[] { "baseline", "rollback", "commit" })
+            foreach (var mode in modes)
             {
                 var dir = root.CreateSubdirectory(mode);
                 var project = portal.Projects.Retrieve(file, dir);
@@ -94,20 +100,20 @@ internal static class ScopedTransaction
                         string initial;
                         var preview = Snapshot(project, dir, "preview", out initial);
                         Require(preview == Baseline && !project.IsModified, "Unqualified or dirty baseline.");
-                        if (mode != "baseline") Exercise(project, access, dir, path, mode == "rollback");
-                        if (mode != "rollback")
+                        var committed = mode == "baseline" ? null : Exercise(project, access, dir, path, mode == "rollback");
+                        if (mode == "persist")
                         {
-                            foreach (var name in new[] { "MainPLC", "Remote1" })
-                            {
-                                var result = project.Devices.Single(d => d.Name == name).GetService<ICompilable>().Compile();
-                                Console.WriteLine("{0} compile {1} errors={2} warnings={3}", name, result.State,
-                                    result.ErrorCount, result.WarningCount);
-                                var report = new[] { result.State + " " + result.ErrorCount + " " + result.WarningCount }
-                                    .Concat(Diagnostics(result.Messages)).ToArray();
-                                File.WriteAllLines(Path.Combine(dir.FullName, name + ".txt"), report);
-                                if (mode == "baseline") diagnostics.Add(name, report);
-                                else Require(diagnostics[name].SequenceEqual(report), "Compiler diagnostics changed.");
-                            }
+                            Require(project.Path.FullName == path && project.IsModified && committed != null,
+                                "Expected a modified disposable project.");
+                            project.Save();
+                            CheckPersisted(project, dir, "saved", path, initial, committed, true);
+                            savedPath = path;
+                            savedBaseline = initial;
+                            savedDigest = committed;
+                        }
+                        else if (mode != "rollback")
+                        {
+                            Compile(project, dir, diagnostics, mode == "baseline", "");
                             string compiled;
                             var after = Snapshot(project, dir, "compiled", out compiled);
                             if (mode == "baseline") Require(after == Baseline, "Compilation changed baseline hardware.");
@@ -125,14 +131,49 @@ internal static class ScopedTransaction
                 var project = portal.Projects.Open(new FileInfo(path));
                 try
                 {
-                    using (portal.ExclusiveAccess("Verify discarded changes"))
+                    using (portal.ExclusiveAccess("Verify restored fixture"))
                     {
-                        Require(project.Path.FullName == path && Snapshot(project, paths[path], "reopened") == Baseline
-                            && !project.IsModified, "Reopen did not restore baseline.");
+                        if (path == savedPath)
+                        {
+                            CheckPersisted(project, paths[path], "reopened", path, savedBaseline, savedDigest, true);
+                            Compile(project, paths[path], diagnostics, false, "reopened-");
+                            CheckPersisted(project, paths[path], "compiled", path, savedBaseline, savedDigest, false);
+                        }
+                        else
+                        {
+                            Require(project.Path.FullName == path && Snapshot(project, paths[path], "reopened") == Baseline
+                                && !project.IsModified, "Reopen did not restore baseline.");
+                        }
                     }
                 }
                 finally { project.Close(); }
             }
+        }
+    }
+
+    private static void CheckPersisted(Project project, DirectoryInfo dir, string stage, string path,
+        string initial, string committed, bool requireClean)
+    {
+        Require(project.Path.FullName == path, "Unexpected persisted project path.");
+        string current;
+        Require(Snapshot(project, dir, stage, out current) == committed, "Persisted inventory differs at " + stage);
+        Require(!requireClean || !project.IsModified, "Unexpected unsaved changes at " + stage);
+        Verify(project, initial, current);
+    }
+
+    private static void Compile(Project project, DirectoryInfo dir, Dictionary<string, string[]> diagnostics,
+        bool baseline, string prefix)
+    {
+        foreach (var name in new[] { "MainPLC", "Remote1" })
+        {
+            var result = project.Devices.Single(d => d.Name == name).GetService<ICompilable>().Compile();
+            Console.WriteLine("{0} compile {1} errors={2} warnings={3}", name, result.State,
+                result.ErrorCount, result.WarningCount);
+            var report = new[] { result.State + " " + result.ErrorCount + " " + result.WarningCount }
+                .Concat(Diagnostics(result.Messages)).ToArray();
+            File.WriteAllLines(Path.Combine(dir.FullName, prefix + name + ".txt"), report);
+            if (baseline) diagnostics.Add(name, report);
+            else Require(diagnostics[name].SequenceEqual(report), "Compiler diagnostics changed.");
         }
     }
 
@@ -147,7 +188,7 @@ internal static class ScopedTransaction
 
     private sealed class InjectedMismatch : Exception { }
 
-    private static void Exercise(Project project, ExclusiveAccess access, DirectoryInfo dir, string path, bool rollback)
+    private static string Exercise(Project project, ExclusiveAccess access, DirectoryInfo dir, string path, bool rollback)
     {
         string initial, current = null;
         var before = Snapshot(project, dir, "recheck", out initial);
@@ -178,10 +219,11 @@ internal static class ScopedTransaction
             Require(restored == Baseline && !project.IsModified, "Rollback uncertain. Discard this copy.");
             if (!(ex is InjectedMismatch) || !rollback) throw;
             Console.WriteLine("Induced address mismatch, rollback verified.");
-            return;
+            return null;
         }
         Require(!rollback && Snapshot(project, dir, "committed", out current) == pending, "Commit readback changed.");
         Verify(project, initial, current);
+        return pending;
     }
 
     private static Address ReadAddress(Project project)

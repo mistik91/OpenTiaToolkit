@@ -112,7 +112,7 @@ All four projects matched across two opens. The setup archive hash remained unch
 
 ## Phase 11C — Single-module transaction and rollback
 
-[ScopedTransaction.cs](../scripts/test-assets/ScopedTransaction.cs) is an isolated acceptance executable for the Phase 11B archive. It cannot attach to a user session. It retrieves three new copies and closes each without saving. It does not call the HWD provider or change the CLI, MCP, or production import guards.
+[ScopedTransaction.cs](../scripts/test-assets/ScopedTransaction.cs) is an isolated acceptance executable for the Phase 11B archive. It cannot attach to a user session. By default it retrieves three new copies and closes each without saving. It does not call the HWD provider or change the CLI, MCP, or production import guards.
 
 The executable requires explicit confirmation, a new output directory and the previously recorded archive digest. It holds the archive open for reading and checks the hash again at the end. Each copy must be unmodified and match the pinned SHA-256 of all 55 sorted records from the qualified mixed fixture, including the 11 outside records. The digest covers the UTF-8 compact JSON array without a line terminator. A different seed, hardware identifier, locale-dependent item name or changed peer can invalidate it. Stop on mismatch. Never substitute a digest from an unreviewed project.
 
@@ -146,4 +146,34 @@ Both runs observed 55 records before insertion and 58 afterwards. The forced rol
 
 The transaction passed. Hardware compilation still failed with the same three errors and two warnings for each device before and after the change. The errors concerned full-access and confidential configuration passwords and the dependent communication certificate. The fixture is unsuitable for download. Compiler results are evaluated separately from transaction success.
 
-These tests cover observable inventory on a controlled fixture with a disconnected failsafe peer. They do not prove hidden safety data, drive settings, access password state or persistence of the inserted module. The next experiment must save a separate disposable copy, reopen it independently and verify the new module, dependencies and untouched inventory again.
+These tests cover observable inventory on a controlled fixture with a disconnected failsafe peer. They do not prove hidden safety data, drive settings, access password state or persistence of the inserted module.
+
+## Phase 11D — Persistence and mixed-project preservation
+
+The optional `--save-fixture-copy` flag adds a fourth independent restore to the Phase 11C test. Only this copy can be saved. It must pass the same archive, project, clean state, scope, slot and transaction checks first. The harness saves once before compilation, closes the project, starts a new headless Portal and checks the exact project path and full inventory again. Both the save and reopen checks require a clean project. The tool then compiles the reopened PLC and station, compares each diagnostic with the baseline, rechecks the inventory and closes without saving compilation changes.
+
+Use the reviewed archive and both registered executables from the earlier steps. Run this only on the synthetic fixture. Keep all project files, snapshots and compiler output private.
+
+```powershell
+$run = Join-Path $dir.FullName "persistence-$([guid]::NewGuid())"
+foreach ($program in $transaction,$exe) {
+    if (!(./scripts/Register-OpennessAllowList.ps1 -CheckOnly -ExecutablePath $program -SkipVersionedWhitelist).Registered) {
+        throw 'Check the exact test executable registration.'
+    }
+}
+& $transaction $archive.Path $run $archive.Hash --confirm-disposable --save-fixture-copy
+if ($LASTEXITCODE) { throw 'Inspect the failed run. Do not retry on the same project.' }
+$reads = Join-Path $run 'independent.jsonl'
+& $exe (Join-Path $run 'persist\TestF09\TestF09.ap21_1') > $reads
+if ($LASTEXITCODE) { throw 'Independent inventory read failed.' }
+./scripts/Test-ScopedPersistence.ps1 -RunDirectory $run -IndependentReads $reads
+if ((Get-FileHash $archive.Path).Hash -ne $archive.Hash) { throw 'Archive changed.' }
+```
+
+The [offline check](../scripts/Test-ScopedPersistence.ps1) compares the saved and reopened evidence with the in-memory commit and two additional reads from the separate inventory executable. Both executables share the snapshot reader. The check compares all original rows, including the disconnected peer, and allows only the slot eligibility change and the three expected new rows. Keep the original three copies as controls. A matching inventory does not attest to hidden safety parameters or credentials.
+
+### Persistence result on V21.1 Hotfix 1
+
+The three unsaved controls reopened with 55 records each. The fourth copy had 58 records at commit, immediately after saving, after reopening and after compilation. Both separate probe reads matched the committed snapshot byte for byte. All 11 records for the disconnected failsafe station remained unchanged. The new input retained slot 7, submodule position 1, its hardware identifier, the controller binding and input bytes 120–123.
+
+Saving and reopening both left the project clean. Compilation again marked it modified but produced the same hardware inventory and the same three errors and two warnings per device as the baseline. The test discarded compilation changes. The project remains unsuitable for download. These results apply to the pinned mixed fixture only. They do not establish safe writes on a shared IO system, a protected target or an arbitrary mixed project.
